@@ -45,7 +45,7 @@ La primera población documentada contempla 5.000 incidencias sin fotos. Además
 
 **No objetivos**
 
-- Modificar el diseño de la aplicación móvil o web.
+- Optimizar la velocidad de descarga y de subida en el bucket
 - Generar las incidencias y fotos de prueba dentro de este cambio.
 - Migrar automáticamente las fotos antiguas de Cloudinary. Si existen imágenes que deban conservarse, se tendrá que preparar esa migración.
 
