@@ -18,7 +18,7 @@ Crear un microservicio `context-service` en NestJS y TypeScript, con su propia b
 
 El servicio extrae con un planificador interno un conjunto seleccionado de fuentes (observación, predicción y avisos de AEMET; cortes de tráfico, contenedores, fuentes de agua, barrios y padrón de Málaga), las normaliza a un esquema común y las sustituye de forma atómica por fuente, conservando la última versión válida si una extracción falla. Expone una API HTTP de solo lectura (`GET /v1/context`) para consultar el contexto de un punto y un instante.
 
-El backend de incidencias no accede a la base de datos del servicio; solo usa su API, con un tiempo de espera corto, y sigue funcionando si el servicio no está disponible. Si debe guardarse una copia del contexto en `UrbanContext` queda pendiente de decidir.
+En una fase posterior, pendiente de validación, el backend de incidencias podría consultar la API con un tiempo de espera corto y seguir funcionando si el servicio no está disponible, sin acceder a su base de datos. Si debe guardarse una copia del contexto en `UrbanContext` queda pendiente de decidir.
 
 La funcionalidad todavía no está implementada.
 

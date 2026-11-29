@@ -7,7 +7,7 @@
 | Fecha / última revisión | 2026-11-27 |
 | Iteración | Pendiente de asignar |
 | Revisores | Pendientes |
-| Enlaces | [ADR 0008](../adr/0008-unificacion-incidencias.md); [arquitectura del proyecto](../architecture.md) |
+| Enlaces | [Issue #16](https://github.com/PulsadorUrbano/urban-pulse/issues/16); [ADR 0008](../adr/0008-unificacion-incidencias.md); [arquitectura del proyecto](../architecture.md) |
 
 ## 1. Resumen ejecutivo
 

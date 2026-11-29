@@ -3,11 +3,11 @@
 | Metadato | Valor |
 |---|---|
 | Estado | Borrador |
-| Autoría | Equipo 13, Sofía Si Villalba Jiménez |
+| Autoría | Equipo 13 |
 | Fecha / última revisión | 2026-11-28 / 2026-11-28 |
 | Iteración | Pendiente de asignar — Incorporar contexto externo a las incidencias |
 | Revisores | Pendientes |
-| Enlaces | Issue pendiente; [ADR 0010](../adr/0010-microservicio-datos-externos.md); [arquitectura](../architecture.md); [despliegue](../deployment.md); [datos abiertos de Málaga](https://datosabiertos.malaga.eu/); [AEMET OpenData](https://opendata.aemet.es/) |
+| Enlaces | [issues #23](https://github.com/PulsadorUrbano/urban-pulse/issues/23) y [#138](https://github.com/PulsadorUrbano/urban-pulse/issues/138); [ADR 0010](../adr/0010-microservicio-datos-externos.md); [arquitectura](../architecture.md); [despliegue](../deployment.md); [datos abiertos de Málaga](https://datosabiertos.malaga.eu/); [AEMET OpenData](https://opendata.aemet.es/) |
 
 ## 1. Resumen ejecutivo
 
@@ -15,11 +15,11 @@ Las incidencias no tienen contexto del entorno (tiempo, cortes de tráfico, acti
 
 ## 2. Contexto y problema
 
-- **Situación actual verificable:** un único backend NestJS + Prisma sobre una única BD PostgreSQL/PostGIS, con Docker Compose ([despliegue](../deployment.md)). El [esquema Prisma](../../backend/prisma/schema.prisma) define `UrbanContext` (campos de texto `weather`, `traffic`, `mobility`, `environment` y `demography`), pero ningún código del backend ni de los frontends lo usa y no hay integración con fuentes de datos externas. El dominio es Málaga (enum `AddressDistrict` con sus 11 distritos). 
+- **Situación actual verificable:** un único backend NestJS + Prisma sobre una única BD PostgreSQL/PostGIS, con Docker Compose ([despliegue](../deployment.md)). El [esquema Prisma](../../backend/prisma/schema.prisma) define `UrbanContext` (campos de texto `weather`, `traffic`, `mobility` y `environment`, y `demography` de tipo `Int?`), pero ningún código del backend ni de los frontends lo usa y no hay integración con fuentes de datos externas. El dominio es Málaga (enum `AddressDistrict` con sus 11 distritos).
 
-- **Problema:** el personal municipal no sabe si una incidencia coincide con lluvia o un aviso meteorológico, con una obra programada o con un contenedor inventariado cercano, ni puede calcular métricas por barrio y habitante. 
+- **Problema:** el personal municipal no sabe si una incidencia coincide con lluvia o un aviso meteorológico, con una obra programada o con un contenedor inventariado cercano, ni puede calcular métricas por barrio y habitante.
 
-- **Motivación:** el enunciado de la iteración pide este microservicio, con datos de open data seleccionados, AEMET, BD independiente y actualización periódica. Ya existe un [script de población masiva](../spec/features/20-11-26-poblar-incidencias-masivas/spec.md) con 5.000 incidencias de prueba y una ampliación del mismo que añade 45.000 más, así que el contexto se puede aprovechar en las métricas.
+- **Motivación:** el enunciado de la iteración pide este microservicio, con datos de open data seleccionados, AEMET, BD independiente y actualización periódica. Ya existe un [script de población masiva](../spec/features/20-11-26-poblar-incidencias-masivas/spec.md) con 5.000 incidencias de prueba y una [ampliación propuesta](https://github.com/PulsadorUrbano/urban-pulse/pull/219) que añadiría 45.000 más, así que el contexto se puede aprovechar en las métricas.
 
 ## 3. Objetivos, no objetivos y alcance
 
@@ -36,7 +36,7 @@ Las incidencias no tienen contexto del entorno (tiempo, cortes de tráfico, acti
 - Los datos no se usarán para predecir la urgencia de la incidencia.
 
 **Dentro del alcance:** `context-service`, `context-db`, clientes de AEMET y del portal de Málaga, planificador, esquema normalizado, API `/v1` y entrada en Compose.
-**Fuera del alcance:** cambios en backend y frontends, despliegue en AWS y contexto histórico de incidencias anteriores.
+**Fuera del alcance:** cambios en backend y frontends, despliegue en AWS y contexto histórico de incidencias anteriores. La integración del backend se propone para una fase posterior, pendiente de validación.
 
 ## 4. Requisitos y drivers arquitectónicos
 
@@ -45,7 +45,7 @@ Las incidencias no tienen contexto del entorno (tiempo, cortes de tráfico, acti
 | RF-1 | Funcional | Extraer y normalizar las fuentes seleccionadas | Cada fuente tiene una ejecución correcta y datos en EPSG:4326 y UTC; tests con ficheros reales | Alta |
 | RF-2 | Funcional | Consultar el contexto de un punto e instante | `GET /v1/context` devuelve tiempo, cortes, activos, barrio y población; test e2e | Alta |
 | RF-3 | Funcional | Actualización periódica | Las ejecuciones siguen la frecuencia de la tabla 7.3; se comprueba en `ingestion_run` | Alta |
-| RQ-1 | Calidad | AEMET o el portal no responden | El backend sigue funcionando y la API sirve la última versión marcada como `stale`; fallo inyectado | Alta |
+| RQ-1 | Calidad | AEMET o el portal no responden | La API sirve la última versión marcada como `stale`; fallo inyectado | Alta |
 | RQ-2 | Calidad | Extracción interrumpida o fichero corrupto | Los datos vigentes no cambian; prueba con fichero truncado | Alta |
 | RQ-3 | Calidad | AEMET limita peticiones (respuesta 429) | Reintentos con espera; límite real pendiente de medir (H-2) | Media |
 | RQ-4 | Calidad | Latencia y frescura del contexto | Medición con k6 y `observed_at`; umbrales pendientes (Q-2) | Media |
@@ -88,7 +88,7 @@ La consulta del portal de Málaga y de la especificación de AEMET (2026-11-28) 
 ### 7.1. Visión y diagramas C4
 
 - **Contexto (L1):** se añaden AEMET y el portal de Málaga como sistemas externos.
-- **Contenedores (L2):** nuevos `context-service` y `context-db`. El backend consulta al servicio por HTTP; solo el servicio habla con las fuentes. Diagrama pendiente.
+- **Contenedores (L2):** nuevos `context-service` y `context-db`. En una fase posterior, el backend podría consultar al servicio por HTTP; solo el servicio habla con las fuentes. Diagrama pendiente.
 - **Componentes (L3):** clientes por proveedor, normalizadores por fuente, planificador, cargador y API.
 - **Secuencias / flujo de eventos:** el planificador lanza una fuente → descarga → si el contenido no cambia, termina → normaliza y valida → sustituye los datos en una transacción → registra el resultado.
 
@@ -115,7 +115,7 @@ Cada fuente se sustituye completa y de forma atómica; los datos meteorológicos
 
 ### 7.4. Fallos, concurrencia y resiliencia
 
-*Timeout* en cada descarga y hasta 3 reintentos con espera exponencial ante errores de red, 5xx o 429. Las cargas son idempotentes y un bloqueo por fuente evita ejecuciones solapadas. Si una fuente falla, se sirven los datos anteriores como `stale`; si el servicio cae, el backend continúa sin contexto. Al arrancar se relanzan las fuentes atrasadas.
+*Timeout* en cada descarga y hasta 3 reintentos con espera exponencial ante errores de red, 5xx o 429. Las cargas son idempotentes y un bloqueo por fuente evita ejecuciones solapadas. Si una fuente falla, se sirven los datos anteriores como `stale`; una futura integración deberá permitir que el backend continúe sin contexto si el servicio cae. Al arrancar se relanzan las fuentes atrasadas.
 
 ### 7.5. Seguridad
 
@@ -123,7 +123,7 @@ La API solo se expone en la red interna de Compose. La clave de AEMET y las cred
 
 ### 7.6. Operación y despliegue
 
-Dos servicios nuevos en `docker-compose.yml` (`context-service` y `context-db` con volumen propio) y código en `context-service/` en la raíz. Sin servidor en la nube por ahora (solo las fotos están en S3); en el futuro serían un contenedor gestionado y una segunda BD, cuyo coste habría que valorar. Observabilidad con logs por ejecución y `/v1/sources`. Reversión: desactivar la bandera `CONTEXT_SERVICE_ENABLED` en el backend y retirar los servicios.
+Dos servicios nuevos en `docker-compose.yml` (`context-service` y `context-db` con volumen propio) y código en `context-service/` en la raíz. Sin servidor en la nube por ahora (solo las fotos están en S3); en el futuro serían un contenedor gestionado y una segunda BD, cuyo coste habría que valorar. Observabilidad con logs por ejecución y `/v1/sources`. Reversión de esta fase: detener y retirar los servicios. Una futura integración del backend necesitará su propio mecanismo de desactivación.
 
 ## 8. Decisiones y trade-offs
 
@@ -140,8 +140,8 @@ El ADR 0010 está propuesto y pendiente de revisión.
 
 1. Crear `context-service` y `context-db` en Compose con `/health`.
 2. Esquema, planificador y carga atómica empezando por barrios; después el resto de fuentes de Málaga y AEMET, con tests.
-3. API `/v1/context` y `/v1/sources` con OpenAPI; integración en el backend tras una bandera.
-4. Reversión desactivando la bandera; los cambios son aditivos.
+3. API `/v1/context` y `/v1/sources` con OpenAPI.
+4. Verificar el servicio de forma independiente. La integración en el backend y su mecanismo de reversión quedan para una fase posterior, pendiente de validación.
 
 **Dependencias:** clave de AEMET y área de avisos (H-3). **Impacto en versiones anteriores:** ninguno.
 
@@ -151,7 +151,7 @@ El ADR 0010 está propuesto y pendiente de revisión.
 |---|---|---|---|---|
 | RF-1, RQ-2 | Tests de normalizadores y carga; fichero truncado | Local, ficheros reales | Datos vigentes intactos ante fallo | Vitest en CI, como el backend |
 | RF-2 | Test e2e de `/v1/context` | Compose local | Respuesta conforme al contrato | Test e2e |
-| RQ-1, RQ-3 | Fallo inyectado y respuestas 429 simuladas | Compose local | Backend operativo; datos `stale` | Logs y tests |
+| RQ-1, RQ-3 | Fallo inyectado y respuestas 429 simuladas | Compose local | API sirve datos `stale`; reintentos ante 429 | Logs y tests |
 | RQ-4 | k6 y comparación de `observed_at` | Local | Umbral pendiente (Q-2) | Informe k6 |
 
 En local se valida la lógica, la API y la degradación. La latencia real, varias réplicas y los costes solo se podrían validar en la nube, donde hoy no hay servidor.
@@ -187,4 +187,4 @@ En local se valida la lógica, la API y la degradación. La latencia real, varia
 - [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [ ] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [x] Riesgos y cuestiones abiertas explícitos.
-- [x] Revisión técnica realizada; ADR enlazados cuando corresponde.
+- [ ] Revisión técnica realizada; ADR enlazados cuando corresponde.

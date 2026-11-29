@@ -3,11 +3,11 @@
 | Metadato | Valor |
 |---|---|
 | Estado | Pendiente de revisión |
-| Autoría | Equipo 13, Sofía Si Villalba Jiménez |
+| Autoría | Equipo 13 |
 | Fecha / última revisión | 2026-11-24 / 2026-11-27 |
 | Iteración | Sprint 2 - Poblar Base de Datos para analizar métricas |
 | Revisores | Pendiente |
-| Enlaces | Issue #160; [ADR 0007](../adr/0007-almacenamiento-fotos.md); [conexión de fotos con S3](../conexion-s3-fotos.md); [población de incidencias](../spec/features/20-11-26-poblar-incidencias-masivas/spec.md) |
+| Enlaces | [PR #160](https://github.com/PulsadorUrbano/urban-pulse/pull/160); [issues #5](https://github.com/PulsadorUrbano/urban-pulse/issues/5) y [#134](https://github.com/PulsadorUrbano/urban-pulse/issues/134); [ADR 0007](../adr/0007-almacenamiento-fotos.md); [conexión de fotos con S3](../conexion-s3-fotos.md); [población de incidencias](../spec/features/20-11-26-poblar-incidencias-masivas/spec.md) |
 
 ## 1. Resumen ejecutivo
 
@@ -33,14 +33,14 @@ El servicio de fotos se encontraba previamente en Cloudinary. Al aumentar el nú
 
 Actualmente, las imágenes se almacenan en un bucket privado de S3 situado en la región de Estocolmo (`eu-north-1`). El backend tiene permiso para subir y consultar los objetos, mientras que CloudFront permite servirlos mediante enlaces firmados. La configuración se explica en la [guía de conexión](../conexion-s3-fotos.md).
 
-La primera población documentada contempla 5.000 incidencias sin fotos. Además, existe una ampliación con 45.000 fotos, según lo indicado por el equipo. Queda pendiente añadir el enlace a esa ampliación.
+La primera población documentada contempla 5.000 incidencias sin fotos. La [PR #219](https://github.com/PulsadorUrbano/urban-pulse/pull/219), aún abierta, propone añadir 45.000 incidencias y asignar una foto a cada una de las 50.000 incidencias totales. La ejecución real en S3 está pendiente.
 
 ## 3. Objetivos, no objetivos y alcance
 
 **Objetivos**
 
 - Poder almacenar y consultar las fotos de las incidencias desde un servicio externo.
-- Disponer de capacidad para las 45.000 fotos de la ampliación.
+- Disponer de capacidad para las 50.000 fotos previstas para el conjunto total.
 - Mantener el bucket privado y dar acceso a las imágenes mediante enlaces temporales.
 
 **No objetivos**
@@ -168,7 +168,7 @@ La guía recoge pruebas realizadas en AWS los días 15 y 16 de noviembre de 2026
 
 | ID | Tipo | Descripción | Impacto | Acción y responsable |
 |---|---|---|---|---|
-| H-1 | Hipótesis | La ampliación contempla 45.000 fotos | Es necesario tener capacidad para almacenarlas y consultarlas | Equipo: añadir la referencia a la ampliación |
+| H-1 | Hipótesis | La PR #219 prevé 50.000 fotos en total | Es necesario tener capacidad para almacenarlas y consultarlas | Equipo: comprobar el volumen real tras ejecutar el seed |
 | R-1 | Riesgo | Se agota el saldo o se pierde el acceso a AWS | El servicio de imágenes podría dejar de funcionar | Equipo: controlar el consumo y preparar la recuperación |
 | R-2 | Riesgo | Una operación falla después de subir un archivo | Pueden quedar objetos sin su referencia o fotos inaccesibles | Backend: revisar los registros y limpiar o recuperar los objetos afectados |
 | R-3 | Riesgo | Se filtran credenciales o enlaces de imágenes | Acceso no autorizado a las fotos | Equipo: proteger las claves y revisar los permisos |
@@ -189,4 +189,3 @@ La integración está implementada y la guía recoge pruebas de funcionamiento e
 - [ ] Pruebas con el volumen de la ampliación realizadas.
 - [x] Riesgos y cuestiones pendientes documentados.
 - [ ] Revisión técnica del diseño y del ADR realizada.
-

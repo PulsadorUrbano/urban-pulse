@@ -8,7 +8,7 @@
 
 Las incidencias pueden tener imágenes asociadas. Hasta ahora se utilizaba Cloudinary para almacenarlas, pero el servicio se quedaba corto para el volumen previsto de fotos. Además, el equipo necesita utilizar AWS en la asignatura.
 
-La primera población documentada contempla 5.000 incidencias sin fotos. Según lo indicado por el equipo, existe una ampliación con 45.000 fotos. Necesitamos almacenar y consultar esas imágenes sin ocupar espacio local del equipo y evitando que el bucket sea público.
+La primera población documentada contempla 5.000 incidencias sin fotos. La [PR #219](https://github.com/PulsadorUrbano/urban-pulse/pull/219), aún abierta, propone 45.000 incidencias adicionales y una foto para cada una de las 50.000 incidencias totales; la ejecución real en S3 está pendiente. Necesitamos almacenar y consultar esas imágenes sin ocupar espacio local del equipo y evitando que el bucket sea público.
 
 ## Decisión
 
