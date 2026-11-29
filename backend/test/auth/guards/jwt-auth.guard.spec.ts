@@ -20,11 +20,26 @@ function contextoCon(headers: Record<string, string>): {
 }
 
 describe('JwtAuthGuard', () => {
+  afterEach(() => vi.unstubAllEnvs());
   const jwt = new JwtService({
     secret: 'secreto-de-prueba',
     signOptions: { expiresIn: '1h' },
   });
   const guard = new JwtAuthGuard(jwt);
+
+  it.each([{}, { authorization: 'Bearer invalido' }])(
+    'omite JWT en DEV_MODE y usa el administrador de desarrollo',
+    async (headers) => {
+      vi.stubEnv('DEV_MODE', 'true');
+      vi.stubEnv('NODE_ENV', 'development');
+      const { context, request } = contextoCon(headers);
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+      expect(request.user).toMatchObject({
+        userId: '3f9c1b2a-5d4e-4f6a-8b7c-9d0e1f2a3b4c',
+        role: 'admin',
+      });
+    },
+  );
 
   it('rechaza una petición sin cabecera Authorization', async () => {
     const { context } = contextoCon({});

@@ -53,3 +53,5 @@ PostgreSQL no disponible devuelve 503. La respuesta no incluye historial.
 - [Diseño integrado](../../features/26-11-09-integrar-incidencias-jwt-prisma-sin-imagenes/spec.md)
 - [Especificación de filtros](../../features/26-11-25-filtrar-listado-incidencias/spec.md).
 - [Plan y comprobaciones de filtros](../../features/26-11-25-filtrar-listado-incidencias/plan.md).
+
+> Excepción local: con `DEV_MODE=true` y `NODE_ENV=development` se omiten JWT, rol y propiedad, usando las identidades de desarrollo. Las validaciones y las escrituras reales se mantienen. Véase [especificación de DEV_MODE](../../features/26-11-29-swagger-dev-mode/spec.md).

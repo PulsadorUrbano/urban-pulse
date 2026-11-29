@@ -50,3 +50,5 @@ Un fallo devuelve 401 sin publicar request.user. La respuesta usa perfil actual 
 
 - [Especificación de login](../../features/26-10-27-completar-login-backend-con-jwt/spec.md).
 - [Plan y confirmación](../../features/26-10-27-completar-login-backend-con-jwt/plan.md).
+
+> Excepción local: con `DEV_MODE=true` y `NODE_ENV=development` se omiten JWT, rol y propiedad, usando las identidades de desarrollo. Las validaciones y las escrituras reales se mantienen. Véase [especificación de DEV_MODE](../../features/26-11-29-swagger-dev-mode/spec.md).

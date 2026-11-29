@@ -48,6 +48,14 @@ Los scripts `start`, `start:dev` y `build` generan el cliente Prisma con `prisma
 
 Swagger se publica en `http://localhost:3000/`. `GET /health` devuelve `{ "status": "ok" }`; no consulta PostgreSQL. Ajusta la dirección si defines otro `PORT`.
 
+### Acceso libre para desarrollo
+
+Para ejecutar los endpoints desde Swagger sin iniciar sesión, configura `NODE_ENV=development` y `DEV_MODE=true` en `backend/.env` y reinicia. En Compose, usa el `.env` de la raíz. El modo afecta a todos los clientes HTTP de esa instancia. Omite JWT (incluso tokens inválidos), roles y propiedad. Usa el administrador de desarrollo para auditoría, y el ciudadano de desarrollo como propietario de incidencias nuevas. `/auth/me` devuelve el administrador de desarrollo.
+
+Las operaciones escriben en PostgreSQL y S3 normalmente; necesitan su configuración. Se mantienen las validaciones, transiciones legales, límites de fotos e idempotencia. El arranque falla si faltan las identidades de desarrollo o si DEV_MODE=true se usa fuera de development. Swagger indica el modo activo y no exige Bearer. Para restaurar JWT y permisos, configura `DEV_MODE=false` y reinicia. Login y registro conservan sus contratos.
+
+Especificación y plan: [acceso libre de desarrollo](docs/spec/features/26-11-29-swagger-dev-mode/spec.md).
+
 ## API
 
 Los contratos detallados, validaciones y respuestas tienen su ubicación principal en el [catálogo de endpoints](docs/spec/endpoint/README.md).

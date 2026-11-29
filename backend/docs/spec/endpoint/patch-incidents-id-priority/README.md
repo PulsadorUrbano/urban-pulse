@@ -21,3 +21,5 @@ Solo admite incidencias `validated`. La prioridad y `CambioPrioridad` se escribe
 - [Controlador](../../../../src/incidents/incidents.controller.ts)
 - [Validación](../../../../src/incidents/cambiar-prioridad-incidencia.pipe.ts)
 - [Servicio](../../../../src/incidents/incidents.service.ts)
+
+> Excepción local: con `DEV_MODE=true` y `NODE_ENV=development` se omiten JWT, rol y propiedad, usando las identidades de desarrollo. Las validaciones y las escrituras reales se mantienen. Véase [especificación de DEV_MODE](../../features/26-11-29-swagger-dev-mode/spec.md).

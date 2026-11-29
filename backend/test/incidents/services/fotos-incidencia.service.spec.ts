@@ -129,6 +129,16 @@ function preparar(
 }
 
 describe('FotosIncidenciaService', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it('permite fotos ajenas en DEV_MODE, incluso dentro de la transacción', async () => {
+    vi.stubEnv('DEV_MODE', 'true');
+    vi.stubEnv('NODE_ENV', 'development');
+    const { servicio, filas } = preparar({ propietario: false });
+    await expect(servicio.subir(id, ciudadanoId, [foto])).resolves.toHaveLength(
+      1,
+    );
+    expect(filas).toHaveLength(1);
+  });
   it('sube una foto propia y devuelve su URL temporal sin exponer la clave', async () => {
     const { servicio, filas, subir, queryRaw } = preparar();
 
@@ -191,8 +201,12 @@ describe('FotosIncidenciaService', () => {
 
   it('devuelve 503 sin intentar subir ni limpiar cuando S3 no está configurado', async () => {
     const { servicio, comprobarConfiguracion, subir, borrar } = preparar();
-    const error = new ServiceUnavailableException('El almacenamiento de fotos no está configurado.');
-    comprobarConfiguracion.mockImplementationOnce(() => { throw error; });
+    const error = new ServiceUnavailableException(
+      'El almacenamiento de fotos no está configurado.',
+    );
+    comprobarConfiguracion.mockImplementationOnce(() => {
+      throw error;
+    });
 
     await expect(servicio.subir(id, ciudadanoId, [foto])).rejects.toBe(error);
     expect(subir).not.toHaveBeenCalled();

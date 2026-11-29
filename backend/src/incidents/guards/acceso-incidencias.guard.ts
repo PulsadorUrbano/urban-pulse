@@ -10,6 +10,11 @@ import type { TokenPayloadVerificado } from '../../auth/token-payload.js';
 import type { profile_role } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { UsuarioIncidencias } from '../types/usuario-incidencias.js';
+import { esModoDesarrollo } from '../../configuracion/modo-desarrollo.js';
+import {
+  DEV_ADMIN_ID,
+  DEV_CITIZEN_ID,
+} from '../../dev-seed/dev-seed.service.js';
 
 @Injectable()
 export class AccesoIncidenciasGuard implements CanActivate {
@@ -24,6 +29,18 @@ export class AccesoIncidenciasGuard implements CanActivate {
       usuarioIncidencias?: UsuarioIncidencias;
     }>();
     delete request.usuarioIncidencias;
+
+    if (esModoDesarrollo()) {
+      request.usuarioIncidencias = {
+        id: DEV_ADMIN_ID,
+        role: 'admin',
+        ciudadanoId: DEV_CITIZEN_ID,
+        departamentoId: null,
+        equipoId: null,
+        esTecnico: false,
+      };
+      return true;
+    }
 
     if (!request.user) {
       throw new UnauthorizedException('Se requiere una identidad verificada');
