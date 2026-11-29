@@ -6,6 +6,11 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
+import { esModoDesarrollo } from '../configuracion/modo-desarrollo.js';
+import {
+  DEV_ADMIN_ID,
+  DEV_ADMIN_USERNAME,
+} from '../dev-seed/dev-seed.service.js';
 import {
   esTokenPayloadValido,
   type TokenPayloadVerificado,
@@ -22,6 +27,18 @@ export class JwtAuthGuard implements CanActivate {
       .getRequest<Request & { user?: TokenPayloadVerificado }>();
 
     delete request.user;
+    if (esModoDesarrollo()) {
+      const ahora = Math.floor(Date.now() / 1000);
+      request.user = {
+        sub: DEV_ADMIN_ID,
+        userId: DEV_ADMIN_ID,
+        username: DEV_ADMIN_USERNAME,
+        role: 'admin',
+        iat: ahora,
+        exp: ahora + 3600,
+      };
+      return true;
+    }
     const partes = request.headers.authorization?.split(' ') ?? [];
     const [scheme, token] = partes;
     if (partes.length !== 2 || scheme !== 'Bearer' || !token) {

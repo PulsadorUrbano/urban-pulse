@@ -19,3 +19,5 @@ El resultado de la asignación requiere un equipo.
 - [Controlador](../../../../src/incidents/incidents.controller.ts).
 - [Servicio](../../../../src/incidents/incidents.service.ts).
 - [Validación](../../../../src/incidents/asignar-incidencia.pipe.ts).
+
+> Excepción local: con `DEV_MODE=true` y `NODE_ENV=development` se omiten JWT, rol y propiedad, usando las identidades de desarrollo. Las validaciones y las escrituras reales se mantienen. Véase [especificación de DEV_MODE](../../features/26-11-29-swagger-dev-mode/spec.md).

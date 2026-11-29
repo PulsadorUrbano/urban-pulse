@@ -6,6 +6,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { DevSeedService } from './dev-seed/dev-seed.service.js';
 import { HealthModule } from './health/health.module.js';
 import { IncidentsModule } from './incidents/incidents.module.js';
+import { validarModoDesarrollo } from './configuracion/modo-desarrollo.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -13,6 +14,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      validate: validarModoDesarrollo,
     }),
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com

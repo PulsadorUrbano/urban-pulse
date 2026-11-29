@@ -32,6 +32,7 @@ import type {
 } from './incident.js';
 import type { UsuarioIncidencias } from './types/usuario-incidencias.js';
 import { normalizeCategoryName } from './category.js';
+import { esModoDesarrollo } from '../configuracion/modo-desarrollo.js';
 
 const incluirAgregado = {
   location: { include: { address: true } },
@@ -585,7 +586,7 @@ export class IncidentsService {
           : actual.status === 'reported' || actual.status === 'closed'
             ? administracion
             : administracion || departamento;
-        if (!permitida)
+        if (!permitida && !esModoDesarrollo())
           throw new ForbiddenException('No puede realizar esta transición');
         const cambios = await tx.incident.updateMany({
           where: {
