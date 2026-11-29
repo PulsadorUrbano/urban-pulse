@@ -1,5 +1,5 @@
 // Asigna una foto real a cada incidencia del seed masivo y la guarda en S3.
-// Documentación: backend/docs/spec/features/24-11-26-fotos-y-ampliacion-seed/spec.md
+// Documentación: backend/docs/spec/features/26-11-24-fotos-y-ampliacion-seed/spec.md
 //
 // Uso (desde backend/, tras pnpm run build):
 //   pnpm seed:fotos --dry-run          reparto previsto, sin escribir en S3 ni en la BD

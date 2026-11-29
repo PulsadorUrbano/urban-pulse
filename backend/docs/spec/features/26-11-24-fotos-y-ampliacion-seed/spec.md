@@ -35,7 +35,7 @@ Con 5000 incidencias sin fotos no se pueden probar con un volumen realista los l
 - Contratos y referencias del dominio:
   - `IncidentImage` tiene `objectKey` único, `mimeType`, `idempotencyKey` opcional y `createdAt`.
   - El servicio de fotos crea claves `incidents/<incidencia>/<uuid>.<extensión>` y admite un máximo de 8 fotos por incidencia.
-  - `GET /incidents/:id/fotos` firma la lectura de cada `objectKey`.
+  - `GET /incidents/:id` incluye en `images` las URL firmadas para cada `objectKey`.
 - Configuración y dependencias disponibles: `@aws-sdk/client-s3`, `@prisma/adapter-pg`, `dotenv` y Prisma 7.10.1 ya son dependencias. No se añade ninguna.
 - Diferencia entre estado actual y propuesto:
   - Archivos nuevos: `prisma/seed/incidencias-masivas-ampliacion.sql`, `prisma/seed/fotos-incidencias.mjs`, `prisma/seed/reparto-fotos.mjs` (con sus tipos en `reparto-fotos.d.mts`), `prisma/seed/fotos/`, la migración `20261127000000_registro_incidencias_seed` y `test/seed/reparto-fotos.spec.ts`.
@@ -44,7 +44,7 @@ Con 5000 incidencias sin fotos no se pueden probar con un volumen realista los l
 
 ## Contrato HTTP
 
-No se crean ni se modifican endpoints. Las fotos generadas se leen con el `GET /incidents/:id/fotos` existente, sin cambios en su contrato.
+No se crean ni se modifican endpoints. Las fotos generadas se leen en el campo `images` del `GET /incidents/:id` existente, sin cambios en su contrato.
 
 ## Modelos y objetos Prisma
 
@@ -121,7 +121,7 @@ pnpm seed:fotos                       # resto
 2. Una segunda ejecución de la ampliación aborta con `Ampliación del seed ya aplicada` sin cambios. Sin el primer seed, aborta con `Falta el primer seed`.
 3. Cada foto del banco tiene licencia libre, autor y origen en el manifiesto, y cada categoría activa tiene al menos una foto.
 4. `pnpm seed:fotos --dry-run` asigna una foto a todas las incidencias del seed sin foto y no escribe en S3 ni en la BD.
-5. Tras la ejecución real, cada incidencia del seed tiene exactamente una `IncidentImage` cuyo objeto existe en S3, y `GET /incidents/:id/fotos` devuelve su URL firmada.
+5. Tras la ejecución real, cada incidencia del seed tiene exactamente una `IncidentImage` cuyo objeto existe en S3, y `GET /incidents/:id` devuelve su URL firmada en `images`.
 6. No se modifica el código de la aplicación ni las dependencias. El único cambio de esquema es la tabla `SeedIncident`.
 7. Las incidencias del seed se identifican por `SeedIncident`; si el primer seed aplicado no las registró, la ampliación aborta sin escribir nada.
 8. Si falla el registro en la BD durante el paso B, no empieza ninguna copia ni ningún lote nuevo, y el script no desconecta Prisma mientras haya copias en curso.

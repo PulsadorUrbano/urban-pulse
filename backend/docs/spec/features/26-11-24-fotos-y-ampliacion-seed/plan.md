@@ -45,7 +45,7 @@
 | Modificar | backend/prisma/schema.prisma | Modelo `SeedIncident` y relación en `Incident` |
 | Modificar | backend/prisma/seed/incidencias-masivas.sql | Registro de sus 5000 incidencias en `SeedIncident` |
 | Modificar | backend/package.json | Comandos `seed:incidencias:ampliacion` y `seed:fotos` |
-| Crear | backend/docs/spec/features/24-11-26-fotos-y-ampliacion-seed/ | Especificación y plan |
+| Crear | backend/docs/spec/features/26-11-24-fotos-y-ampliacion-seed/ | Especificación y plan |
 
 ## Preparación
 

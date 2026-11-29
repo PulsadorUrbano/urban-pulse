@@ -7,4 +7,3 @@ CREATE TABLE "SeedIncident" (
 
 -- AddForeignKey
 ALTER TABLE "SeedIncident" ADD CONSTRAINT "SeedIncident_incidentId_fkey" FOREIGN KEY ("incidentId") REFERENCES "Incident"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-

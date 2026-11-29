@@ -1,5 +1,5 @@
 -- Ampliación del seed masivo: 45.000 incidencias más sobre los actores del primer seed.
--- Documentación: backend/docs/spec/features/24-11-26-fotos-y-ampliacion-seed/spec.md
+-- Documentación: backend/docs/spec/features/26-11-24-fotos-y-ampliacion-seed/spec.md
 --
 -- Requiere haber aplicado antes prisma/seed/incidencias-masivas.sql (5000 incidencias).
 -- IRREVERSIBLE: las incidencias y los historiales no se pueden borrar (triggers de
