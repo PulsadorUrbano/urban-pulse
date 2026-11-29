@@ -103,6 +103,25 @@ describe('Listado de todas las incidencias', () => {
     vi.useRealTimers();
   });
 
+  it('incluye ubicación y categoría en el resumen para el mapa', async () => {
+    const creada = await servicio.create({
+      category: 'Iluminación',
+      latitude: 36.72,
+      longitude: -4.42,
+      title: 'Farola apagada',
+      civicId: idCiudadano,
+    });
+
+    const pagina = await servicio.listarPagina(10, undefined, idCiudadano);
+    expect(pagina.items[0]).toMatchObject({
+      id: creada.id,
+      categoryId: creada.categoryId,
+      category: creada.category,
+      urbanAssetId: creada.urbanAssetId,
+      location: { latitude: 36.72, longitude: -4.42 },
+    });
+  });
+
   it('devuelve resúmenes de todos los ciudadanos, ordenados del más reciente', async () => {
     vi.setSystemTime(new Date('2026-11-08T08:00:00Z'));
     const antigua = await servicio.create({
@@ -151,7 +170,7 @@ describe('Listado de todas las incidencias', () => {
     listado.items[0].title = 'Título modificado';
     listado.items.length = 0;
 
-    expect((await servicio.listarPagina(10)).items).toEqual([
+    expect((await servicio.listarPagina(10)).items).toMatchObject([
       {
         id: creada.id,
         title: creada.title,
