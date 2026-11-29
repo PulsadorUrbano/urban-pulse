@@ -19,7 +19,7 @@ Las incidencias no tienen contexto del entorno (tiempo, cortes de tráfico, acti
 
 - **Problema:** el personal municipal no sabe si una incidencia coincide con lluvia o un aviso meteorológico, con una obra programada o con un contenedor inventariado cercano, ni puede calcular métricas por barrio y habitante. 
 
-- **Motivación:** el enunciado de la iteración pide este microservicio, con datos de open data seleccionados, AEMET, BD independiente y actualización periódica. Ya existe un [script de población masiva](../spec/features/20-11-26-poblar-incidencias-masivas/spec.md) con 5.000 incidencias de prueba, así que el contexto se puede aprovechar en las métricas.
+- **Motivación:** el enunciado de la iteración pide este microservicio, con datos de open data seleccionados, AEMET, BD independiente y actualización periódica. Ya existe un [script de población masiva](../spec/features/20-11-26-poblar-incidencias-masivas/spec.md) con 5.000 incidencias de prueba y una ampliación del mismo que añade 45.000 más, así que el contexto se puede aprovechar en las métricas.
 
 ## 3. Objetivos, no objetivos y alcance
 
@@ -187,4 +187,4 @@ En local se valida la lógica, la API y la degradación. La latencia real, varia
 - [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [ ] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [x] Riesgos y cuestiones abiertas explícitos.
-- [ ] Revisión técnica realizada; ADR enlazados cuando corresponde.
+- [x] Revisión técnica realizada; ADR enlazados cuando corresponde.
