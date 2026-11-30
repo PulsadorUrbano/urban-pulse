@@ -43,6 +43,8 @@ Al añadir, modificar o retirar un endpoint, actualizar su carpeta en el mismo c
 
 ## Endpoints documentados
 
+- [Consultar el mapa municipal](get-incidents-map/README.md): GET /incidents/map, ventana y filtros con JWT, agrupación en servidor y visibilidad por ámbito municipal. Implementación en rama, pendiente de integración y despliegue.
+
 - [Consultar opciones de asignación](get-incidents-assignment-options/README.md): GET /incidents/assignment-options, operadores autenticados.
 - [Asignar departamento, equipo y técnico](patch-incidents-id-assignment/README.md): PATCH /incidents/:id/assignment, operadores autenticados.
 - [Asignar prioridad manual con motivo](patch-incidents-id-priority/README.md): PATCH /incidents/:id/priority, solo incidencias validadas y operadores autenticados.
