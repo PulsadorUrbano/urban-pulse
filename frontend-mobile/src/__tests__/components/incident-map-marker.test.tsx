@@ -32,7 +32,6 @@ function buildMapIncident(overrides: Partial<MapIncident> = {}): MapIncident {
     latitude: 40.4168,
     longitude: -3.7038,
     createdAt: '2026-10-24T10:00:00.000Z',
-    images: [],
     ...overrides,
   };
 }

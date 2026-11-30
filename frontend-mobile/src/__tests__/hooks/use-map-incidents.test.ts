@@ -40,7 +40,6 @@ const mapIncidentsFixture: MapIncident[] = [
     latitude: 40.4168,
     longitude: -3.7038,
     createdAt: '2026-10-20T10:00:00.000Z',
-    images: [],
   },
   {
     id: 'inc-2',
@@ -51,7 +50,6 @@ const mapIncidentsFixture: MapIncident[] = [
     latitude: 40.4201,
     longitude: -3.7112,
     createdAt: '2026-10-18T08:30:00.000Z',
-    images: [],
   },
 ];
 

@@ -54,7 +54,6 @@ function buildMapIncident(overrides: Partial<MapIncident> = {}): MapIncident {
     latitude: MALAGA_LATITUDE,
     longitude: MALAGA_LONGITUDE,
     createdAt: '2026-10-24T10:00:00.000Z',
-    images: [],
     ...overrides,
   };
 }
