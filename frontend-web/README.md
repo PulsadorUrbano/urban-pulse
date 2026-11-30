@@ -36,6 +36,12 @@ Si la API se sirve desde otro origen, define `VITE_BACKEND_URL` con esa direcci�
 
 Solo el personal municipal accede al panel: las cuentas `civic` se rechazan y se remiten a la app móvil (ADR 0002). La incidencia a validar se indica en la URL con `?incidencia=<id>`, porque el backend aún no ofrece un listado de incidencias pendientes para el personal.
 
+## Vista de desarrollo del mapa
+
+Con `npm run dev`, abre `/map-preview.html` en la dirección que indique Vite para revisar la base visual del mapa. Usa dos incidencias ficticias, permite seleccionar un marcador, cerrar su ficha y cambiar el tema. «Ver detalle» solo confirma la selección; todavía no navega ni consulta la API de incidencias.
+
+Esta entrada es exclusiva de desarrollo y no se incluye en el build del panel. La capa cartográfica sí necesita conexión con el proveedor de teselas. Se configura mediante `VITE_MAP_TILE_URL` y `VITE_MAP_TILE_ATTRIBUTION`, documentadas en `.env.example`.
+
 ## Scripts y comprobaciones
 
 Desde `frontend-web/`:
