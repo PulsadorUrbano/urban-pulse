@@ -117,6 +117,17 @@ jest.mock('@/hooks/use-categories', () => ({
   useCategories: jest.fn(),
 }));
 
+// Sin red: el detalle (fotos) de la incidencia seleccionada se simula inactivo.
+jest.mock('@/hooks/use-incident-map-detail', () => ({
+  useIncidentMapDetail: () => ({
+    isLoading: false,
+    errorMessage: null,
+    images: [],
+    backendFallbackNotice: null,
+    retry: jest.fn(),
+  }),
+}));
+
 // Solo se sustituye la frontera de red. Se conserva el resto del módulo real
 // porque `useMapIncidents` importa `QUERY_MISSING_TOKEN_MESSAGE` de él.
 jest.mock('@/services/incident.service', () => ({
@@ -156,7 +167,6 @@ const existingIncident: MapIncident = {
   latitude: 36.72,
   longitude: -4.42,
   createdAt: RECENT_CREATED_AT,
-  images: [],
 };
 
 // Incidencia creada mientras el usuario estaba en otra pestaña: solo aparece tras el reenfoque.
@@ -169,7 +179,6 @@ const newlyCreatedIncident: MapIncident = {
   latitude: 36.721,
   longitude: -4.421,
   createdAt: RECENT_CREATED_AT,
-  images: [],
 };
 
 function buildSessionValue(overrides: Partial<SessionContextValue> = {}): SessionContextValue {

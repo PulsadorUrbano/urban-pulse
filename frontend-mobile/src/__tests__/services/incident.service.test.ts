@@ -14,6 +14,7 @@ import {
   QUERY_MISSING_TOKEN_MESSAGE,
   fetchMyIncidents,
   fetchMyMapIncidents,
+  summaryToMapIncident,
   uploadIncidentImages,
 } from '@/services/incident.service';
 import {
@@ -729,6 +730,8 @@ const LIST_OLDER_CREATED_AT = '2026-10-10T10:00:00.000Z';
 
 const BACKEND_LIST_URL = `${BACKEND_API_URL}/incidents?civicId=${CITIZEN_CIVIC_ID}`;
 const MOCK_LIST_URL = `${MOCK_INCIDENTS_ENDPOINT}?civicId=${CITIZEN_CIVIC_ID}`;
+// Catálogo del mock: el listado propio lo consulta una sola vez para resolver nombres de categoría.
+const MOCK_CATEGORIES_URL = `${API_BASE_URL}/categories`;
 const BACKEND_DETAIL_URL = `${BACKEND_API_URL}/incidents/${DETAIL_INCIDENT_ID}`;
 const MOCK_DETAIL_URL = `${MOCK_INCIDENTS_ENDPOINT}/${DETAIL_INCIDENT_ID}`;
 const DETAIL_IMAGES_URL = `${IMAGES_ENDPOINT}?incidentId=${DETAIL_INCIDENT_ID}`;
@@ -791,10 +794,38 @@ const mockIncidentRecordsInReceivedOrder = [
 ];
 
 // Orden esperado: desc por createdAt, con desempate asc por id (2 antes que 3).
+// El mock ya resuelve categoría (por categoryId) y ubicación (null si no hay coordenadas).
 const expectedOrderedSummaries: IncidentSummary[] = [
-  { id: '1', title: 'Farola fundida', status: 'reported', createdAt: LIST_NEWEST_CREATED_AT },
-  { id: '2', title: 'Contenedor desbordado', status: 'in_progress', createdAt: LIST_OLDER_CREATED_AT },
-  { id: '3', title: 'Bache calle Mayor', status: 'resolved', createdAt: LIST_OLDER_CREATED_AT },
+  {
+    id: '1',
+    title: 'Farola fundida',
+    status: 'reported',
+    createdAt: LIST_NEWEST_CREATED_AT,
+    categoryId: null,
+    category: null,
+    urbanAssetId: null,
+    location: null,
+  },
+  {
+    id: '2',
+    title: 'Contenedor desbordado',
+    status: 'in_progress',
+    createdAt: LIST_OLDER_CREATED_AT,
+    categoryId: null,
+    category: null,
+    urbanAssetId: null,
+    location: null,
+  },
+  {
+    id: '3',
+    title: 'Bache calle Mayor',
+    status: 'resolved',
+    createdAt: LIST_OLDER_CREATED_AT,
+    categoryId: '1',
+    category: 'Transporte',
+    urbanAssetId: null,
+    location: null,
+  },
 ];
 
 // Respuesta del backend: el contrato ya viene ordenado, pero este fixture NO está ordenado a propósito
@@ -809,6 +840,7 @@ const backendIncidentSummaries: IncidentSummary[] = [
 function routeMyIncidentsRequests(
   backendOutcome: EndpointOutcome,
   mockOutcome: EndpointOutcome = jsonResponse(mockIncidentRecordsInReceivedOrder, 200),
+  mockCategoriesOutcome: EndpointOutcome = jsonResponse(catalogCategories, 200),
 ): void {
   routeFetchByUrl((requestUrl) => {
     if (requestUrl === BACKEND_LIST_URL) {
@@ -816,6 +848,9 @@ function routeMyIncidentsRequests(
     }
     if (requestUrl === MOCK_LIST_URL) {
       return mockOutcome;
+    }
+    if (requestUrl === MOCK_CATEGORIES_URL) {
+      return mockCategoriesOutcome;
     }
     return new Error(`URL no prevista: ${requestUrl}`);
   });
@@ -948,8 +983,9 @@ describe('fetchMyIncidents', () => {
       const result = await fetchMyIncidents(CITIZEN_CIVIC_ID, BACKEND_TOKEN);
 
       expect(result).toEqual({ incidents: expectedOrderedSummaries, source: 'mock' });
-      expect(fetchWithTimeoutMock).toHaveBeenCalledTimes(2);
+      expect(fetchWithTimeoutMock).toHaveBeenCalledTimes(3);
       expect(readRequestUrlAt(1)).toBe(MOCK_LIST_URL);
+      expect(readRequestUrlAt(2)).toBe(MOCK_CATEGORIES_URL);
     });
 
     it('con error de red (TypeError) cae al mock y devuelve source "mock" con el mismo orden', async () => {
@@ -959,7 +995,7 @@ describe('fetchMyIncidents', () => {
 
       expect(result.source).toBe('mock');
       expect(result.incidents.map((incident) => incident.id)).toEqual(['1', '2', '3']);
-      expect(fetchWithTimeoutMock).toHaveBeenCalledTimes(2);
+      expect(fetchWithTimeoutMock).toHaveBeenCalledTimes(3);
     });
 
     it('desempata por id ascendente cuando dos incidencias tienen el mismo createdAt', async () => {
@@ -1019,6 +1055,10 @@ describe('fetchMyIncidents', () => {
         title: 'Registro sin fecha ni estado',
         status: DEFAULT_INCIDENT_STATUS,
         createdAt: FIXED_NOW_ISO,
+        categoryId: null,
+        category: null,
+        urbanAssetId: null,
+        location: null,
       });
     });
   });
@@ -1677,8 +1717,9 @@ describe('token de sesión en fetchMyIncidents', () => {
   it('con sesión mock va directa al mock, no llama al backend y devuelve source "mock"', async () => {
     const result = await fetchMyIncidents(CITIZEN_CIVIC_ID, MOCK_TOKEN);
 
-    expect(fetchWithTimeoutMock).toHaveBeenCalledTimes(1);
+    expect(fetchWithTimeoutMock).toHaveBeenCalledTimes(2);
     expect(readRequestUrlAt(0)).toBe(MOCK_LIST_URL);
+    expect(readRequestUrlAt(1)).toBe(MOCK_CATEGORIES_URL);
     expect(readAllRequestedUrls()).not.toContain(BACKEND_LIST_URL);
     expect(result.source).toBe('mock');
     expect(result.incidents.map((incident) => incident.id)).toEqual(['1', '2', '3']);
@@ -1973,7 +2014,9 @@ describe('fetchMyIncidents con fetchAllPages (paginación del backend)', () => {
   });
 });
 
-describe('fetchMyMapIncidents', () => {
+// Los resúmenes de este bloque NO traen `location` (contrato antiguo, `undefined`):
+// ejercen el respaldo N+1 de detalle, que solo se aplica a ese caso.
+describe('fetchMyMapIncidents (respaldo de detalle para contrato antiguo sin location)', () => {
   beforeEach(() => {
     fetchWithTimeoutMock.mockReset();
     mockedFetchCategories.mockReset();
@@ -2197,7 +2240,6 @@ describe('fetchMyMapIncidents', () => {
             latitude: 40.4168,
             longitude: -3.7038,
             createdAt: LIST_OLDER_CREATED_AT,
-            images: [image],
           },
         ],
         source: 'backend',
@@ -2246,29 +2288,6 @@ describe('fetchMyMapIncidents', () => {
       expect(result.source).toBe('backend');
     });
 
-    it('si el listado cae a la red devuelve source "mock" y los detalles van directo al mock sin tocar el backend', async () => {
-      routeFetchByUrlTable({
-        [backendListPageUrl()]: new RequestTimeoutError(),
-        [MOCK_LIST_URL]: jsonResponse(
-          [buildMockRecordForMap('a', 'reported', 40.1, -3.6), buildMockRecordForMap('b', 'resolved', 40.2, -3.5)],
-          200,
-        ),
-        [mockDetailUrlFor('a')]: jsonResponse(buildMockRecordForMap('a', 'reported', 40.1, -3.6), 200),
-        [mockImagesUrlFor('a')]: jsonResponse([], 200),
-      });
-
-      const result = await fetchMyMapIncidents(CITIZEN_CIVIC_ID, BACKEND_TOKEN);
-
-      expect(result.source).toBe('mock');
-      expect(result.incidents.map((incident) => incident.id)).toEqual(['a']);
-      // El listado cayó al mock: el detalle no intenta el backend (evita un timeout por detalle).
-      expect(readAllRequestedUrls()).toEqual([
-        backendListPageUrl(),
-        MOCK_LIST_URL,
-        mockDetailUrlFor('a'),
-        mockImagesUrlFor('a'),
-      ]);
-    });
 
     it('si un detalle cae a la red usa el mock para ese detalle y el resultado es source "mock"', async () => {
       routeFetchByUrlTable({
@@ -2288,47 +2307,6 @@ describe('fetchMyMapIncidents', () => {
       expect(result.incidents.map((incident) => incident.id)).toEqual(['a', 'b']);
       expect(readAllRequestedUrls()).not.toContain(mockDetailUrlFor('a'));
     });
-  });
-});
-
-describe('fetchMyMapIncidents con listado mock y detalle 404', () => {
-  beforeEach(() => {
-    fetchWithTimeoutMock.mockReset();
-    mockedFetchCategories.mockReset();
-    mockedFetchCategories.mockResolvedValue({
-      categories: catalogCategories,
-      source: 'backend',
-      backendErrorMessage: null,
-    });
-  });
-
-  it('con listado en mock, un detalle mock 404 se omite y no hay ninguna petición al backend de detalle', async () => {
-    routeFetchByUrlTable({
-      [backendListPageUrl()]: new RequestTimeoutError(),
-      [MOCK_LIST_URL]: jsonResponse(
-        [buildMockRecordForMap('a', 'reported', 40.1, -3.6), buildMockRecordForMap('b', 'reported', 40.2, -3.5)],
-        200,
-      ),
-      [mockDetailUrlFor('a')]: jsonResponse(buildMockRecordForMap('a', 'reported', 40.1, -3.6), 200),
-      [mockImagesUrlFor('a')]: jsonResponse([], 200),
-      [mockDetailUrlFor('b')]: jsonResponse({ message: 'Not Found' }, 404),
-    });
-
-    const result = await fetchMyMapIncidents(CITIZEN_CIVIC_ID, BACKEND_TOKEN);
-
-    expect(result.source).toBe('mock');
-    expect(result.incidents.map((incident) => incident.id)).toEqual(['a']);
-    expect(readAllRequestedUrls().filter((requestUrl) => requestUrl.startsWith(MAP_BACKEND_DETAIL_PREFIX))).toEqual([]);
-    expect(readAllRequestedUrls()).toHaveLength(5);
-    expect(readAllRequestedUrls()).toEqual(
-      expect.arrayContaining([
-        backendListPageUrl(),
-        MOCK_LIST_URL,
-        mockDetailUrlFor('a'),
-        mockImagesUrlFor('a'),
-        mockDetailUrlFor('b'),
-      ]),
-    );
   });
 });
 
@@ -2357,5 +2335,429 @@ describe('fetchMyIncidents con tope de páginas (MAX_INCIDENT_PAGES = 50)', () =
     expect(result.source).toBe('backend');
     expect(result.incidents).toHaveLength(50);
     expect(result.incidents[49].id).toBe('item-49');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Contrato nuevo del listado (`location` en el resumen): el mapa sale del
+// listado sin pedir detalles. Solo los resúmenes con `location === undefined`
+// (contrato antiguo) usan el respaldo N+1 de detalle.
+// ---------------------------------------------------------------------------
+
+const NEW_CONTRACT_LOCATION_A = { latitude: 40.4168, longitude: -3.7038 };
+const NEW_CONTRACT_LOCATION_B = { latitude: 40.43, longitude: -3.69 };
+
+interface NewContractSummaryOverrides {
+  category?: string | null;
+  categoryId?: string | null;
+  urbanAssetId?: string | null;
+  location?: { latitude: number; longitude: number } | null;
+}
+
+// Resumen con el contrato nuevo del backend: los campos de mapa ya vienen en el listado.
+function buildNewContractSummary(
+  incidentId: string,
+  status: IncidentSummary['status'],
+  overrides: NewContractSummaryOverrides = {},
+): IncidentSummary {
+  return {
+    id: incidentId,
+    title: `Incidencia ${incidentId}`,
+    status,
+    createdAt: LIST_OLDER_CREATED_AT,
+    categoryId: null,
+    category: null,
+    urbanAssetId: null,
+    location: NEW_CONTRACT_LOCATION_A,
+    ...overrides,
+  };
+}
+
+describe('fetchMyMapIncidents con contrato nuevo del listado (location en el resumen)', () => {
+  beforeEach(() => {
+    fetchWithTimeoutMock.mockReset();
+  });
+
+  it('varias páginas: marcadores en el orden del listado y cero peticiones a /incidents/:id', async () => {
+    routeFetchByUrlTable({
+      [backendListPageUrl()]: pagedJsonResponse(
+        [
+          buildNewContractSummary('a', 'reported', { categoryId: '2', category: 'Alumbrado público' }),
+          buildNewContractSummary('b', 'in_progress', { location: NEW_CONTRACT_LOCATION_B }),
+        ],
+        'cursor-2',
+      ),
+      [backendListPageUrl('cursor-2')]: pagedJsonResponse(
+        [buildNewContractSummary('c', 'validated', { location: { latitude: 0, longitude: 0 } })],
+        null,
+      ),
+    });
+
+    const result = await fetchMyMapIncidents(CITIZEN_CIVIC_ID, BACKEND_TOKEN);
+
+    expect(readAllRequestedUrls()).toEqual([backendListPageUrl(), backendListPageUrl('cursor-2')]);
+    expect(readAllRequestedUrls().some((requestUrl) => requestUrl.startsWith(MAP_BACKEND_DETAIL_PREFIX))).toBe(false);
+    expect(result).toEqual({
+      incidents: [
+        {
+          id: 'a',
+          title: 'Incidencia a',
+          status: 'reported',
+          category: 'Alumbrado público',
+          categoryId: '2',
+          latitude: NEW_CONTRACT_LOCATION_A.latitude,
+          longitude: NEW_CONTRACT_LOCATION_A.longitude,
+          createdAt: LIST_OLDER_CREATED_AT,
+        },
+        {
+          id: 'b',
+          title: 'Incidencia b',
+          status: 'in_progress',
+          category: null,
+          categoryId: null,
+          latitude: NEW_CONTRACT_LOCATION_B.latitude,
+          longitude: NEW_CONTRACT_LOCATION_B.longitude,
+          createdAt: LIST_OLDER_CREATED_AT,
+        },
+        {
+          id: 'c',
+          title: 'Incidencia c',
+          status: 'validated',
+          category: null,
+          categoryId: null,
+          latitude: 0,
+          longitude: 0,
+          createdAt: LIST_OLDER_CREATED_AT,
+        },
+      ],
+      source: 'backend',
+    });
+    result.incidents.forEach((incident) => {
+      expect(incident).not.toHaveProperty('images');
+    });
+  });
+
+  it('omite location null y no rompe con category, categoryId y urbanAssetId en null', async () => {
+    routeFetchByUrlTable({
+      [backendListPageUrl()]: pagedJsonResponse(
+        [
+          buildNewContractSummary('sin-ubicacion', 'reported', { location: null }),
+          buildNewContractSummary('con-nulos', 'reported', {
+            category: null,
+            categoryId: null,
+            urbanAssetId: null,
+          }),
+        ],
+        null,
+      ),
+    });
+
+    const result = await fetchMyMapIncidents(CITIZEN_CIVIC_ID, BACKEND_TOKEN);
+
+    expect(fetchWithTimeoutMock).toHaveBeenCalledTimes(1);
+    expect(result.source).toBe('backend');
+    expect(result.incidents.map((incident) => incident.id)).toEqual(['con-nulos']);
+    expect(result.incidents[0]).toMatchObject({ category: null, categoryId: null });
+  });
+
+  it('mezcla de resúmenes nuevos y antiguos: solo los antiguos piden detalle y el orden es el del listado', async () => {
+    routeFetchByUrlTable({
+      [backendListPageUrl()]: pagedJsonResponse(
+        [
+          buildNewContractSummary('n1', 'reported'),
+          buildListSummary('o1', 'reported'),
+          buildNewContractSummary('n2', 'validated', { location: null }),
+          buildNewContractSummary('n3', 'in_progress', { location: NEW_CONTRACT_LOCATION_B }),
+          buildListSummary('o2', 'in_progress'),
+        ],
+        null,
+      ),
+      [backendDetailUrlFor('o1')]: jsonResponse(buildBackendDetail('o1'), 200),
+      [backendDetailUrlFor('o2')]: jsonResponse(buildBackendDetail('o2', { status: 'in_progress' }), 200),
+    });
+
+    const result = await fetchMyMapIncidents(CITIZEN_CIVIC_ID, BACKEND_TOKEN);
+
+    expect(readAllRequestedUrls()).toEqual([
+      backendListPageUrl(),
+      backendDetailUrlFor('o1'),
+      backendDetailUrlFor('o2'),
+    ]);
+    expect(result.incidents.map((incident) => incident.id)).toEqual(['n1', 'o1', 'n3', 'o2']);
+    expect(result.incidents[0]).toMatchObject({
+      latitude: NEW_CONTRACT_LOCATION_A.latitude,
+      longitude: NEW_CONTRACT_LOCATION_A.longitude,
+    });
+    expect(result.incidents[2]).toMatchObject({
+      latitude: NEW_CONTRACT_LOCATION_B.latitude,
+      longitude: NEW_CONTRACT_LOCATION_B.longitude,
+    });
+    expect(result.source).toBe('backend');
+  });
+
+  it('un detalle 404 de un resumen antiguo se omite sin afectar a los resúmenes nuevos', async () => {
+    routeFetchByUrlTable({
+      [backendListPageUrl()]: pagedJsonResponse(
+        [buildNewContractSummary('n1', 'reported'), buildListSummary('o1', 'reported'), buildListSummary('o2', 'reported')],
+        null,
+      ),
+      [backendDetailUrlFor('o1')]: jsonResponse({ message: 'Not Found' }, 404),
+      [backendDetailUrlFor('o2')]: jsonResponse(buildBackendDetail('o2'), 200),
+    });
+
+    const result = await fetchMyMapIncidents(CITIZEN_CIVIC_ID, BACKEND_TOKEN);
+
+    expect(fetchWithTimeoutMock).toHaveBeenCalledTimes(3);
+    expect(result.incidents.map((incident) => incident.id)).toEqual(['n1', 'o2']);
+  });
+
+  it('un 401 en el listado rechaza con sesión caducada y no pide detalles', async () => {
+    routeFetchByUrlTable({
+      [backendListPageUrl()]: jsonResponse({ message: 'Unauthorized' }, 401),
+    });
+
+    const error = await captureRejection(fetchMyMapIncidents(CITIZEN_CIVIC_ID, BACKEND_TOKEN));
+
+    expect(error.message).toBe(MAP_QUERY_SESSION_EXPIRED_MESSAGE);
+    expect(fetchWithTimeoutMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([500, 503])('un %i en el listado rechaza con el mensaje genérico y no pide detalles', async (status) => {
+    routeFetchByUrlTable({
+      [backendListPageUrl()]: rawBodyResponse(status, 'Internal Server Error'),
+    });
+
+    const error = await captureRejection(fetchMyMapIncidents(CITIZEN_CIVIC_ID, BACKEND_TOKEN));
+
+    expect(error.message).toBe(MESSAGE_MY_INCIDENTS_ERROR);
+    expect(fetchWithTimeoutMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('fetchMyMapIncidents con listado del mock (fallback)', () => {
+  beforeEach(() => {
+    fetchWithTimeoutMock.mockReset();
+  });
+
+  it('tras caída del backend devuelve source "mock" con categoría resuelta y ubicación, sin pedir detalles', async () => {
+    routeFetchByUrlTable({
+      [backendListPageUrl()]: new RequestTimeoutError(),
+      [MOCK_LIST_URL]: jsonResponse(
+        [
+          buildMockIncidentRecord({
+            id: 'm-1',
+            title: 'Farola fundida',
+            status: 'reported',
+            latitude: 40.1,
+            longitude: -3.6,
+            categoryId: '2',
+            createdAt: LIST_OLDER_CREATED_AT,
+          }),
+          buildMockIncidentRecord({
+            id: 'm-2',
+            title: 'Bache',
+            status: 'validated',
+            latitude: 40.2,
+            longitude: -3.5,
+            categoryId: '1',
+            category: 'Otros',
+            createdAt: LIST_NEWEST_CREATED_AT,
+          }),
+          buildMockIncidentRecord({
+            id: 'm-3',
+            title: 'Ya resuelta',
+            status: 'resolved',
+            latitude: 40.3,
+            longitude: -3.4,
+            createdAt: LIST_NEWEST_CREATED_AT,
+          }),
+        ],
+        200,
+      ),
+      [MOCK_CATEGORIES_URL]: jsonResponse(catalogCategories, 200),
+    });
+
+    const result = await fetchMyMapIncidents(CITIZEN_CIVIC_ID, BACKEND_TOKEN);
+
+    expect(result).toEqual({
+      incidents: [
+        {
+          id: 'm-2',
+          title: 'Bache',
+          status: 'validated',
+          category: 'Otros',
+          categoryId: '1',
+          latitude: 40.2,
+          longitude: -3.5,
+          createdAt: LIST_NEWEST_CREATED_AT,
+        },
+        {
+          id: 'm-1',
+          title: 'Farola fundida',
+          status: 'reported',
+          category: 'Alumbrado público',
+          categoryId: '2',
+          latitude: 40.1,
+          longitude: -3.6,
+          createdAt: LIST_OLDER_CREATED_AT,
+        },
+      ],
+      source: 'mock',
+    });
+    expect(readAllRequestedUrls()).toEqual([backendListPageUrl(), MOCK_LIST_URL, MOCK_CATEGORIES_URL]);
+  });
+
+  it('en sesión mock hace una sola petición a /categories y ninguna de detalle', async () => {
+    routeFetchByUrlTable({
+      [MOCK_LIST_URL]: jsonResponse(
+        [
+          buildMockRecordForMap('a', 'reported', 40.1, -3.6),
+          buildMockRecordForMap('b', 'validated', 40.2, -3.5),
+          buildMockRecordForMap('c', 'in_progress', 40.3, -3.4),
+        ],
+        200,
+      ),
+      [MOCK_CATEGORIES_URL]: jsonResponse(catalogCategories, 200),
+    });
+
+    const result = await fetchMyMapIncidents(CITIZEN_CIVIC_ID, MOCK_TOKEN);
+
+    expect(result.incidents).toHaveLength(3);
+    expect(readAllRequestedUrls().filter((requestUrl) => requestUrl === MOCK_CATEGORIES_URL)).toHaveLength(1);
+    expect(readAllRequestedUrls()).toHaveLength(2);
+    expect(readAllRequestedUrls().some((requestUrl) => requestUrl.startsWith(MAP_BACKEND_DETAIL_PREFIX))).toBe(false);
+  });
+
+  it('categoryId desconocido en el catálogo deja category en null', async () => {
+    routeFetchByUrlTable({
+      [MOCK_LIST_URL]: jsonResponse(
+        [buildMockIncidentRecord({ id: 'x', categoryId: 'desconocido', latitude: 40.1, longitude: -3.6 })],
+        200,
+      ),
+      [MOCK_CATEGORIES_URL]: jsonResponse(catalogCategories, 200),
+    });
+
+    const { incidents } = await fetchMyIncidents(CITIZEN_CIVIC_ID, MOCK_TOKEN);
+
+    expect(incidents).toHaveLength(1);
+    expect(incidents[0].category).toBeNull();
+    expect(incidents[0].categoryId).toBe('desconocido');
+  });
+
+  it.each([
+    ['latitude null', { latitude: null, longitude: -3.6 }],
+    ['longitude null', { latitude: 40.1, longitude: null }],
+    ['latitude ausente', { latitude: undefined, longitude: -3.6 }],
+    ['longitude ausente', { latitude: 40.1, longitude: undefined }],
+  ])('con %s el location del resumen es null', async (_label, coordinates) => {
+    routeFetchByUrlTable({
+      [MOCK_LIST_URL]: jsonResponse([buildMockIncidentRecord({ id: 'sin-coords', ...coordinates })], 200),
+      [MOCK_CATEGORIES_URL]: jsonResponse(catalogCategories, 200),
+    });
+
+    const { incidents } = await fetchMyIncidents(CITIZEN_CIVIC_ID, MOCK_TOKEN);
+
+    expect(incidents[0].location).toBeNull();
+  });
+
+  it('con coordenadas incompletas el marcador se omite en fetchMyMapIncidents', async () => {
+    routeFetchByUrlTable({
+      [MOCK_LIST_URL]: jsonResponse(
+        [
+          buildMockIncidentRecord({ id: 'sin-lat', latitude: null, longitude: -3.6 }),
+          buildMockIncidentRecord({ id: 'con-coords', latitude: 40.1, longitude: -3.6 }),
+        ],
+        200,
+      ),
+      [MOCK_CATEGORIES_URL]: jsonResponse(catalogCategories, 200),
+    });
+
+    const result = await fetchMyMapIncidents(CITIZEN_CIVIC_ID, MOCK_TOKEN);
+
+    expect(result.incidents.map((incident) => incident.id)).toEqual(['con-coords']);
+  });
+
+  it.each([
+    ['respuesta !ok', jsonResponse({}, 500)],
+    ['error de red', new TypeError('Network request failed')],
+  ])('si /categories falla (%s) el listado sigue y category es null', async (_label, categoriesOutcome) => {
+    routeFetchByUrlTable({
+      [MOCK_LIST_URL]: jsonResponse(
+        [buildMockIncidentRecord({ id: 'con-categoria', categoryId: '2', latitude: 40.1, longitude: -3.6 })],
+        200,
+      ),
+      [MOCK_CATEGORIES_URL]: categoriesOutcome,
+    });
+
+    const { incidents, source } = await fetchMyIncidents(CITIZEN_CIVIC_ID, MOCK_TOKEN);
+
+    expect(source).toBe('mock');
+    expect(incidents).toHaveLength(1);
+    expect(incidents[0].category).toBeNull();
+    expect(incidents[0].categoryId).toBe('2');
+  });
+});
+
+describe('summaryToMapIncident', () => {
+  it('devuelve null si location es null', () => {
+    const summary = buildNewContractSummary('sin-ubicacion', 'reported', { location: null });
+
+    expect(summaryToMapIncident(summary)).toBeNull();
+  });
+
+  it('devuelve null si location es undefined (contrato antiguo)', () => {
+    const summary: IncidentSummary = {
+      id: 'antiguo',
+      title: 'Contrato antiguo',
+      status: 'reported',
+      createdAt: LIST_OLDER_CREATED_AT,
+    };
+
+    expect(summaryToMapIncident(summary)).toBeNull();
+  });
+
+  it('convierte un resumen con location en MapIncident sin images', () => {
+    const summary = buildNewContractSummary('x', 'validated', {
+      category: 'Alumbrado público',
+      categoryId: '2',
+      location: NEW_CONTRACT_LOCATION_A,
+    });
+
+    const mapIncident = summaryToMapIncident(summary);
+
+    expect(mapIncident).toEqual({
+      id: 'x',
+      title: 'Incidencia x',
+      status: 'validated',
+      category: 'Alumbrado público',
+      categoryId: '2',
+      latitude: NEW_CONTRACT_LOCATION_A.latitude,
+      longitude: NEW_CONTRACT_LOCATION_A.longitude,
+      createdAt: LIST_OLDER_CREATED_AT,
+    });
+    expect(mapIncident).not.toHaveProperty('images');
+  });
+
+  it('usa null para category y categoryId ausentes (undefined)', () => {
+    const summary: IncidentSummary = {
+      id: 'sin-campos',
+      title: 'Sin campos opcionales',
+      status: 'reported',
+      createdAt: LIST_OLDER_CREATED_AT,
+      location: NEW_CONTRACT_LOCATION_B,
+    };
+
+    expect(summaryToMapIncident(summary)).toMatchObject({
+      category: null,
+      categoryId: null,
+      latitude: NEW_CONTRACT_LOCATION_B.latitude,
+      longitude: NEW_CONTRACT_LOCATION_B.longitude,
+    });
+  });
+
+  it('conserva latitud y longitud 0 como coordenadas válidas', () => {
+    const summary = buildNewContractSummary('cero', 'reported', { location: { latitude: 0, longitude: 0 } });
+
+    expect(summaryToMapIncident(summary)).toMatchObject({ latitude: 0, longitude: 0 });
   });
 });

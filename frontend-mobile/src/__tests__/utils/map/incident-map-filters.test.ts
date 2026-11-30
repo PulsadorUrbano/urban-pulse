@@ -25,7 +25,6 @@ function buildIncident(overrides: Partial<MapIncident> & { id: string }): MapInc
     latitude: 40.4168,
     longitude: -3.7038,
     createdAt: isoDaysBeforeNow(1),
-    images: [],
     ...overrides,
   };
 }

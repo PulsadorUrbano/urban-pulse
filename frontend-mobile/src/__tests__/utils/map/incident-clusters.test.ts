@@ -26,7 +26,6 @@ function buildIncident(overrides: Partial<MapIncident> & { id: string }): MapInc
     latitude: MADRID_LATITUDE,
     longitude: MADRID_LONGITUDE,
     createdAt: '2026-11-20T10:00:00.000Z',
-    images: [],
     ...overrides,
   };
 }

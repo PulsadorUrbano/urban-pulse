@@ -22,6 +22,8 @@ import type { IncidentImage } from '@/types/incident-image';
 import type { FetchMapIncidentsResult, MapIncident } from '@/types/incident-map';
 import type { AuthToken } from '@/types/token';
 
+import type { Category } from '@/types/category';
+
 import { fetchCategories } from './category.service';
 import { buildBackendRejectionMessage, fetchWithTimeout, toConnectionErrorMessage } from './http';
 import { IMAGES_ENDPOINT, createImage } from './image.service';
@@ -385,6 +387,21 @@ export async function createIncident(
   return attachImagesToCreatedIncident(incident, 'backend', imageUris, token);
 }
 
+// Obtiene del mock el catálogo de categorías como mapa id -> nombre. No
+// bloqueante: ante cualquier fallo devuelve un mapa vacío.
+async function fetchMockCategoryNamesById(): Promise<Map<string, string>> {
+  try {
+    const response = await fetchWithTimeout(`${API_BASE_URL}/categories`, { method: 'GET' });
+    if (!response.ok) {
+      return new Map();
+    }
+    const categories = (await response.json()) as Category[];
+    return new Map(categories.map((category) => [category.id, category.name]));
+  } catch {
+    return new Map();
+  }
+}
+
 // Fallback: obtiene las incidencias propias desde el mock (json-server) y las
 // ordena explícitamente, porque json-server no garantiza el orden de la query
 // `?civicId=...` igual que sí lo garantiza el contrato del backend real.
@@ -405,11 +422,24 @@ async function fetchMyIncidentsFromMock(civicId: string): Promise<FetchMyInciden
 
   const records = (await response.json()) as MockIncidentRecord[];
 
+  // Una sola petición al catálogo del mock para resolver los nombres; si falla,
+  // `category` queda en null sin romper el listado.
+  const categoryNameById = await fetchMockCategoryNamesById();
+
   const incidents: IncidentSummary[] = records.map((record) => ({
     id: record.id,
     title: record.title,
     status: record.status ?? DEFAULT_INCIDENT_STATUS,
     createdAt: record.createdAt ?? new Date().toISOString(),
+    categoryId: record.categoryId ?? null,
+    category:
+      record.category ??
+      (record.categoryId ? (categoryNameById.get(record.categoryId) ?? null) : null),
+    urbanAssetId: null,
+    location:
+      record.latitude != null && record.longitude != null
+        ? { latitude: record.latitude, longitude: record.longitude }
+        : null,
   }));
 
   // Orden explícito: desc por `createdAt` (comparando el timestamp numérico
@@ -689,16 +719,36 @@ function toMapIncident(incident: IncidentDetail): MapIncident | null {
     latitude,
     longitude,
     createdAt: incident.createdAt,
-    images: incident.images,
+  };
+}
+
+// Convierte un resumen del listado en MapIncident; devuelve null si el resumen
+// no trae ubicación (location null o undefined).
+export function summaryToMapIncident(summary: IncidentSummary): MapIncident | null {
+  if (summary.location == null) {
+    return null;
+  }
+
+  return {
+    id: summary.id,
+    title: summary.title,
+    status: summary.status,
+    category: summary.category ?? null,
+    categoryId: summary.categoryId ?? null,
+    latitude: summary.location.latitude,
+    longitude: summary.location.longitude,
+    createdAt: summary.createdAt,
   };
 }
 
 // Obtiene las incidencias propias sin resolver con coordenadas, listas para el
-// mapa. El listado (todas las páginas) no trae ubicación, por lo que se
-// descartan resolved/closed por resumen y se piden los detalles con
-// concurrencia limitada. Un detalle inexistente (404) se omite; cualquier otro
-// error (p. ej. sesión caducada) se propaga. `source` es 'mock' si el listado
-// o cualquier detalle usó el mock.
+// mapa. Hace una sola llamada al listado (todas las páginas) y descarta
+// resolved/closed. Los resúmenes con `location` (objeto) se convierten
+// directamente y los de `location === null` se omiten. Solo para los de
+// `location === undefined` (contrato antiguo) se piden los detalles con
+// concurrencia limitada; un 404 se omite y cualquier otro error (p. ej. sesión
+// caducada) se propaga. Mantiene el orden del listado. `source` es 'mock' si el
+// listado o cualquier detalle usó el mock.
 export async function fetchMyMapIncidents(
   civicId: string,
   token: AuthToken | null,
@@ -709,13 +759,17 @@ export async function fetchMyMapIncidents(
 
   const unresolvedSummaries = summaries.filter((summary) => isUnresolvedIncident(summary.status));
 
+  // Se conserva el camino de detalle para el contrato antiguo mientras el
+  // backend (PR #224) no esté integrado de forma estable.
+  const legacySummaries = unresolvedSummaries.filter((summary) => summary.location === undefined);
+
   // Si el listado ya cayó al mock, los detalles se piden directo al mock para no
   // esperar un timeout del backend por cada uno.
   const detailToken: AuthToken | null =
     listSource === 'mock' && token != null ? { ...token, source: 'mock' } : token;
 
   const detailResults = await runWithConcurrency(
-    unresolvedSummaries,
+    legacySummaries,
     MAP_DETAIL_CONCURRENCY,
     async (summary): Promise<FetchIncidentDetailResult | null> => {
       try {
@@ -730,14 +784,27 @@ export async function fetchMyMapIncidents(
   );
 
   let source: IncidentSource = listSource;
-  const incidents: MapIncident[] = [];
+  const legacyMapIncidentById = new Map<string, MapIncident>();
 
-  for (const detailResult of detailResults) {
-    if (detailResult == null) continue;
+  legacySummaries.forEach((summary, index) => {
+    const detailResult = detailResults[index];
+    if (detailResult == null) return;
     if (detailResult.source === 'mock') {
       source = 'mock';
     }
     const mapIncident = toMapIncident(detailResult.incident);
+    if (mapIncident != null) {
+      legacyMapIncidentById.set(summary.id, mapIncident);
+    }
+  });
+
+  // Se recompone en el orden del listado.
+  const incidents: MapIncident[] = [];
+  for (const summary of unresolvedSummaries) {
+    const mapIncident =
+      summary.location === undefined
+        ? legacyMapIncidentById.get(summary.id)
+        : summaryToMapIncident(summary);
     if (mapIncident != null) {
       incidents.push(mapIncident);
     }

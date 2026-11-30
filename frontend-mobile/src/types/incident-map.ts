@@ -14,7 +14,15 @@ export interface MapIncident {
   latitude: number;
   longitude: number;
   createdAt: string;
+}
+
+// Estado de la carga del detalle (fotos) de una incidencia seleccionada en el mapa.
+export interface MapIncidentDetailState {
+  isLoading: boolean;
+  errorMessage: string | null;
   images: CreatedIncidentImage[];
+  backendFallbackNotice: string | null;
+  retry: () => void;
 }
 
 // Filtro de antigüedad: últimos 7, 30 o 90 días, o sin límite.
