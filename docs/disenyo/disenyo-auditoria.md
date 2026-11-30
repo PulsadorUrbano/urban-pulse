@@ -4,10 +4,10 @@
 |---|---|
 | Estado | Propuesto, pendiente de revisión |
 | Autoría | Equipo 13, Artina |
-| Fecha / última revisión | 2026-11-28 / 2026-11-29 |
+| Fecha / última revisión | 2026-11-28 / 2026-11-30 |
 | Iteración | Fase 6: diseño de nuevas funcionalidades y refactorización |
 | Revisores | Pendientes |
-| Enlaces | [Arquitectura](../architecture.md); [esquema Prisma](../../backend/prisma/schema.prisma); [despliegue](../deployment.md); [dashboard municipal](disenyo-dashboard.md); [unificación de incidencias](disenyo-unificacion-incidencias.md); [datos externos](disenyo-datos-externos.md) |
+| Enlaces | [ADR 0011](../adr/0011-microservicio-auditoria.md); [arquitectura](../architecture.md); [esquema Prisma](../../backend/prisma/schema.prisma); [despliegue](../deployment.md); [dashboard municipal](disenyo-dashboard.md); [unificación de incidencias](disenyo-unificacion-incidencias.md); [datos externos](disenyo-datos-externos.md) |
 
 ## 1. Resumen ejecutivo
 
@@ -209,14 +209,14 @@ El dashboard se actualizará al entrar, cambiar filtros o pulsar «Actualizar».
 
 | Decisión propuesta | Beneficio | Coste o consecuencia | ADR |
 |---|---|---|---|
-| NestJS y PostgreSQL independiente | Reutiliza tecnología y separa los datos | Otro servicio y base que mantener | Pendiente de redactar |
-| RabbitMQ con outbox transaccional | Recupera envíos tras fallos | Más componentes y consistencia eventual | Pendiente de redactar |
-| UUID por evento y versión por incidencia | Evita duplicados y permite ordenar | Requiere control transaccional | Incluir en la decisión de eventos |
-| Historial de solo adición | Conserva trazabilidad | Crecimiento y retención pendiente | Incluir en la política de datos |
-| Dashboard para auditor y admin en la web | Reutiliza interfaz y sesión | Adaptar roles, permisos y consultas | Pendiente de valorar |
+| NestJS y PostgreSQL independiente | Reutiliza tecnología y separa los datos | Otro servicio y base que mantener | [ADR 0011](../adr/0011-microservicio-auditoria.md) |
+| RabbitMQ con outbox transaccional | Recupera envíos tras fallos | Más componentes y consistencia eventual | Incluido en ADR 0011 |
+| UUID por evento y versión por incidencia | Evita duplicados y permite ordenar | Requiere control transaccional | Incluido en ADR 0011 |
+| Historial de solo adición | Conserva trazabilidad | Crecimiento y retención pendiente | Incluido en ADR 0011 |
+| Dashboard para auditor y admin en la web | Reutiliza interfaz y sesión | Adaptar roles, permisos y consultas | Incluido en ADR 0011 |
 | Importación histórica en segunda fase | Reduce el alcance inicial | No hay historial completo anterior a la activación | No |
 
-Las elecciones recogidas forman parte de la propuesta. El diseño y los ADR que se redacten deberán revisarse y validarse con el cliente.
+Las elecciones recogidas forman parte de la propuesta. El [ADR 0011](../adr/0011-microservicio-auditoria.md) documenta la decisión principal y queda pendiente de revisión técnica y validación del cliente, al igual que el diseño.
 
 ## 9. Plan de implementación y migración
 
@@ -270,7 +270,7 @@ Antes de evaluar los objetivos se fijarán número de eventos, tasa de nuevos ca
 
 El documento recoge la propuesta de auditoría y las decisiones iniciales de alcance y tecnología. La funcionalidad no está implementada y no hay resultados de pruebas de esta solución.
 
-Quedan pendientes la revisión técnica, el ADR correspondiente, la configuración operativa y la validación del cliente. Los cambios que surjan durante la implementación deberán reflejarse en este documento.
+El [ADR 0011](../adr/0011-microservicio-auditoria.md) recoge la decisión arquitectónica propuesta. Quedan pendientes su revisión técnica, la configuración operativa y la validación del cliente. Los cambios que surjan durante la implementación deberán reflejarse en este documento.
 
 ## Checklist de aprobación
 
