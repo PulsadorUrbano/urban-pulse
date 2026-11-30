@@ -2,7 +2,7 @@
 
 - Estado: Propuesto, pendiente de revisión.
 - Fecha de registro: 2026-11-28 (revisado 2026-11-29).
-- Relacionados: [DD-001 - Dashboard para operadores municipales y técnicos](../disenyo/disenyo-dashboard.md), [ADR 0004 - Stack del frontend web](0004-frontend-web-stack.md), [contrato de GET /incidents](../../backend/docs/spec/endpoint/get-incidents/README.md).
+- Relacionados: [DD-001 - Dashboard para operadores municipales y técnicos](../disenyo/disenyo.md#dashboard-municipal), [ADR 0004 - Stack del frontend web](0004-frontend-web-stack.md), [contrato de GET /incidents](../../backend/docs/spec/endpoint/get-incidents/README.md).
 
 ## Contexto
 
