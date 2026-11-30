@@ -5,22 +5,23 @@
 - Modelo de IA: GPT-6. Identificador exacto de la sesión no disponible.
 - Objetivo: incorporar un mapa interactivo junto al listado municipal, con filtros compartidos, agrupaciones y acceso al detalle existente.
 - Arquitectura: componentes React para la presentación, Leaflet para el mapa, un hook para sus consultas y un servicio HTTP para el endpoint geográfico. El backend filtra y agrupa los datos.
-- Herramientas: React, TypeScript estricto, Vite, Tailwind y Vitest existentes; añadir Leaflet y los tipos que requiera su versión estable compatible.
+- Herramientas: React, TypeScript estricto, Vite, Tailwind y Vitest existentes; Leaflet 1.9.4 y @types/leaflet 1.9.21 ya instalados.
 - Especificación: [Contrato y criterios de aceptación](./spec.md).
 - Referencias: [Diseño del dashboard](../../../../../docs/disenyo/disenyo-dashboard.md) y [ADR 0009](../../../../../docs/adr/0009-arquitectura-dashboard-mapa-indicadores.md), ambos propuestos y pendientes de aprobación.
 - Issue: [#230](https://github.com/PulsadorUrbano/urban-pulse/issues/230).
 - Rama: `feature/mapa-incidencias-web`, creada desde `dev` local (`07b9838`). La comprobación remota falló por DNS.
-- Estado: fase visual implementada y verificada, lista para el primer commit de Artina. Integración con backend pendiente de contrato y API.
+- Estado: fase visual completada en `9631655`; tipos, validadores y servicio de la tarea 3 implementados y verificados, pendientes de commit. Hook e integración visual pendientes. La rama local todavía no incorpora `origin/dev`.
 
 ## Restricciones generales
 
-- Artina ha solicitado comenzar la fase visual del plan. La instalación de Leaflet y sus tipos forma parte de ese bloque; no crear commits automáticamente.
-- Priorizar trabajo que se conserve al conectar la API. Antes de confirmar su contrato, preparar únicamente la base cartográfica y la presentación de un marcador y su ficha. Posponer agrupaciones, filtros compartidos, navegación y consultas.
+- Consumir el backend de la [PR #232](https://github.com/PulsadorUrbano/urban-pulse/pull/232), integrada en `dev` el 2026-11-30 mediante `b3bb797de4d331a14f1cf494ec50676d9eaa0c1f`. El merge está confirmado en GitHub; la actualización local y la prueba real del endpoint siguen pendientes.
+- Consumir el contrato existente sin crear una API provisional ni rehacer el componente visual. La siguiente implementación se organiza en bloques comprobables con aviso antes de cada commit.
 - Limitar la implementación a `frontend-web/`. Backend, permisos e índices espaciales se coordinan con sus responsables.
 - Mantener los identificadores en inglés y la interfaz y documentación en español. Seguir las convenciones existentes de componentes, hooks, servicios y pruebas.
 - Reutilizar sesión, JWT, filtros, catálogo de categorías, etiquetas y detalle de incidencias existentes.
 - No descargar todas las páginas del listado ni pedir el detalle de cada incidencia para obtener sus coordenadas.
-- Antes del contrato solo usar unos pocos datos estáticos para revisar la presentación. No crear un servidor simulado, servicio HTTP ficticio ni lógica provisional de filtros o agrupación. No sustituir silenciosamente un error de la API real por datos simulados.
+- Usar ejemplos del contrato de #232 en las pruebas. Mantener los ejemplos visuales aislados del flujo real, sin servidor simulado ni agrupación local. No sustituir errores de la API por datos ficticios.
+- Integrar el mapa en el panel solo para `admin` y `administrative` en esta entrega; no ampliar el panel a otros roles por el hecho de que el endpoint los admita.
 - No trasladar las restricciones del mapa ciudadano: el mapa municipal no se limita a incidencias propias ni oculta por defecto las resueltas y cerradas. La visibilidad la determina el backend y los filtros activos.
 - Artina realiza los commits. Preparar bloques atómicos con sus archivos, verificación y mensaje propuesto; no hacer commit, push ni abrir PR sin solicitud.
 
@@ -30,19 +31,20 @@ El trabajo incluye mapa, marcadores, agrupaciones, ficha de selección, filtros 
 
 Quedan fuera los indicadores del dashboard, nuevos filtros por distrito o departamento, ampliación de roles, cambios en mobile, geocodificación y botón de ubicación personal. Este último puede valorarse después como mejora.
 
-**Dependencia de backend:** confirmar el contrato de `GET /incidents/map`, sus roles iniciales, los filtros admitidos, las reglas de agrupación y la representación de resultados truncados. La propuesta actual contempla:
+**Base de backend:** `GET /incidents/map` de la PR #232. La [especificación](./spec.md#contrato-de-datos-y-dependencia-de-backend) recoge el contrato y los permisos exactos. Sustituye la propuesta inicial del diseño:
 
-| Elemento | Propuesta pendiente de confirmar |
+| Elemento | Contrato de consumo |
 | --- | --- |
-| Consulta | `bbox=minLon,minLat,maxLon,maxLat`, `zoom`, `maxPoints` opcional y filtros de estado, prioridad, categoría y fechas |
-| Respuesta | `mode`, `totalInBounds`, `truncated`, `clusters` y `points` |
-| Punto | `id`, `title`, `status`, `priority`, `categoryId`, `latitude`, `longitude`, `createdAt` |
-| Agrupación | Identificador, coordenadas, cantidad y límites geográficos para acercar el mapa |
+| Consulta | `bbox=minLon,minLat,maxLon,maxLat`, `zoom` de 0 a 22 y `limit` opcional de 1 a 1000 (500 por defecto); `status`, `priority`, `categoryId`, `from`, `to` |
+| Respuesta | `{ mode, items, limit, truncated }`, sin total global ni cursor |
+| Punto | `type: 'point'`, `id`, `title`, `status`, `priority`, `categoryId` nullable, `latitude`, `longitude`, `createdAt` |
+| Agrupación | `type: 'cluster'`, `id`, `latitude`, `longitude`, `count` y `bbox`; puede tener un solo miembro o límites coincidentes |
+| Zoom | Agrupaciones con zoom < 16; puntos desde zoom 16 |
 | Seguridad | JWT y restricciones de ámbito aplicadas por el servidor |
 
-Los nombres y umbrales del diseño son provisionales hasta que backend confirme el contrato. Las fotos se mantienen en el detalle; no se requieren para cargar el mapa.
+No enviar `maxPoints`, `order`, `cursor`, `civicId`, `district` ni `departmentId`. Resolver el nombre de categoría con el catálogo existente: el punto solo devuelve `categoryId`. Las fotos se mantienen en el detalle.
 
-**Dos momentos distintos:** con un contrato confirmado y ejemplos de respuesta ya se pueden preparar tipos, servicio y pruebas aunque el endpoint aún no esté desplegado. La integración y verificación real requieren la API operativa. Mientras tampoco esté confirmado el contrato, limitarse a la presentación indicada en la fase 1.
+No queda pendiente diseñar ni confirmar la API para empezar el frontend. Antes del recorrido real, comprobar que la rama de trabajo contiene el `dev` con #232 y que el entorno de backend dispone de su migración espacial aplicada. No aplicar migraciones desde esta tarea ni marcar esa preparación como verificada sin evidencia.
 
 ## Focos de revisión
 
@@ -57,34 +59,42 @@ Los nombres y umbrales del diseño son provisionales hasta que backend confirme 
 
 ## Mapa de archivos
 
-Rutas relativas a `frontend-web/`. Los nombres son propuestos y se ajustarán si la revisión encuentra componentes equivalentes. Antes del contrato solo se prepararán la dependencia cartográfica, el componente visual, su ficha y ejemplos estáticos mínimos. El resto de esta tabla corresponde a la fase 2.
+Rutas relativas a `frontend-web/`. Reutilizar los componentes de la fase visual y las utilidades existentes. Crear únicamente los archivos de integración necesarios.
 
 | Acción | Archivo | Responsabilidad |
 | --- | --- | --- |
-| Modificar | `package.json` y archivo de bloqueo existente | Dependencia de Leaflet y tipos compatibles |
-| Crear | `src/components/incident-map-panel.tsx` | Mapa, capa cartográfica, marcadores, agrupaciones y eventos de zona/zoom |
-| Crear | `src/components/incident-map-card.tsx` | Ficha accesible de selección y botón «Ver detalle» |
-| Crear tras confirmar contrato | `src/types/incident-map.ts` | Contrato HTTP y modelo de presentación; adaptar la respuesta en el servicio cuando haga falta |
+| Completado | `package.json` y `package-lock.json` | Leaflet y tipos instalados |
+| Ampliar | `src/components/incident-map-panel.tsx` | Agrupaciones, eventos de zona/zoom y estados de consulta sobre el mapa existente |
+| Reutilizar o adaptar | `src/components/incident-map-card.tsx` | Ficha existente, categoría resuelta y apertura de detalle |
+| Crear | `src/types/incident-map.ts` | Tipos HTTP de #232 y modelo visual compartido, sin duplicar estados ni prioridades |
 | Crear | `src/services/incident-map.service.ts` | Consulta autenticada, validación y errores del endpoint geográfico |
 | Crear | `src/hooks/use-map-incidents.ts` | Carga por zona/filtros, cancelación, recarga y reintento |
 | Adaptar | `src/hooks/use-incident-filters.ts` y `src/components/incident-list-view.tsx` | Compartir filtros entre mapa y listado sin duplicar su estado |
 | Adaptar | `src/App.tsx` | Conservar el contexto al abrir el detalle y volver |
-| Adaptar si hace falta | `src/services/http.ts` y `src/constants/config.ts` | Propagar cancelación y configurar proveedor cartográfico |
-| Preparar | Ejemplos estáticos junto a las pruebas del componente | Unos pocos marcadores para revisar la presentación; sin reproducir una API provisional |
+| Adaptar si hace falta | `src/services/http.ts` | Propagar cancelación sin confundirla con timeout o fallo de red |
+| Conservar | `src/constants/map.ts` y entrada `/map-preview.html` | Proveedor configurable y revisión visual independiente ya disponibles |
+| Añadir a pruebas | Ejemplos del contrato de #232 | Puntos, agrupaciones, vacío y truncamiento, sin fallback de producto |
 | Crear o ampliar | `src/__tests__/components/`, `src/__tests__/hooks/`, `src/__tests__/services/` | Comportamientos relevantes de consulta, integración y navegación |
 
 ## Preparación
 
 - [x] Revisar el mapa móvil, el frontend web y la propuesta de diseño del dashboard.
-- [x] Comprobar en el backend local que el listado no devuelve coordenadas y que todavía no existe la ruta de mapa.
+- [x] Comprobar al inicio que el listado no devuelve coordenadas y que faltaba la ruta de mapa. La PR #232 cubre después esa dependencia.
 - [x] Revisar el nombre de las carpetas y el estilo de los planes existentes.
 - [x] Revisar este plan con Artina y limitar el trabajo previo al contrato a la preparación visual.
 - [x] Incorporar el enlace de la issue #230.
 - [x] Artina solicita iniciar el trabajo después de crear `spec.md`.
 - [x] Crear la rama de trabajo desde `dev` local; comprobación remota bloqueada por DNS.
 - [x] Registrar el estado inicial: tipos, lint, 132 pruebas y compilación correctos desde `frontend-web/`.
+- [x] Revisar el contrato, código y CI de la PR #232 y adoptarlos como base de la integración.
+- [x] Confirmar el primer commit visual de Artina: `9631655` y rama limpia.
+- [x] Confirmar en GitHub la integración de #232 en `dev` mediante `b3bb797`.
+- [x] Ejecutar `git fetch origin dev`: referencia actualizada a `756780a`, que contiene `b3bb797`. Leer el contrato integrado mediante `git show origin/dev:backend/docs/spec/endpoint/get-incidents-map/README.md`.
+- [x] Comprobar `git diff HEAD...origin/dev -- frontend-web`: no hay cambios remotos del frontend desde la base común. Se puede preparar el servicio contra el contrato integrado sin mezclar los cambios documentales con un merge pendiente de commit.
+- [ ] Guardar los cambios documentales antes de incorporar la base actualizada.
+- [ ] Tras guardar el bloque actual, incorporar `origin/dev` a la rama del mapa antes de continuar con el hook. El commit de merge lo realiza Artina. El fetch no incorpora esos commits a la rama actual.
 
-## Fase 1. Trabajo que se puede avanzar sin la API
+## Fase 1. Base visual completada
 
 ### Tarea 1. Preparar la base cartográfica
 
@@ -106,39 +116,66 @@ Rutas relativas a `frontend-web/`. Los nombres son propuestos y se ajustarán si
 
 **Resultado revisable:** presentación de marcador y ficha verificable con ejemplos estáticos. La integración posterior transformará la respuesta confirmada en los datos que necesita el componente. No instalar `supercluster` ni implementar agrupaciones provisionales.
 
-## Fase 2. Trabajo que depende del contrato y de la API
+## Fase 2. Integración con el backend de #232
 
-Esta fase empieza cuando backend confirme el contrato y facilite ejemplos de puntos y agrupaciones. No es necesario esperar al despliegue para preparar la integración contra ese contrato; las comprobaciones reales sí quedan pendientes del endpoint operativo.
+Implementar en el orden siguiente. Las pruebas usan respuestas del contrato real; el recorrido manual requiere backend operativo. Cada bloque se revisa y se entrega para commit antes de pasar al siguiente.
 
-### Tarea 3. Integrar agrupaciones, filtros y conservación del contexto
+### Tarea 3. Tipos, validación y servicio de consulta
 
-- [ ] Añadir la representación de agrupaciones y su acercamiento según los campos y límites confirmados por backend.
-- [ ] Preparar carga, error con reintento, vacío y resultado truncado según la respuesta acordada.
-- [ ] Extraer o elevar solo el estado necesario para que mapa y listado consuman los mismos filtros existentes.
-- [ ] Mantener la paginación del listado y reiniciarla al cambiar filtros como ocurre actualmente.
-- [ ] Guardar filtros, centro y zoom fuera de los componentes que se desmontan al abrir el detalle.
-- [ ] Conectar «Ver detalle» con la navegación existente y restaurar la posición al volver.
-- [ ] Preparar la invalidación de los datos al regresar del detalle para reflejar cambios de estado, prioridad o asignación.
-- [ ] Si la API todavía no está operativa, verificar con ejemplos del contrato confirmado dentro de las pruebas, sin crear un flujo alternativo de producto.
+- [x] Crear las variantes tipadas de `{ mode, items, limit, truncated }` y validadores para puntos y agrupaciones coherentes con el modo.
+- [x] Implementar `fetchMapIncidents(token, query, signal?)` para `GET /incidents/map`, con JWT, `URLSearchParams`, `readJson` y soporte de cancelación.
+- [x] Enviar únicamente `bbox`, `zoom`, `limit` opcional y los cinco filtros admitidos. Conservar las fechas UTC y omitir criterios ausentes, incluso si se recibe un objeto de filtros del listado con orden o cursor.
+- [x] Validar UUIDs, enums, fechas, coordenadas, cantidades y límites de agrupaciones; admitir coordenadas cero y bbox de agrupación degenerado.
+- [x] Conservar la respuesta HTTP y su `categoryId` sin consultar detalles ni catálogo por punto. La resolución del nombre corresponde a la tarea 5, con el catálogo ya cargado por el panel.
+- [x] Probar los dos modos, vacío, truncamiento, parámetros, JWT, respuesta inválida, errores y cancelación.
 
-**Resultado revisable:** integración preparada para el contrato acordado, conservando listado y navegación actuales.
+**Verificación del bloque.** 42 pruebas nuevas del servicio y cinco de HTTP. Antes de modificar HTTP, tres casos reprodujeron la cancelación descartada, la petición ya abortada y la ausencia de limpieza esperada; el servicio todavía no existía. La implementación final usa `AbortSignal.any` para conservar también la cancelación después de recibir las cabeceras, mientras se lee el JSON, y mantiene el temporizador existente hasta recibir la respuesta. La suite completa pasa con 184 pruebas en 17 archivos; tipos, lint, compilación y diff correctos. No se ha consultado el endpoint real ni conectado el mapa al panel.
 
-### Tarea 4. Conectar el servicio y el hook
+**Archivos del bloque.** Nuevos `src/types/incident-map.ts`, `src/services/incident-map.service.ts`, `src/__tests__/services/incident-map.service.test.ts` y `src/__tests__/services/http.test.ts`; modificación de `src/services/http.ts`. Sin nuevas dependencias. Referencia de la API estándar: [AbortSignal.any](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static).
 
-- [ ] Crear los tipos HTTP y validadores a partir del contrato confirmado. Concentrar en el servicio la adaptación al modelo visual cuando sea necesaria.
-- [ ] Implementar `GET /incidents/map` con JWT, `URLSearchParams`, validación de respuesta y utilidades HTTP existentes.
-- [ ] Consultar al terminar el movimiento/zoom, con debounce de 300 ms, y al cambiar filtros.
+**Resultado revisable:** servicio tipado y comprobado contra el contrato de #232, sin modificar backend ni conectar todavía el panel.
+
+### Tarea 4. Hook de consultas por ventana
+
+- [ ] Crear `useMapIncidents` con sesión, zona, zoom y filtros; exponer carga, resultado, error, recarga y reintento.
+- [ ] Aplicar debounce de 300 ms a zona/zoom; actualizar la consulta al cambiar filtros.
 - [ ] Cancelar peticiones anteriores con `AbortController`, conservar la distinción entre cancelación, timeout y errores reales, y evitar respuestas fuera de orden.
-- [ ] Gestionar sesión ausente/caducada, permisos insuficientes, errores de red y reintento sin sustituir los resultados por el mock.
-- [ ] Representar los puntos y agrupaciones reales y mostrar un aviso si la respuesta está truncada.
+- [ ] Ocultar datos de otra sesión o consulta y no llamar al servicio sin una sesión administrativa válida.
+- [ ] Probar cambios rápidos de zona/filtros, sesión, desmontaje, reintento y ausencia de fallback ficticio.
 
-### Tarea 5. Integrar y verificar el recorrido real
+**Resultado revisable:** consultas del mapa coordinadas y comprobadas, todavía independientes de los cambios de navegación.
 
-- [ ] Activar el mapa para los roles que backend haya habilitado, sin ampliar permisos solo desde la interfaz.
+### Tarea 5. Agrupaciones y estados del mapa
+
+- [ ] Representar `items` según su `type`, sin instalar `supercluster` ni recalcular agrupaciones.
+- [ ] Seleccionar agrupación: usar `fitBounds`; con límites coincidentes, centrar y aumentar el zoom, alcanzando al menos 16 cuando corresponda para solicitar puntos.
+- [ ] Emitir centro, zoom y límites visibles; adaptar a orden longitud/latitud y rangos admitidos, sin enviar copias del mundo fuera de rango.
+- [ ] Resolver categorías mediante el catálogo, distinguiendo `categoryId: null` de un nombre pendiente de cargar.
+- [ ] Mostrar carga, error con reintento, vacío y aviso de truncamiento que invite a acercar o filtrar, sin inventar totales.
+- [ ] Separar fallos de teselas y consulta; verificar selección accesible y limpieza de eventos/capas.
+- [ ] Probar agrupaciones de un miembro, límites coincidentes, transición de modo, selección obsoleta y fallos parciales.
+
+**Resultado revisable:** componente visual conectado al hook y preparado para el panel, con comportamiento real de agrupaciones.
+
+### Tarea 6. Filtros compartidos, navegación y panel
+
+- [ ] Incorporar el mapa junto al listado para `admin` y `administrative`; conservar el acceso actual del resto de roles.
+- [ ] Compartir estado, prioridad, categoría y fechas, sin duplicar controles ni filtrar localmente. Orden y cursor siguen siendo exclusivos del listado.
+- [ ] Conservar el reinicio y continuación de páginas del listado. Mover el mapa solo actualiza su consulta geográfica.
+- [ ] Conservar filtros, centro y zoom fuera de las vistas que se desmontan al abrir el detalle.
+- [ ] Conectar «Ver detalle» y refrescar el mapa al volver, reflejando los cambios confirmados y limpiando una selección que deje de estar visible.
+- [ ] Verificar que los ejemplos estáticos de preparación no aparecen en el flujo real y que un fallo del mapa mantiene operativo el listado.
+- [ ] Probar filtros, reset, conservación de contexto y ausencia de regresiones en la paginación.
+
+**Resultado revisable:** mapa integrado en el flujo municipal actual, sin ampliar permisos ni incluir indicadores.
+
+### Tarea 7. Verificar el recorrido real y cerrar
+
+- [ ] Confirmar que la base local incluye #232 y que el backend preparado por sus responsables tiene la migración espacial aplicada.
 - [ ] Comprobar que filtros, selección y navegación funcionan con incidencias reales.
 - [ ] Comprobar la recarga al volver del detalle conservando filtros y posición.
 - [ ] Comprobar que un fallo del endpoint o de la capa cartográfica no bloquea el listado.
-- [ ] Verificar que los ejemplos estáticos de preparación no aparecen en el flujo real.
+- [ ] Ejecutar pruebas pertinentes, tipos, lint, compilación y revisión de diff; registrar resultados de esta fase separados de la base visual.
 - [ ] Actualizar este plan con resultados reales y limitaciones; no dar por completada la funcionalidad con pruebas simuladas únicamente.
 
 ## Puntos de commit
@@ -147,35 +184,40 @@ Cada bloque incluirá sus pruebas pertinentes. Artina decide cuándo realizar ca
 
 | Bloque | Mensaje propuesto |
 | --- | --- |
-| Plan revisado | `docs: planificar el mapa de incidencias web` |
-| Mapa y presentación con datos ficticios | `feat: preparar el mapa interactivo de incidencias web` |
-| Filtros y navegación | `refactor: compartir filtros y conservar el contexto del mapa` |
-| Servicio y hook reales | `feat: conectar el mapa web con la API de incidencias` |
-| Integración y cierre | `feat: integrar el mapa de incidencias en el panel web` |
+| Base visual completada | `9631655 feat: preparar el mapa interactivo de incidencias web` |
+| Actualización documental | `docs: adaptar el mapa web al contrato del backend` |
+| Tarea 3 | `feat: añadir el servicio del mapa de incidencias web` |
+| Tarea 4 | `feat: coordinar consultas del mapa por zona y filtros` |
+| Tarea 5 | `feat: mostrar agrupaciones y estados del mapa web` |
+| Tarea 6 | `feat: integrar el mapa con filtros y detalle de incidencias` |
+| Cierre si requiere cambios adicionales | `docs: registrar la verificación del mapa web` |
 
-El primer bloque visual incorpora también la documentación todavía sin commit. Mensaje propuesto: `feat: preparar el mapa interactivo de incidencias web`. Incluye componentes, configuración, dependencia y bloqueo, entrada de desarrollo, cinco pruebas nuevas, README, plan, especificación y nota de sesión. No se han creado commits automáticamente.
+El bloque visual ya está guardado por Artina en `9631655`. El siguiente commit propuesto es `feat: añadir el servicio del mapa de incidencias web` e incluye los archivos de la tarea 3 y la actualización documental pendiente del contrato de #232. Artina realiza el commit y después el merge de `origin/dev`; el asistente no crea commits automáticamente.
 
 ## Comprobaciones finales
 
 | Comprobación | Comando o recorrido | Estado |
 | --- | --- | --- |
-| Pruebas pertinentes y suite web | `npm run test` | 137 pruebas correctas en 15 archivos; cinco nuevas |
+| Pruebas pertinentes y suite web | `npm run test` | 184 pruebas correctas en 17 archivos; 47 nuevas en el bloque de servicio/HTTP |
 | Tipos | `npm run typecheck` | Correcto tras instalar dependencias |
 | Lint | `npm run lint` | Correcto |
 | Compilación | `npm run build` | Correcto; ejemplos y entrada de desarrollo ausentes de dist |
 | Diff desde la raíz | `git diff --check` | Correcto |
 | Presentación sin contrato | Mapa base, marcadores estáticos, selección y ficha visual | Verificada en Chrome: OSM, dos marcadores, callback, cierre y foco, Enter/espacio, tema claro/oscuro y 375 px |
-| Integración con contrato confirmado | Pruebas con ejemplos acordados de puntos, agrupaciones y errores | Pendiente de contrato |
-| Recorrido real | Login, mapa, desplazar/zoom, filtrar, abrir detalle, modificar y volver | Bloqueado por API |
+| Servicio de #232 | Pruebas con ejemplos del contrato de puntos, agrupaciones y errores | Correcto con dobles de fetch; hook y UI pendientes |
+| Recorrido real | Login, mapa, desplazar/zoom, filtrar, abrir detalle, modificar y volver | Pendiente de integración web y preparación del entorno local |
 | Resiliencia | Error de mapa o teselas con listado operativo; reintento y cambios rápidos de filtros | Pendiente |
 
 Las pruebas deben cubrir serialización de parámetros, coordenadas válidas, respuesta vacía/inválida, JWT, cancelación, respuestas antiguas, cambios de sesión y conservación del contexto. La interacción de Leaflet y la carga de teselas se comprobarán también en navegador; las pruebas con el mapa simulado no sustituyen ese recorrido.
 
+La fase visual `9631655` pasó 137 pruebas. Los resultados actuales de 184 pruebas, tipos, lint y compilación incluyen además el servicio y el cambio HTTP. No acreditan todavía hook, agrupaciones en pantalla, navegación ni consultas reales.
+
 ## Confirmación de implementación
 
-- Estado: fase visual implementada y verificada. Sin commits creados; funcionalidad completa pendiente de backend.
+- Estado: fase visual guardada en `9631655`. Tarea 3 de tipos, validadores, servicio y cancelación HTTP implementada y verificada, pendiente de commit. Backend de #232 disponible en `origin/dev`; merge local, hook e integración visual pendientes.
 - Cambios realizados: mapa, ficha, configuración cartográfica, entrada aislada de desarrollo y cinco pruebas nuevas; documentación en la nota [de sesión](../../../2026-11-30-001-mapa-incidencias-web.md).
-- Verificación: 137 pruebas, tipos, lint, compilación y diff correctos; recorrido visual confirmado en Chrome. Cinco pruebas nuevas comprueban representación, escape de contenido, categoría ausente y configuración del proveedor.
+- Verificación actual: 184 pruebas, tipos, lint, compilación y diff correctos. Los 47 casos nuevos cubren servicio y cancelación HTTP. La verificación visual de Chrome corresponde al bloque inicial; este bloque no cambia pantallas.
 - Bloqueos resueltos: Artina instaló Leaflet y tipos y arrancó Vite desde su terminal, porque el servidor iniciado desde el entorno del asistente no era accesible desde Chrome. Las teselas OSM tardaron en cargar y finalmente se visualizaron.
-- Pendiente inmediato: Artina revisa la vista en `http://localhost:5173/map-preview.html` y realiza el primer commit.
-- Pendiente posterior: contrato confirmado, integración y recorrido con API real.
+- Actualización documental: sustituir la propuesta de API por el contrato de #232, fijar el alcance web a administración y ordenar servicio, hook, agrupaciones, panel y recorrido real.
+- Pendiente inmediato: commit del bloque de servicio con su documentación e incorporación de `origin/dev` por Artina. Después, tarea 4 del hook.
+- Pendiente posterior: completar el resto de bloques y verificar el recorrido con API real.

@@ -57,4 +57,24 @@ Recorrido confirmado en Chrome: mapa de Málaga con teselas OSM, dos marcadores,
 
 ## Pendiente / diferido
 
-Commit manual de Artina. Agrupaciones, filtros compartidos, navegación y servicio/hook quedan pendientes del contrato confirmado de backend. Issue identificada: [#230](https://github.com/PulsadorUrbano/urban-pulse/issues/230).
+Artina completó el commit visual `9631655`. Issue: [#230](https://github.com/PulsadorUrbano/urban-pulse/issues/230).
+
+Tras revisar la PR #232, Artina solicita actualizar plan y especificación tomando su backend como base de trabajo. Se sustituye la propuesta provisional por `{ mode, items, limit, truncated }`, `limit` de 500/1000 y agrupaciones por debajo de zoom 16. Se explicitan la resolución de categorías por catálogo, los límites coincidentes de agrupaciones y el acceso web inicial de `admin` y `administrative`.
+
+La siguiente fase se organiza en servicio/validadores, hook, agrupaciones, filtros/navegación y recorrido real. Suito coordina la integración de backend; adoptar su contrato para planificar no acredita el merge, la preparación local ni una consulta real. Esta actualización solo modifica documentación, sin iniciar la fase 2 ni crear commits. Verificación: coherencia con el contrato, enlaces relativos y `git diff --check`.
+
+Posteriormente se confirma en GitHub que #232 está integrada en `dev` mediante `b3bb797de4d331a14f1cf494ec50676d9eaa0c1f` (2026-11-30). Plan y especificación se actualizan para reflejar el merge y enlazar el contrato integrado. La rama local sigue en `9631655`: guardar la documentación e incorporar la base remota es el siguiente paso. No se ha realizado fetch/merge local, aplicado migraciones ni probado el endpoint como parte de esta actualización documental.
+
+## Continuación: tipos y servicio de consulta
+
+- [x] `git fetch origin dev` correcto; `origin/dev` actualizado a `756780a`, con #232. El diff remoto desde la base común no cambia frontend web, por lo que se prepara el servicio antes del merge para poder guardar el bloque actual sin mezclar commits.
+- [x] Crear `src/types/incident-map.ts`: consulta, filtros reutilizados del listado y respuesta discriminada por modo.
+- [x] Crear `src/services/incident-map.service.ts`: consulta única con JWT, selección explícita de parámetros y validación de puntos/agrupaciones, sin fallback.
+- [x] Adaptar `src/services/http.ts` para combinar cancelación del llamador y timeout; la cancelación sigue disponible durante la lectura del cuerpo.
+- [x] Crear 42 pruebas del servicio y cinco de HTTP, incluidas las regresiones de cancelación, cuerpo pendiente y petición ya abortada.
+- [x] Verificar 184 pruebas en 17 archivos, tipos, lint, compilación y diff correctos.
+- [ ] Commit manual de Artina: `feat: añadir el servicio del mapa de incidencias web`.
+- [ ] Merge de `origin/dev` por Artina después de guardar el bloque.
+- [ ] Continuar con el hook de consulta por zona y filtros.
+
+La resolución del nombre de categoría se conserva para la integración visual con el catálogo existente; el servicio devuelve el `categoryId` validado. No se han modificado pantallas, instalado dependencias, aplicado migraciones ni consultado el backend real. La suite completa pasa tras el cambio en el helper HTTP compartido. Los resultados anteriores de Chrome pertenecen a la fase visual.
