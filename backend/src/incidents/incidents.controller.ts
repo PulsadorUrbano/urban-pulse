@@ -208,6 +208,40 @@ export class IncidentsController {
   })
   @ApiQuery({ name: 'civicId', required: false, type: String, format: 'uuid' })
   @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: Object.values(IncidentStatus),
+  })
+  @ApiQuery({
+    name: 'from',
+    required: false,
+    type: String,
+    description: 'Fecha AAAA-MM-DD desde las 00:00 UTC.',
+  })
+  @ApiQuery({
+    name: 'to',
+    required: false,
+    type: String,
+    description: 'Fecha AAAA-MM-DD hasta el final del día UTC.',
+  })
+  @ApiQuery({
+    name: 'order',
+    required: false,
+    enum: ['newest', 'oldest'],
+    description: 'Por defecto newest.',
+  })
+  @ApiQuery({
+    name: 'priority',
+    required: false,
+    enum: Object.values(IncidentPriority),
+  })
+  @ApiQuery({
+    name: 'categoryId',
+    required: false,
+    type: String,
+    format: 'uuid',
+  })
+  @ApiQuery({
     name: 'limit',
     required: false,
     type: Number,
@@ -223,7 +257,7 @@ export class IncidentsController {
   })
   @ApiOkResponse({
     description:
-      'Array de resúmenes, ordenados del más reciente al más antiguo. La paginación se comunica mediante cabeceras.',
+      'Array de resúmenes, ordenados por createdAt según order. La paginación se comunica mediante cabeceras.',
     headers: {
       Link: {
         description: 'Enlace rel=next a la página siguiente, si existe.',
@@ -260,7 +294,7 @@ export class IncidentsController {
   })
   @ApiBadRequestResponse({
     description:
-      'Parámetros inválidos o desconocidos, limit fuera del rango 1–100 o cursor inválido.',
+      'Parámetros inválidos o desconocidos, rango de fechas invertido, limit fuera del rango 1–100 o cursor incompatible.',
   })
   @ApiUnauthorizedResponse({
     description: 'JWT inválido o usuario inexistente.',
@@ -286,8 +320,9 @@ export class IncidentsController {
         'El ciudadano solo puede consultar sus incidencias',
       );
     }
+    const { limit, cursor, civicId, ...filtros } = consulta;
     return this.incidentsService
-      .listarPagina(consulta.limit, consulta.cursor, consulta.civicId)
+      .listarPagina(limit, cursor, civicId, filtros)
       .then((pagina) => {
         response.setHeader('X-Page', String(pagina.pagina));
         response.setHeader('X-Limit', String(pagina.limit));
@@ -298,6 +333,9 @@ export class IncidentsController {
             cursor: pagina.nextCursor,
           });
           if (consulta.civicId) parametros.set('civicId', consulta.civicId);
+          for (const [clave, valor] of Object.entries(filtros)) {
+            if (valor) parametros.set(clave, valor);
+          }
           response.setHeader(
             'Link',
             `</incidents?${parametros.toString()}>; rel="next"`,

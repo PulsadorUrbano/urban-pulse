@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { hash } from 'bcryptjs';
 import { profile_role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { esModoDesarrollo } from '../configuracion/modo-desarrollo.js';
 
 /** Id fijo del administrador de desarrollo (el del ejemplo de Swagger). */
 export const DEV_ADMIN_ID = '3f9c1b2a-5d4e-4f6a-8b7c-9d0e1f2a3b4c';
@@ -33,7 +34,29 @@ export class DevSeedService implements OnModuleInit {
     try {
       await this.sembrarAdmin();
       await this.sembrarCiudadano();
+      if (esModoDesarrollo()) {
+        const [admin, ciudadano] = await Promise.all(
+          [DEV_ADMIN_ID, DEV_CITIZEN_ID].map((id) =>
+            this.prisma.user.findUnique({
+              where: { id },
+              select: {
+                isActive: true,
+                citizen: { select: { user_id: true } },
+              },
+            }),
+          ),
+        );
+        if (!admin?.isActive || !ciudadano?.isActive || !ciudadano.citizen) {
+          throw new Error(
+            'DEV_MODE requiere usuarios de desarrollo activos y un perfil ciudadano.',
+          );
+        }
+        this.logger.warn(
+          'DEV_MODE activo: acceso HTTP sin JWT ni restricciones de autorización.',
+        );
+      }
     } catch (error) {
+      if (esModoDesarrollo()) throw error;
       this.logger.warn(
         `No se pudieron crear los usuarios de desarrollo: ${String(error)}`,
       );
@@ -43,7 +66,7 @@ export class DevSeedService implements OnModuleInit {
   private async sembrarAdmin(): Promise<void> {
     const password = await hash(DEV_ADMIN_PASSWORD, 10);
 
-    await this.prisma.users.upsert({
+    await this.prisma.user.upsert({
       where: { id: DEV_ADMIN_ID },
       update: { role: profile_role.admin, password },
       create: {
@@ -62,7 +85,7 @@ export class DevSeedService implements OnModuleInit {
   private async sembrarCiudadano(): Promise<void> {
     const password = await hash(DEV_CITIZEN_PASSWORD, 10);
 
-    await this.prisma.users.upsert({
+    await this.prisma.user.upsert({
       where: { id: DEV_CITIZEN_ID },
       update: { role: profile_role.civic, password },
       create: {

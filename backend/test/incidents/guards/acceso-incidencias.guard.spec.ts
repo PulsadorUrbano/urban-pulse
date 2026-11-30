@@ -39,13 +39,26 @@ function contexto(
 }
 
 describe('Acceso a incidencias con identidad actual', () => {
-  const prisma = { users: { findUnique: vi.fn() } };
+  afterEach(() => vi.unstubAllEnvs());
+  const prisma = { user: { findUnique: vi.fn() } };
   const guard = new AccesoIncidenciasGuard(
     prisma as unknown as PrismaService,
     new Reflector(),
   );
 
   beforeEach(() => vi.resetAllMocks());
+
+  it('omite restricciones de rol en DEV_MODE y aporta identidades persistibles', async () => {
+    vi.stubEnv('DEV_MODE', 'true');
+    vi.stubEnv('NODE_ENV', 'development');
+    const { context, request } = contexto(['technician']);
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(request.usuarioIncidencias).toMatchObject({
+      id: '3f9c1b2a-5d4e-4f6a-8b7c-9d0e1f2a3b4c',
+      role: 'admin',
+      ciudadanoId: '8d2f6a4e-1b3c-4d5e-9f70-a1b2c3d4e5f6',
+    });
+  });
 
   it('rechaza una petición que no pasó la validación JWT', async () => {
     const { context, request } = contexto(['admin']);
@@ -54,11 +67,11 @@ describe('Acceso a incidencias con identidad actual', () => {
       UnauthorizedException,
     );
     expect(request.usuarioIncidencias).toBeUndefined();
-    expect(prisma.users.findUnique).not.toHaveBeenCalled();
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
   });
 
   it('rechaza usuarios eliminados', async () => {
-    prisma.users.findUnique.mockResolvedValue(null);
+    prisma.user.findUnique.mockResolvedValue(null);
     const { context, request } = contexto(['admin']);
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
       UnauthorizedException,
@@ -67,7 +80,7 @@ describe('Acceso a incidencias con identidad actual', () => {
   });
 
   it('deniega por defecto sin metadata de roles', async () => {
-    prisma.users.findUnique.mockResolvedValue({
+    prisma.user.findUnique.mockResolvedValue({
       isActive: true,
       teamMemberships: [],
       id,
@@ -82,7 +95,7 @@ describe('Acceso a incidencias con identidad actual', () => {
   it.each(Object.values(profile_role))(
     'usa el rol actual %s de PostgreSQL, no el rol antiguo del JWT',
     async (role) => {
-      prisma.users.findUnique.mockResolvedValue({
+      prisma.user.findUnique.mockResolvedValue({
         isActive: true,
         teamMemberships: [],
         id,
@@ -106,7 +119,7 @@ describe('Acceso a incidencias con identidad actual', () => {
   );
 
   it('vincula al ciudadano real aunque el token conserve un rol antiguo', async () => {
-    prisma.users.findUnique.mockResolvedValue({
+    prisma.user.findUnique.mockResolvedValue({
       isActive: true,
       teamMemberships: [],
       id,
@@ -123,7 +136,7 @@ describe('Acceso a incidencias con identidad actual', () => {
   });
 
   it('rechaza un ciudadano sin relación citizens', async () => {
-    prisma.users.findUnique.mockResolvedValue({
+    prisma.user.findUnique.mockResolvedValue({
       isActive: true,
       teamMemberships: [],
       id,
@@ -139,7 +152,7 @@ describe('Acceso a incidencias con identidad actual', () => {
 
   it('propaga el fallo de DB sin publicar una identidad', async () => {
     const error = new Error('DB no disponible');
-    prisma.users.findUnique.mockRejectedValue(error);
+    prisma.user.findUnique.mockRejectedValue(error);
     const { context, request } = contexto(['admin']);
     await expect(guard.canActivate(context)).rejects.toBe(error);
     expect(request.usuarioIncidencias).toBeUndefined();
@@ -149,17 +162,15 @@ describe('Acceso a incidencias con identidad actual', () => {
 describe('Perfil ciudadano compatible con operario', () => {
   it('permite reportar con perfil ciudadano y rol de técnico', async () => {
     const prisma = {
-      users: {
-        findUnique: vi
-          .fn()
-          .mockResolvedValue({
-            id,
-            role: 'technician',
-            isActive: true,
-            citizen: { user_id: id },
-            departmentMembership: null,
-            teamMemberships: [{ teamId: id, isTechnician: true }],
-          }),
+      user: {
+        findUnique: vi.fn().mockResolvedValue({
+          id,
+          role: 'technician',
+          isActive: true,
+          citizen: { user_id: id },
+          departmentMembership: null,
+          teamMemberships: [{ teamId: id, isTechnician: true }],
+        }),
       },
     };
     const guard = new AccesoIncidenciasGuard(
@@ -176,7 +187,7 @@ describe('Perfil ciudadano compatible con operario', () => {
   });
   it('rechaza también un token válido si el usuario se desactivó', async () => {
     const prisma = {
-      users: {
+      user: {
         findUnique: vi
           .fn()
           .mockResolvedValue({ id, role: 'admin', isActive: false }),

@@ -3,6 +3,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule, ObserveInstrument } from './app.module.js';
 import { anunciarArranqueCoordinado } from './configuracion/arranque-coordinado.js';
 import { registrarPeticion } from './configuracion/registro-conexion-web.js';
+import { configurarSwaggerDesarrollo } from './configuracion/swagger-desarrollo.js';
 
 function obtenerPuertoSolicitado(): number {
   const valor = process.env.PORT;
@@ -23,6 +24,7 @@ function obtenerPuertoSolicitado(): number {
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
+    cors: { origin: ['http://localhost:8081', 'http://127.0.0.1:8081'] },
   });
   app.use(registrarPeticion);
 
@@ -33,7 +35,11 @@ async function bootstrap() {
     .addBearerAuth()
     .build();
 
-  const documentFactory = () => SwaggerModule.createDocument(app, config);
+  const documentFactory = () => {
+    const documento = SwaggerModule.createDocument(app, config);
+    configurarSwaggerDesarrollo(documento);
+    return documento;
+  };
   SwaggerModule.setup('', app, documentFactory);
 
   await app.listen(obtenerPuertoSolicitado(), '0.0.0.0');

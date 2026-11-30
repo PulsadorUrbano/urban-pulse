@@ -61,16 +61,35 @@ export interface IncidentSummary {
   createdAt: string;
 }
 
-// Filtros del listado web. Se aplican en el navegador hasta que GET /incidents filtre (#44).
+// Criterios que GET /incidents aplica antes de paginar. Omitir un criterio equivale a «todas».
+// `from` y `to` son días AAAA-MM-DD que el backend interpreta en UTC; `order` por defecto es `newest`.
+export interface IncidentPageFilters {
+  status?: IncidentStatus;
+  from?: string;
+  to?: string;
+  order?: IncidentSortOrder;
+  priority?: IncidentPriority;
+  categoryId?: string;
+}
+
+export interface IncidentCategory {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+// Valores de los controles del listado; se traducen a IncidentPageFilters para la petición.
 export type IncidentStatusFilter = IncidentStatus | 'all';
 export type IncidentSortOrder = 'newest' | 'oldest';
 
-// `from` y `to` son días AAAA-MM-DD de un <input type="date">, en hora local.
+// `from` y `to` son días AAAA-MM-DD de un <input type="date">.
 export interface IncidentListFilters {
   status: IncidentStatusFilter;
   order: IncidentSortOrder;
   from: string | null;
   to: string | null;
+  priority: IncidentPriority | 'all';
+  categoryId: string | null;
 }
 
 // Cuerpo de PATCH /incidents/:id/status. El backend obtiene el actor de la sesión.

@@ -165,6 +165,42 @@ describe('Cambio de estado de incidencias', () => {
 });
 
 describe('Matriz de estados y permisos', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it('en DEV_MODE permite resolver sin ser el técnico asignado y conserva la auditoría', async () => {
+    vi.stubEnv('DEV_MODE', 'true');
+    vi.stubEnv('NODE_ENV', 'development');
+    const fake = crearPrismaIncidenciasFake();
+    const servicio = new IncidentsService(fake.prisma);
+    const creada = await servicio.create({
+      title: 'Banco roto',
+      civicId: propietario,
+      category: 'Iluminación',
+      latitude: 0,
+      longitude: 0,
+    });
+    Object.assign(fake.incidencias[0], {
+      status: 'in_progress',
+      technicianId: propietario,
+    });
+    await expect(
+      servicio.cambiarEstado(
+        creada.id,
+        { status: 'resolved', cause: 'Reparada' },
+        operador,
+      ),
+    ).resolves.toMatchObject({ status: 'resolved' });
+    expect(fake.cambiosEstado.at(-1)).toMatchObject({
+      actorId: actor,
+      nuevoEstado: 'resolved',
+    });
+    await expect(
+      servicio.cambiarEstado(
+        creada.id,
+        { status: 'validated', cause: 'Inválida' },
+        operador,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
   const usuario = {
     id: actor,
     role: 'technician',

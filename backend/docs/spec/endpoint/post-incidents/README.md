@@ -17,3 +17,5 @@ Errores: 400 entrada o catálogo inválidos; 401 identidad inválida; 403 perfil
 - [Controlador](../../../../src/incidents/incidents.controller.ts).
 - [Validación](../../../../src/incidents/create-incident.pipe.ts).
 - [Servicio](../../../../src/incidents/incidents.service.ts).
+
+> Excepción local: con `DEV_MODE=true` y `NODE_ENV=development` se omiten JWT, rol y propiedad, usando las identidades de desarrollo. Las validaciones y las escrituras reales se mantienen. Véase [especificación de DEV_MODE](../../features/26-11-29-swagger-dev-mode/spec.md).
