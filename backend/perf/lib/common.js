@@ -48,14 +48,17 @@ export function validateEndpoint(endpoint) {
   }
 }
 
-export function call(endpoint) {
+export function call(endpoint, tags = {}, body = endpoint.body) {
   const headers = { Accept: 'application/json' };
   if (TOKEN) headers.Authorization = `Bearer ${TOKEN}`;
+  if (body !== undefined && body !== null) {
+    headers['Content-Type'] = 'application/json';
+  }
   const respuesta = http.request(
     endpoint.method,
     `${BASE_URL}${endpoint.path}`,
-    endpoint.body ? JSON.stringify(endpoint.body) : null,
-    { headers, tags: { endpoint: endpoint.id } },
+    body === undefined || body === null ? null : JSON.stringify(body),
+    { headers, tags: { endpoint: endpoint.id, ...tags } },
   );
   check(respuesta, {
     'respuesta 2xx': (r) => r.status >= 200 && r.status < 300,
