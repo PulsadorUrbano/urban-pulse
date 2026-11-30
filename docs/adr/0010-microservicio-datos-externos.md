@@ -2,7 +2,7 @@
 
 - Estado: Propuesto, pendiente de revisión.
 - Fecha de registro: 2026-11-28.
-- Relacionados: [Diseño del microservicio de datos externos](../disenyo/disenyo-datos-externos.md), [arquitectura del proyecto](../architecture.md).
+- Relacionados: [Diseño del microservicio de datos externos](../disenyo/disenyo.md#datos-externos), [arquitectura del proyecto](../architecture.md).
 
 ## Contexto
 
