@@ -127,6 +127,13 @@ export interface IncidentSummary {
   title: string;
   status: IncidentStatus;
   createdAt: string;
+  // Campos añadidos al listado por el backend (PR #224). `undefined` = contrato
+  // antiguo del backend (el campo no viene en la respuesta); `null` = el dato
+  // existe como concepto pero no hay valor (p. ej. incidencia sin ubicación).
+  categoryId?: string | null;
+  category?: string | null;
+  urbanAssetId?: string | null;
+  location?: { latitude: number; longitude: number } | null;
 }
 
 // Detalle completo de una incidencia tal como lo devuelve GET /incidents/:id.

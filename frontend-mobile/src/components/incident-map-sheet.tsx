@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,18 +8,27 @@ import { IncidentStatusBadge } from '@/components/incident-status-badge';
 import { PrimaryButton } from '@/components/primary-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import type { MapIncident } from '@/types/incident-map';
+import { useTheme } from '@/hooks/use-theme';
+import type { MapIncident, MapIncidentDetailState } from '@/types/incident-map';
 
 export interface IncidentMapSheetProps {
   incident: MapIncident | null;
+  // Estado de carga del detalle (fotos) de la incidencia seleccionada.
+  detail: MapIncidentDetailState;
   onClose: () => void;
   // Separación inferior opcional (p. ej. la altura de la tab bar).
   bottomOffset?: number;
 }
 
 // Bottom sheet absoluto sobre el mapa con el resumen de la incidencia seleccionada.
-export function IncidentMapSheet({ incident, onClose, bottomOffset = 0 }: IncidentMapSheetProps) {
+export function IncidentMapSheet({
+  incident,
+  detail,
+  onClose,
+  bottomOffset = 0,
+}: IncidentMapSheetProps) {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
 
   if (incident === null) return null;
 
@@ -50,13 +59,29 @@ export function IncidentMapSheet({ incident, onClose, bottomOffset = 0 }: Incide
           </Pressable>
         </View>
 
-        {incident.images.length > 0 ? (
-          <IncidentPhotoViewer images={incident.images} />
+        {/* El título, estado y categoría no esperan al detalle; solo la zona de fotos. */}
+        {detail.isLoading ? (
+          <ActivityIndicator accessibilityLabel="Cargando fotos" color={theme.text} />
+        ) : detail.errorMessage ? (
+          <View className="gap-2">
+            <ThemedText type="small" themeColor="error">
+              {detail.errorMessage}
+            </ThemedText>
+            <PrimaryButton label="Reintentar" onPress={detail.retry} />
+          </View>
+        ) : detail.images.length > 0 ? (
+          <IncidentPhotoViewer images={detail.images} />
         ) : (
           <ThemedText type="small" themeColor="textSecondary">
             Sin fotos
           </ThemedText>
         )}
+
+        {detail.backendFallbackNotice ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {detail.backendFallbackNotice}
+          </ThemedText>
+        ) : null}
 
         <PrimaryButton
           label="Ver detalle"

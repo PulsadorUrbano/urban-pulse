@@ -11,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset } from '@/constants/theme';
 import { useCategories } from '@/hooks/use-categories';
+import { useIncidentMapDetail } from '@/hooks/use-incident-map-detail';
 import { useIncidentMapFilters } from '@/hooks/use-incident-map-filters';
 import { useMapIncidents } from '@/hooks/use-map-incidents';
 import { useSession } from '@/hooks/use-session';
@@ -48,6 +49,8 @@ export default function MapScreen() {
 
   const [selectedIncident, setSelectedIncident] = useState<MapIncident | null>(null);
   const [focusCoordinates, setFocusCoordinates] = useState<LocationCoordinates | null>(null);
+
+  const detail = useIncidentMapDetail(selectedIncident?.id ?? null, user?.civicId ?? null, token);
 
   // Si los filtros (o una recarga) dejan fuera la incidencia seleccionada, se
   // cierra el sheet. Ajuste de estado durante el render, permitido por React.
@@ -142,6 +145,7 @@ export default function MapScreen() {
 
       <IncidentMapSheet
         incident={selectedIncident}
+        detail={detail}
         onClose={() => setSelectedIncident(null)}
         bottomOffset={BottomTabInset}
       />

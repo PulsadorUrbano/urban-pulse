@@ -6,9 +6,10 @@ import { StyleSheet, Text } from 'react-native';
 import MapScreen from '@/app/(tabs)/map';
 import { BottomTabInset } from '@/constants/theme';
 import { useCategories, type UseCategoriesResult } from '@/hooks/use-categories';
+import { useIncidentMapDetail } from '@/hooks/use-incident-map-detail';
 import { useMapIncidents, type UseMapIncidentsResult } from '@/hooks/use-map-incidents';
 import { useSession, type SessionContextValue } from '@/hooks/use-session';
-import type { MapIncident } from '@/types/incident-map';
+import type { MapIncident, MapIncidentDetailState } from '@/types/incident-map';
 import type { AuthToken } from '@/types/token';
 import type { SessionUser } from '@/types/user';
 
@@ -158,9 +159,25 @@ jest.mock('@/hooks/use-categories', () => ({
   useCategories: jest.fn(),
 }));
 
+// Sin red: el detalle (fotos) de la incidencia seleccionada se simula inactivo.
+jest.mock('@/hooks/use-incident-map-detail', () => ({
+  useIncidentMapDetail: jest.fn(),
+}));
+
 const mockedUseSession = jest.mocked(useSession);
 const mockedUseMapIncidents = jest.mocked(useMapIncidents);
 const mockedUseCategories = jest.mocked(useCategories);
+const mockedUseIncidentMapDetail = jest.mocked(useIncidentMapDetail);
+
+function buildIdleIncidentMapDetail(): MapIncidentDetailState {
+  return {
+    isLoading: false,
+    errorMessage: null,
+    images: [],
+    backendFallbackNotice: null,
+    retry: jest.fn(),
+  };
+}
 
 const BACKEND_FALLBACK_NOTICE =
   'No se ha podido conectar al backend, mostrando los datos del mock.';
@@ -194,7 +211,6 @@ const recentIncident: MapIncident = {
   latitude: 36.72,
   longitude: -4.42,
   createdAt: RECENT_CREATED_AT,
-  images: [],
 };
 
 const oldIncident: MapIncident = {
@@ -206,7 +222,6 @@ const oldIncident: MapIncident = {
   latitude: 36.721,
   longitude: -4.421,
   createdAt: OLD_CREATED_AT,
-  images: [],
 };
 
 function buildSessionValue(overrides: Partial<SessionContextValue> = {}): SessionContextValue {
@@ -261,6 +276,7 @@ describe('MapScreen (tab Mapa)', () => {
   beforeEach(() => {
     mockedUseSession.mockReturnValue(buildSessionValue());
     mockedUseCategories.mockReturnValue(buildCategoriesResult());
+    mockedUseIncidentMapDetail.mockReturnValue(buildIdleIncidentMapDetail());
     givenMapIncidents();
   });
 
@@ -368,6 +384,31 @@ describe('MapScreen (tab Mapa)', () => {
 
     expect(screen.getByTestId(SHEET_TEST_ID)).toBeOnTheScreen();
     expect(within(screen.getByTestId(SHEET_TEST_ID)).getByText(recentIncident.title)).toBeOnTheScreen();
+  });
+
+  it('sin selección llama a useIncidentMapDetail con id null', async () => {
+    givenMapIncidents({ incidents: [recentIncident] });
+
+    await renderMapScreen();
+
+    expect(mockedUseIncidentMapDetail).toHaveBeenLastCalledWith(
+      null,
+      mockSessionUser.civicId,
+      BACKEND_SESSION_TOKEN,
+    );
+  });
+
+  it('al seleccionar una incidencia llama a useIncidentMapDetail con su id', async () => {
+    givenMapIncidents({ incidents: [recentIncident] });
+
+    await renderMapScreen();
+    await pressByName(`Seleccionar ${recentIncident.id}`);
+
+    expect(mockedUseIncidentMapDetail).toHaveBeenLastCalledWith(
+      recentIncident.id,
+      mockSessionUser.civicId,
+      BACKEND_SESSION_TOKEN,
+    );
   });
 
   it('el sheet recibe bottomOffset igual a BottomTabInset', async () => {
