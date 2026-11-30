@@ -12,6 +12,8 @@ export interface IncidentMapQuery {
   filters?: IncidentMapFilters;
 }
 
+export type IncidentMapViewport = Pick<IncidentMapQuery, 'bbox' | 'zoom'>;
+
 export interface IncidentMapPoint {
   type: 'point';
   id: string;

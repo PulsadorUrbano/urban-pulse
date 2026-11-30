@@ -10,11 +10,11 @@
 - Referencias: [Diseño del dashboard](../../../../../docs/disenyo/disenyo-dashboard.md) y [ADR 0009](../../../../../docs/adr/0009-arquitectura-dashboard-mapa-indicadores.md), ambos propuestos y pendientes de aprobación.
 - Issue: [#230](https://github.com/PulsadorUrbano/urban-pulse/issues/230).
 - Rama: `feature/mapa-incidencias-web`, creada desde `dev` local (`07b9838`). La comprobación remota falló por DNS.
-- Estado: fase visual completada en `9631655`; tipos, validadores y servicio de la tarea 3 implementados y verificados, pendientes de commit. Hook e integración visual pendientes. La rama local todavía no incorpora `origin/dev`.
+- Estado: fase visual en `9631655`, servicio en `cec67f7` y merge de `origin/dev` en `913adb2`. Hook de la tarea 4 implementado y verificado, pendiente de commit. Agrupaciones y conexión al panel pendientes.
 
 ## Restricciones generales
 
-- Consumir el backend de la [PR #232](https://github.com/PulsadorUrbano/urban-pulse/pull/232), integrada en `dev` el 2026-11-30 mediante `b3bb797de4d331a14f1cf494ec50676d9eaa0c1f`. El merge está confirmado en GitHub; la actualización local y la prueba real del endpoint siguen pendientes.
+- Consumir el backend de la [PR #232](https://github.com/PulsadorUrbano/urban-pulse/pull/232), integrada en `dev` el 2026-11-30 mediante `b3bb797de4d331a14f1cf494ec50676d9eaa0c1f`. La rama local ya lo incorpora mediante `913adb2`; la prueba real del endpoint sigue pendiente.
 - Consumir el contrato existente sin crear una API provisional ni rehacer el componente visual. La siguiente implementación se organiza en bloques comprobables con aviso antes de cada commit.
 - Limitar la implementación a `frontend-web/`. Backend, permisos e índices espaciales se coordinan con sus responsables.
 - Mantener los identificadores en inglés y la interfaz y documentación en español. Seguir las convenciones existentes de componentes, hooks, servicios y pruebas.
@@ -91,8 +91,8 @@ Rutas relativas a `frontend-web/`. Reutilizar los componentes de la fase visual 
 - [x] Confirmar en GitHub la integración de #232 en `dev` mediante `b3bb797`.
 - [x] Ejecutar `git fetch origin dev`: referencia actualizada a `756780a`, que contiene `b3bb797`. Leer el contrato integrado mediante `git show origin/dev:backend/docs/spec/endpoint/get-incidents-map/README.md`.
 - [x] Comprobar `git diff HEAD...origin/dev -- frontend-web`: no hay cambios remotos del frontend desde la base común. Se puede preparar el servicio contra el contrato integrado sin mezclar los cambios documentales con un merge pendiente de commit.
-- [ ] Guardar los cambios documentales antes de incorporar la base actualizada.
-- [ ] Tras guardar el bloque actual, incorporar `origin/dev` a la rama del mapa antes de continuar con el hook. El commit de merge lo realiza Artina. El fetch no incorpora esos commits a la rama actual.
+- [x] Artina guarda el servicio y la documentación en `cec67f7`.
+- [x] Artina incorpora `origin/dev` a la rama mediante `913adb2`. Confirmados ambos commits y estado de trabajo limpio antes de comenzar el hook.
 
 ## Fase 1. Base visual completada
 
@@ -137,11 +137,15 @@ Implementar en el orden siguiente. Las pruebas usan respuestas del contrato real
 
 ### Tarea 4. Hook de consultas por ventana
 
-- [ ] Crear `useMapIncidents` con sesión, zona, zoom y filtros; exponer carga, resultado, error, recarga y reintento.
-- [ ] Aplicar debounce de 300 ms a zona/zoom; actualizar la consulta al cambiar filtros.
-- [ ] Cancelar peticiones anteriores con `AbortController`, conservar la distinción entre cancelación, timeout y errores reales, y evitar respuestas fuera de orden.
-- [ ] Ocultar datos de otra sesión o consulta y no llamar al servicio sin una sesión administrativa válida.
-- [ ] Probar cambios rápidos de zona/filtros, sesión, desmontaje, reintento y ausencia de fallback ficticio.
+- [x] Crear `useMapIncidents(user, token, viewport, filters)`; exponer `data`, `loading`, `error`, `reload` y `retry`. `viewport` puede ser null hasta que el mapa comunique su zona.
+- [x] Carga inicial inmediata al disponer de sesión y zona. Movimientos sucesivos esperan 300 ms desde el último cambio; filtros, sesión y recarga manual consultan inmediatamente la zona más reciente. Objetos equivalentes y orden del listado no repiten consultas.
+- [x] Cancelar la consulta anterior y retirar el temporizador con `AbortController` y cleanup; una bandera por ejecución descarta respuestas antiguas aunque el servicio ignore la señal.
+- [x] Derivar carga y visibilidad a partir de la petición actual. Ocultar datos y errores de otra sesión, zona o filtro desde el render. No llamar al servicio sin usuario backend de administración, token no vacío y zona disponible.
+- [x] Probar cambios rápidos de zona/filtros, sesión, desmontaje, reintento y ausencia de fallback ficticio. `retry` solo actúa ante error resuelto; `reload` permite refrescar explícitamente incluso durante el debounce.
+
+**Archivos del bloque.** Crear `src/hooks/use-map-incidents.ts` y `src/__tests__/hooks/use-map-incidents.test.ts`; añadir el tipo `IncidentMapViewport` a `src/types/incident-map.ts`. Sin cambios en servicios, componentes, navegación ni dependencias.
+
+**Verificación del bloque.** 29 casos nuevos con temporizadores controlados y el doble de hooks existente del proyecto. Cubren carga inicial, roles y origen de sesión, debounce, filtros inmediatos, respuestas fuera de orden, cambios de token/usuario, cancelación, errores, recarga y desmontaje. Suite completa: 213 pruebas en 18 archivos. Tipos, lint, compilación y diff correctos. No hay recorrido nuevo de navegador porque el hook todavía no está conectado al mapa.
 
 **Resultado revisable:** consultas del mapa coordinadas y comprobadas, todavía independientes de los cambios de navegación.
 
@@ -171,7 +175,8 @@ Implementar en el orden siguiente. Las pruebas usan respuestas del contrato real
 
 ### Tarea 7. Verificar el recorrido real y cerrar
 
-- [ ] Confirmar que la base local incluye #232 y que el backend preparado por sus responsables tiene la migración espacial aplicada.
+- [x] Confirmar que la base local incluye #232 mediante el merge `913adb2`.
+- [ ] Confirmar que el backend preparado por sus responsables tiene la migración espacial aplicada.
 - [ ] Comprobar que filtros, selección y navegación funcionan con incidencias reales.
 - [ ] Comprobar la recarga al volver del detalle conservando filtros y posición.
 - [ ] Comprobar que un fallo del endpoint o de la capa cartográfica no bloquea el listado.
@@ -186,38 +191,39 @@ Cada bloque incluirá sus pruebas pertinentes. Artina decide cuándo realizar ca
 | --- | --- |
 | Base visual completada | `9631655 feat: preparar el mapa interactivo de incidencias web` |
 | Actualización documental | `docs: adaptar el mapa web al contrato del backend` |
-| Tarea 3 | `feat: añadir el servicio del mapa de incidencias web` |
+| Tarea 3 completada | `cec67f7 feat: añadir el servicio del mapa de incidencias web` |
 | Tarea 4 | `feat: coordinar consultas del mapa por zona y filtros` |
 | Tarea 5 | `feat: mostrar agrupaciones y estados del mapa web` |
 | Tarea 6 | `feat: integrar el mapa con filtros y detalle de incidencias` |
 | Cierre si requiere cambios adicionales | `docs: registrar la verificación del mapa web` |
 
-El bloque visual ya está guardado por Artina en `9631655`. El siguiente commit propuesto es `feat: añadir el servicio del mapa de incidencias web` e incluye los archivos de la tarea 3 y la actualización documental pendiente del contrato de #232. Artina realiza el commit y después el merge de `origin/dev`; el asistente no crea commits automáticamente.
+Artina ha guardado el bloque visual en `9631655`, el servicio en `cec67f7` y el merge en `913adb2`. El siguiente commit propuesto es `feat: coordinar consultas del mapa por zona y filtros`, con hook, tipo de viewport, pruebas y documentación del bloque. El asistente no crea commits automáticamente.
 
 ## Comprobaciones finales
 
 | Comprobación | Comando o recorrido | Estado |
 | --- | --- | --- |
-| Pruebas pertinentes y suite web | `npm run test` | 184 pruebas correctas en 17 archivos; 47 nuevas en el bloque de servicio/HTTP |
+| Pruebas pertinentes y suite web | `npm run test` | 213 pruebas correctas en 18 archivos; 29 nuevas en el bloque del hook |
 | Tipos | `npm run typecheck` | Correcto tras instalar dependencias |
 | Lint | `npm run lint` | Correcto |
 | Compilación | `npm run build` | Correcto; ejemplos y entrada de desarrollo ausentes de dist |
 | Diff desde la raíz | `git diff --check` | Correcto |
 | Presentación sin contrato | Mapa base, marcadores estáticos, selección y ficha visual | Verificada en Chrome: OSM, dos marcadores, callback, cierre y foco, Enter/espacio, tema claro/oscuro y 375 px |
-| Servicio de #232 | Pruebas con ejemplos del contrato de puntos, agrupaciones y errores | Correcto con dobles de fetch; hook y UI pendientes |
+| Servicio de #232 | Pruebas con ejemplos del contrato de puntos, agrupaciones y errores | Correcto con dobles de fetch |
+| Hook de consulta | Sesión, zona, filtros, concurrencia y temporizadores controlados | 29 casos correctos; conexión al mapa pendiente |
 | Recorrido real | Login, mapa, desplazar/zoom, filtrar, abrir detalle, modificar y volver | Pendiente de integración web y preparación del entorno local |
 | Resiliencia | Error de mapa o teselas con listado operativo; reintento y cambios rápidos de filtros | Pendiente |
 
 Las pruebas deben cubrir serialización de parámetros, coordenadas válidas, respuesta vacía/inválida, JWT, cancelación, respuestas antiguas, cambios de sesión y conservación del contexto. La interacción de Leaflet y la carga de teselas se comprobarán también en navegador; las pruebas con el mapa simulado no sustituyen ese recorrido.
 
-La fase visual `9631655` pasó 137 pruebas. Los resultados actuales de 184 pruebas, tipos, lint y compilación incluyen además el servicio y el cambio HTTP. No acreditan todavía hook, agrupaciones en pantalla, navegación ni consultas reales.
+La fase visual `9631655` pasó 137 pruebas y el servicio `cec67f7` pasó 184. Los resultados actuales de 213 pruebas incluyen el hook. No acreditan todavía agrupaciones en pantalla, navegación ni consultas reales.
 
 ## Confirmación de implementación
 
-- Estado: fase visual guardada en `9631655`. Tarea 3 de tipos, validadores, servicio y cancelación HTTP implementada y verificada, pendiente de commit. Backend de #232 disponible en `origin/dev`; merge local, hook e integración visual pendientes.
+- Estado: fase visual en `9631655`, servicio en `cec67f7` y backend incorporado mediante `913adb2`. Tarea 4 del hook implementada y verificada, pendiente de commit. Integración visual y recorrido real pendientes.
 - Cambios realizados: mapa, ficha, configuración cartográfica, entrada aislada de desarrollo y cinco pruebas nuevas; documentación en la nota [de sesión](../../../2026-11-30-001-mapa-incidencias-web.md).
-- Verificación actual: 184 pruebas, tipos, lint, compilación y diff correctos. Los 47 casos nuevos cubren servicio y cancelación HTTP. La verificación visual de Chrome corresponde al bloque inicial; este bloque no cambia pantallas.
+- Verificación actual: 213 pruebas, tipos, lint, compilación y diff correctos. Los 29 casos nuevos del hook se suman a los 47 del servicio/HTTP. La verificación visual de Chrome corresponde al bloque inicial; este bloque no cambia pantallas.
 - Bloqueos resueltos: Artina instaló Leaflet y tipos y arrancó Vite desde su terminal, porque el servidor iniciado desde el entorno del asistente no era accesible desde Chrome. Las teselas OSM tardaron en cargar y finalmente se visualizaron.
 - Actualización documental: sustituir la propuesta de API por el contrato de #232, fijar el alcance web a administración y ordenar servicio, hook, agrupaciones, panel y recorrido real.
-- Pendiente inmediato: commit del bloque de servicio con su documentación e incorporación de `origin/dev` por Artina. Después, tarea 4 del hook.
+- Pendiente inmediato: commit del hook con su tipo de viewport, pruebas y documentación por Artina. Después, tarea 5 de agrupaciones y estados del mapa.
 - Pendiente posterior: completar el resto de bloques y verificar el recorrido con API real.

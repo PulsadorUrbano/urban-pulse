@@ -4,7 +4,7 @@
 - Asistente de IA: Codex.
 - Modelo de IA que creó la especificación: GPT-6. Identificador exacto de la sesión no disponible.
 - Última actualización: 2026-11-30.
-- Estado: preparación visual y servicio de consulta implementados y verificados. Backend de #232 integrado en `dev` (`b3bb797`); merge local, hook e integración en el panel pendientes.
+- Estado: preparación visual, servicio y hook de consulta implementados y verificados. Backend de #232 incorporado a la rama mediante `913adb2`; agrupaciones en pantalla e integración en el panel pendientes.
 - Rama: `feature/mapa-incidencias-web`.
 - Issue: [#230](https://github.com/PulsadorUrbano/urban-pulse/issues/230).
 - Plan: [Plan de implementación](./plan.md).
@@ -17,7 +17,7 @@ Incorporar un mapa interactivo junto al listado municipal para consultar la ubic
 - Limitar los cambios a `frontend-web/` y reutilizar la sesión, los filtros, las etiquetas y el detalle actuales.
 - Utilizar Leaflet con una capa cartográfica configurable y atribución visible.
 - Obtener los datos de la zona visible y las agrupaciones desde backend. No descargar todas las incidencias ni consultar el detalle de cada fila para obtener coordenadas.
-- Consumir el contrato de la [PR #232](https://github.com/PulsadorUrbano/urban-pulse/pull/232), integrada en `dev` el 2026-11-30 mediante `b3bb797de4d331a14f1cf494ec50676d9eaa0c1f`, sin volver a diseñar la API. El merge está confirmado en GitHub; no acredita todavía su incorporación a la rama local, despliegue ni prueba real del endpoint.
+- Consumir el contrato de la [PR #232](https://github.com/PulsadorUrbano/urban-pulse/pull/232), integrada en `dev` mediante `b3bb797de4d331a14f1cf494ec50676d9eaa0c1f` e incorporada a la rama local mediante `913adb2`. El merge no acredita despliegue ni prueba real del endpoint.
 - En esta entrega, integrar el mapa en el panel para `admin` y `administrative`, los mismos roles que utilizan el listado global actual. La ampliación del panel al resto de roles queda fuera de alcance.
 - Concentrar la adaptación de la respuesta HTTP en el servicio para que los componentes visuales no dependan de su estructura.
 - Los commits los realiza Artina después de revisar cada bloque comprobado. El avance y las evidencias de cada tarea se registran en el plan.
@@ -119,6 +119,7 @@ La excepción existente de desarrollo (`DEV_MODE=true` y `NODE_ENV=development`)
 - Identificar por separado los fallos de carga de incidencias y de teselas. Mantener operativo el listado cuando falle el mapa.
 - Si la respuesta es parcial, mostrar un aviso que no presente los elementos recibidos como el conjunto completo.
 - Aplicar debounce de 300 ms a los cambios de zona y zoom. Cancelar las peticiones anteriores y descartar respuestas obsoletas al cambiar filtros, zona o sesión.
+- Consultar sin demora al disponer inicialmente de sesión y zona, al cambiar filtros o sesión y al solicitar una recarga manual. Si cambia un filtro durante un desplazamiento pendiente, consultar la última zona y retirar el temporizador anterior.
 - Las cancelaciones no se muestran como errores de red. Conservar el tratamiento de timeout y rechazos del backend.
 - No conservar datos de la cuenta anterior al cambiar o cerrar la sesión.
 - Mantener los errores de autenticación y permisos; no usar un fallback ficticio ni reintentos automáticos ante `400`, `401` o `403`.

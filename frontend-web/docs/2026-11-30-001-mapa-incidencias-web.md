@@ -73,8 +73,22 @@ Posteriormente se confirma en GitHub que #232 está integrada en `dev` mediante 
 - [x] Adaptar `src/services/http.ts` para combinar cancelación del llamador y timeout; la cancelación sigue disponible durante la lectura del cuerpo.
 - [x] Crear 42 pruebas del servicio y cinco de HTTP, incluidas las regresiones de cancelación, cuerpo pendiente y petición ya abortada.
 - [x] Verificar 184 pruebas en 17 archivos, tipos, lint, compilación y diff correctos.
-- [ ] Commit manual de Artina: `feat: añadir el servicio del mapa de incidencias web`.
-- [ ] Merge de `origin/dev` por Artina después de guardar el bloque.
-- [ ] Continuar con el hook de consulta por zona y filtros.
+- [x] Commit manual de Artina: `cec67f7 feat: añadir el servicio del mapa de incidencias web`.
+- [x] Merge de `origin/dev` por Artina: `913adb2`.
+- [x] Continuar con el hook de consulta por zona y filtros.
 
 La resolución del nombre de categoría se conserva para la integración visual con el catálogo existente; el servicio devuelve el `categoryId` validado. No se han modificado pantallas, instalado dependencias, aplicado migraciones ni consultado el backend real. La suite completa pasa tras el cambio en el helper HTTP compartido. Los resultados anteriores de Chrome pertenecen a la fase visual.
+
+## Continuación: hook de consulta por zona y filtros
+
+- [x] Confirmar commits `cec67f7` y `913adb2` y rama limpia. Tipos y 184 pruebas correctos como base del bloque.
+- [x] Crear `src/hooks/use-map-incidents.ts`, con sesión administrativa real, zona y filtros, y salidas de datos, carga, error, recarga y reintento.
+- [x] Añadir `IncidentMapViewport` en `src/types/incident-map.ts`, reutilizando la forma de zona y zoom del contrato.
+- [x] Aplicar debounce de 300 ms solo a movimientos sucesivos; carga inicial, filtros, sesión y recarga manual consultan inmediatamente.
+- [x] Cancelar consulta anterior y temporizador, descartar respuestas antiguas y ocultar datos ajenos a la sesión o consulta vigente desde el render.
+- [x] Crear `src/__tests__/hooks/use-map-incidents.test.ts` con 29 casos, usando el doble de hooks existente y temporizadores controlados.
+- [x] Verificar 213 pruebas en 18 archivos, tipos, lint, compilación y diff correctos.
+- [ ] Commit de Artina: `feat: coordinar consultas del mapa por zona y filtros`.
+- [ ] Continuar con agrupaciones y estados del componente del mapa.
+
+Sin nuevos cambios de servicios, pantallas o dependencias. La siguiente tarea conectará este hook y los resultados reales al componente visual; todavía no se ha realizado una consulta real al backend desde el mapa.
