@@ -4,7 +4,7 @@
 - Asistente de IA: Codex.
 - Modelo de IA que creó la especificación: GPT-6. Identificador exacto de la sesión no disponible.
 - Última actualización: 2026-11-30.
-- Estado: preparación visual, servicio y hook de consulta implementados y verificados. Backend de #232 incorporado a la rama mediante `913adb2`; agrupaciones en pantalla e integración en el panel pendientes.
+- Estado: base visual, servicio, hook, agrupaciones y estados de consulta implementados y verificados. Backend de #232 incorporado mediante `913adb2`; conexión al panel y recorrido con datos reales pendientes.
 - Rama: `feature/mapa-incidencias-web`.
 - Issue: [#230](https://github.com/PulsadorUrbano/urban-pulse/issues/230).
 - Plan: [Plan de implementación](./plan.md).

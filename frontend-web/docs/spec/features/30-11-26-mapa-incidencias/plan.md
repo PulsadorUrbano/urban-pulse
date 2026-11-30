@@ -10,7 +10,7 @@
 - Referencias: [Diseño del dashboard](../../../../../docs/disenyo/disenyo-dashboard.md) y [ADR 0009](../../../../../docs/adr/0009-arquitectura-dashboard-mapa-indicadores.md), ambos propuestos y pendientes de aprobación.
 - Issue: [#230](https://github.com/PulsadorUrbano/urban-pulse/issues/230).
 - Rama: `feature/mapa-incidencias-web`, creada desde `dev` local (`07b9838`). La comprobación remota falló por DNS.
-- Estado: fase visual en `9631655`, servicio en `cec67f7` y merge de `origin/dev` en `913adb2`. Hook de la tarea 4 implementado y verificado, pendiente de commit. Agrupaciones y conexión al panel pendientes.
+- Estado: base visual en `9631655`, servicio en `cec67f7`, merge de backend en `913adb2` y hook en `fb4420d`. Agrupaciones y estados visuales de la tarea 5 implementados y verificados, pendientes de commit. Conexión al panel pendiente.
 
 ## Restricciones generales
 
@@ -65,6 +65,9 @@ Rutas relativas a `frontend-web/`. Reutilizar los componentes de la fase visual 
 | --- | --- | --- |
 | Completado | `package.json` y `package-lock.json` | Leaflet y tipos instalados |
 | Ampliar | `src/components/incident-map-panel.tsx` | Agrupaciones, eventos de zona/zoom y estados de consulta sobre el mapa existente |
+| Crear | `src/hooks/use-incident-map-canvas.ts` | Ciclo de Leaflet, marcadores, acercamiento, eventos de ventana, teselas y limpieza de recursos |
+| Crear | `src/components/incident-map-status.tsx` | Carga, error de consulta, fallo cartográfico, vacío y truncamiento |
+| Crear | `src/utils/incident-map.ts` | Normalización de ventana, acercamiento de agrupaciones y nombre de categoría |
 | Reutilizar o adaptar | `src/components/incident-map-card.tsx` | Ficha existente, categoría resuelta y apertura de detalle |
 | Crear | `src/types/incident-map.ts` | Tipos HTTP de #232 y modelo visual compartido, sin duplicar estados ni prioridades |
 | Crear | `src/services/incident-map.service.ts` | Consulta autenticada, validación y errores del endpoint geográfico |
@@ -147,19 +150,25 @@ Implementar en el orden siguiente. Las pruebas usan respuestas del contrato real
 
 **Verificación del bloque.** 29 casos nuevos con temporizadores controlados y el doble de hooks existente del proyecto. Cubren carga inicial, roles y origen de sesión, debounce, filtros inmediatos, respuestas fuera de orden, cambios de token/usuario, cancelación, errores, recarga y desmontaje. Suite completa: 213 pruebas en 18 archivos. Tipos, lint, compilación y diff correctos. No hay recorrido nuevo de navegador porque el hook todavía no está conectado al mapa.
 
+**Commit confirmado:** Artina guarda este bloque en `fb4420d`; rama limpia al iniciar la tarea 5.
+
 **Resultado revisable:** consultas del mapa coordinadas y comprobadas, todavía independientes de los cambios de navegación.
 
 ### Tarea 5. Agrupaciones y estados del mapa
 
-- [ ] Representar `items` según su `type`, sin instalar `supercluster` ni recalcular agrupaciones.
-- [ ] Seleccionar agrupación: usar `fitBounds`; con límites coincidentes, centrar y aumentar el zoom, alcanzando al menos 16 cuando corresponda para solicitar puntos.
-- [ ] Emitir centro, zoom y límites visibles; adaptar a orden longitud/latitud y rangos admitidos, sin enviar copias del mundo fuera de rango.
-- [ ] Resolver categorías mediante el catálogo, distinguiendo `categoryId: null` de un nombre pendiente de cargar.
-- [ ] Mostrar carga, error con reintento, vacío y aviso de truncamiento que invite a acercar o filtrar, sin inventar totales.
-- [ ] Separar fallos de teselas y consulta; verificar selección accesible y limpieza de eventos/capas.
-- [ ] Probar agrupaciones de un miembro, límites coincidentes, transición de modo, selección obsoleta y fallos parciales.
+- [x] Representar puntos y agrupaciones de `items` según su `type`, sin instalar `supercluster` ni recalcular grupos.
+- [x] Usar `fitBounds` con padding; para límites coincidentes, centrar en la agrupación y aumentar el zoom hasta al menos 16, con máximo cartográfico 19.
+- [x] Emitir ventana, centro y zoom al cargar, terminar movimientos y cambiar tamaño. Recortar los límites al rango admitido, impedir copias de teselas fuera del mundo y no emitir ventanas vacías o invertidas.
+- [x] Resolver categorías con el catálogo recibido. Categoría nula: «Sin categoría»; ID sin nombre disponible: «Categoría no disponible».
+- [x] Mostrar carga, error con reintento, vacío y aviso de truncamiento sin totales inventados. Durante carga/error se retiran los marcadores antiguos.
+- [x] Separar el fallo de teselas del de consulta, con acciones de reintento independientes. Conservar selección por teclado y retirar eventos, capas y observador al desmontar.
+- [x] Probar agrupaciones de un miembro, límites coincidentes, transición de modo, selección obsoleta y fallos parciales.
 
-**Resultado revisable:** componente visual conectado al hook y preparado para el panel, con comportamiento real de agrupaciones.
+**Resultado revisable:** componente visual que recibe directamente `data`, `loading`, `error` y reintento compatibles con `useMapIncidents`; comunica ventana y vista para las consultas y la restauración. El montaje conjunto con sesión y filtros se realiza en la tarea 6 al incorporarlo al panel, sin añadir una pantalla intermedia de producto.
+
+**Archivos del bloque.** Adaptar `incident-map-panel.tsx`, extraer el manejo de Leaflet a `use-incident-map-canvas.ts`, crear `incident-map-status.tsx` y utilidades de presentación. Añadir `IncidentMapViewState`, constantes de zoom y escenarios del contrato en la vista de desarrollo; actualizar README. Sin cambios de backend, servicio HTTP o dependencias.
+
+**Verificación del bloque.** 32 casos nuevos: 15 de utilidades, siete del panel, cuatro de estados y seis del ciclo de Leaflet. Suite completa: 245 pruebas en 22 archivos; tipos, lint, compilación y diff correctos. Recorrido manual en Chrome con datos ficticios: grupos de dos y un miembro pasan a puntos al acercar, teclado, error y reintento, carga, vacío, aviso parcial y categoría sin catálogo. Vista revisada en ambos temas y a 375 px; consola consultada sin errores ni advertencias. No acredita todavía la consulta real con backend ni el funcionamiento del listado junto al mapa. Referencia de Leaflet consultada: [API 1.9.4](https://leafletjs.com/reference-1.9.4.html).
 
 ### Tarea 6. Filtros compartidos, navegación y panel
 
@@ -192,18 +201,18 @@ Cada bloque incluirá sus pruebas pertinentes. Artina decide cuándo realizar ca
 | Base visual completada | `9631655 feat: preparar el mapa interactivo de incidencias web` |
 | Actualización documental | `docs: adaptar el mapa web al contrato del backend` |
 | Tarea 3 completada | `cec67f7 feat: añadir el servicio del mapa de incidencias web` |
-| Tarea 4 | `feat: coordinar consultas del mapa por zona y filtros` |
+| Tarea 4 completada | `fb4420d feat: coordinar consultas del mapa por zona y filtros` |
 | Tarea 5 | `feat: mostrar agrupaciones y estados del mapa web` |
 | Tarea 6 | `feat: integrar el mapa con filtros y detalle de incidencias` |
 | Cierre si requiere cambios adicionales | `docs: registrar la verificación del mapa web` |
 
-Artina ha guardado el bloque visual en `9631655`, el servicio en `cec67f7` y el merge en `913adb2`. El siguiente commit propuesto es `feat: coordinar consultas del mapa por zona y filtros`, con hook, tipo de viewport, pruebas y documentación del bloque. El asistente no crea commits automáticamente.
+Artina ha guardado el bloque visual en `9631655`, el servicio en `cec67f7`, el merge en `913adb2` y el hook en `fb4420d`. El siguiente commit propuesto es `feat: mostrar agrupaciones y estados del mapa web`, con presentación, ciclo de Leaflet, utilidades, escenarios de desarrollo, pruebas y documentación. El asistente no crea commits automáticamente.
 
 ## Comprobaciones finales
 
 | Comprobación | Comando o recorrido | Estado |
 | --- | --- | --- |
-| Pruebas pertinentes y suite web | `npm run test` | 213 pruebas correctas en 18 archivos; 29 nuevas en el bloque del hook |
+| Pruebas pertinentes y suite web | `npm run test` | 245 pruebas correctas en 22 archivos; 32 nuevas en el bloque de agrupaciones |
 | Tipos | `npm run typecheck` | Correcto tras instalar dependencias |
 | Lint | `npm run lint` | Correcto |
 | Compilación | `npm run build` | Correcto; ejemplos y entrada de desarrollo ausentes de dist |
@@ -211,19 +220,20 @@ Artina ha guardado el bloque visual en `9631655`, el servicio en `cec67f7` y el 
 | Presentación sin contrato | Mapa base, marcadores estáticos, selección y ficha visual | Verificada en Chrome: OSM, dos marcadores, callback, cierre y foco, Enter/espacio, tema claro/oscuro y 375 px |
 | Servicio de #232 | Pruebas con ejemplos del contrato de puntos, agrupaciones y errores | Correcto con dobles de fetch |
 | Hook de consulta | Sesión, zona, filtros, concurrencia y temporizadores controlados | 29 casos correctos; conexión al mapa pendiente |
+| Agrupaciones y estados visuales | Utilidades, panel, ciclo de Leaflet y revisión de desarrollo | 32 casos nuevos y recorrido manual correctos |
 | Recorrido real | Login, mapa, desplazar/zoom, filtrar, abrir detalle, modificar y volver | Pendiente de integración web y preparación del entorno local |
 | Resiliencia | Error de mapa o teselas con listado operativo; reintento y cambios rápidos de filtros | Pendiente |
 
 Las pruebas deben cubrir serialización de parámetros, coordenadas válidas, respuesta vacía/inválida, JWT, cancelación, respuestas antiguas, cambios de sesión y conservación del contexto. La interacción de Leaflet y la carga de teselas se comprobarán también en navegador; las pruebas con el mapa simulado no sustituyen ese recorrido.
 
-La fase visual `9631655` pasó 137 pruebas y el servicio `cec67f7` pasó 184. Los resultados actuales de 213 pruebas incluyen el hook. No acreditan todavía agrupaciones en pantalla, navegación ni consultas reales.
+La fase visual `9631655` pasó 137 pruebas, el servicio `cec67f7` pasó 184 y el hook `fb4420d` pasó 213. Los resultados actuales de 245 pruebas incluyen las agrupaciones y estados, con revisión visual de ejemplos del contrato. No acreditan todavía la integración con listado/navegación ni consultas reales.
 
 ## Confirmación de implementación
 
-- Estado: fase visual en `9631655`, servicio en `cec67f7` y backend incorporado mediante `913adb2`. Tarea 4 del hook implementada y verificada, pendiente de commit. Integración visual y recorrido real pendientes.
+- Estado: base visual, servicio, backend y hook guardados en sus commits. Tarea 5 de agrupaciones y estados implementada y verificada, pendiente de commit. Integración en el panel y recorrido real pendientes.
 - Cambios realizados: mapa, ficha, configuración cartográfica, entrada aislada de desarrollo y cinco pruebas nuevas; documentación en la nota [de sesión](../../../2026-11-30-001-mapa-incidencias-web.md).
-- Verificación actual: 213 pruebas, tipos, lint, compilación y diff correctos. Los 29 casos nuevos del hook se suman a los 47 del servicio/HTTP. La verificación visual de Chrome corresponde al bloque inicial; este bloque no cambia pantallas.
+- Verificación actual: 245 pruebas, tipos, lint, compilación y diff correctos; revisión de agrupaciones y avisos en Chrome con ejemplos de desarrollo. Sin consulta real del backend.
 - Bloqueos resueltos: Artina instaló Leaflet y tipos y arrancó Vite desde su terminal, porque el servidor iniciado desde el entorno del asistente no era accesible desde Chrome. Las teselas OSM tardaron en cargar y finalmente se visualizaron.
 - Actualización documental: sustituir la propuesta de API por el contrato de #232, fijar el alcance web a administración y ordenar servicio, hook, agrupaciones, panel y recorrido real.
-- Pendiente inmediato: commit del hook con su tipo de viewport, pruebas y documentación por Artina. Después, tarea 5 de agrupaciones y estados del mapa.
+- Pendiente inmediato: commit de agrupaciones y estados por Artina. Después, tarea 6 de conexión al panel, filtros compartidos y navegación.
 - Pendiente posterior: completar el resto de bloques y verificar el recorrido con API real.

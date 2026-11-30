@@ -88,7 +88,24 @@ La resolución del nombre de categoría se conserva para la integración visual 
 - [x] Cancelar consulta anterior y temporizador, descartar respuestas antiguas y ocultar datos ajenos a la sesión o consulta vigente desde el render.
 - [x] Crear `src/__tests__/hooks/use-map-incidents.test.ts` con 29 casos, usando el doble de hooks existente y temporizadores controlados.
 - [x] Verificar 213 pruebas en 18 archivos, tipos, lint, compilación y diff correctos.
-- [ ] Commit de Artina: `feat: coordinar consultas del mapa por zona y filtros`.
-- [ ] Continuar con agrupaciones y estados del componente del mapa.
+- [x] Commit de Artina: `fb4420d feat: coordinar consultas del mapa por zona y filtros`.
+- [x] Continuar con agrupaciones y estados del componente del mapa.
 
 Sin nuevos cambios de servicios, pantallas o dependencias. La siguiente tarea conectará este hook y los resultados reales al componente visual; todavía no se ha realizado una consulta real al backend desde el mapa.
+
+## Continuación: agrupaciones y estados del mapa
+
+- [x] Confirmar `fb4420d` y rama limpia. Base del bloque: tipos y 213 pruebas correctos.
+- [x] Adaptar `incident-map-panel.tsx` a la respuesta real y estados de consulta; extraer la gestión de Leaflet a `use-incident-map-canvas.ts`.
+- [x] Crear `incident-map-status.tsx` y `utils/incident-map.ts` para avisos, límites admitidos, acercamiento de grupos y resolución de categorías.
+- [x] Representar cantidades y acercar con `fitBounds` o centrado y zoom mínimo 16 cuando los límites coinciden.
+- [x] Emitir zona, centro y zoom, y aceptar vista inicial para la posterior restauración al volver del detalle.
+- [x] Separar reintento de mapa base y consulta; limpiar selección, eventos y capas obsoletos.
+- [x] Ampliar `/map-preview.html` con escenarios ficticios del contrato; actualizar README.
+- [x] Añadir 32 casos: 15 de utilidades, siete del panel, cuatro de estados y seis del ciclo de Leaflet.
+- [x] Verificar 245 pruebas en 22 archivos, tipos, lint, compilación y diff correctos.
+- [x] Comprobar en Chrome grupos a puntos, teclado, carga, vacío, error/reintento, truncamiento y catálogo ausente; temas y ancho 375 px. Consola consultada sin errores ni advertencias.
+- [ ] Commit de Artina: `feat: mostrar agrupaciones y estados del mapa web`.
+- [ ] Conectar servicio/hook con el panel, sus filtros y la navegación en la tarea 6.
+
+La presentación y la emisión de ventana están listas para recibir las salidas del hook. La conexión final con sesión y filtros permanece en la tarea del panel para evitar una pantalla intermedia. Los ejemplos de la vista de desarrollo no consultan ni simulan un servidor; alternan respuestas estáticas conformes al contrato. Sin cambios de backend, nuevas dependencias ni migraciones.

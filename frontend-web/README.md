@@ -38,7 +38,7 @@ Solo el personal municipal accede al panel: las cuentas `civic` se rechazan y se
 
 ## Vista de desarrollo del mapa
 
-Con `npm run dev`, abre `/map-preview.html` en la dirección que indique Vite para revisar la base visual del mapa. Usa dos incidencias ficticias, permite seleccionar un marcador, cerrar su ficha y cambiar el tema. «Ver detalle» solo confirma la selección; todavía no navega ni consulta la API de incidencias.
+Con `npm run dev`, abre `/map-preview.html` en la dirección que indique Vite para revisar el mapa con ejemplos ficticios del contrato de backend. El selector permite comprobar puntos, agrupaciones, un grupo con límites coincidentes, carga, vacío, error con reintento, resultados parciales y catálogo no disponible. Al acercar una agrupación, el ejemplo pasa a puntos desde zoom 16, sin calcular grupos en el navegador. «Ver detalle» solo confirma la selección; todavía no navega ni consulta la API de incidencias.
 
 Esta entrada es exclusiva de desarrollo y no se incluye en el build del panel. La capa cartográfica sí necesita conexión con el proveedor de teselas. Se configura mediante `VITE_MAP_TILE_URL` y `VITE_MAP_TILE_ATTRIBUTION`, documentadas en `.env.example`.
 

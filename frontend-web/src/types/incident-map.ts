@@ -14,6 +14,11 @@ export interface IncidentMapQuery {
 
 export type IncidentMapViewport = Pick<IncidentMapQuery, 'bbox' | 'zoom'>;
 
+export interface IncidentMapViewState {
+  center: readonly [number, number];
+  zoom: number;
+}
+
 export interface IncidentMapPoint {
   type: 'point';
   id: string;

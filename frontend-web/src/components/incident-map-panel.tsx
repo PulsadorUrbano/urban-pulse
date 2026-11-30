@@ -1,112 +1,68 @@
-import * as L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
-import { INITIAL_MAP_CENTER, INITIAL_MAP_ZOOM, resolveMapTiles } from '../constants/map';
-import { IncidentMapCard, type IncidentMapCardData } from './incident-map-card';
+import { useIncidentMapCanvas } from '../hooks/use-incident-map-canvas';
+import type { IncidentCategory } from '../types/incident';
+import type {
+  IncidentMapCluster, IncidentMapPoint, IncidentMapResponse, IncidentMapViewport, IncidentMapViewState,
+} from '../types/incident-map';
+import { resolveMapCategory } from '../utils/incident-map';
+import { IncidentMapCard } from './incident-map-card';
+import { IncidentMapStatus } from './incident-map-status';
 
-// Modelo visual: no representa el contrato HTTP pendiente de backend.
-export interface IncidentMapItem extends IncidentMapCardData {
-  latitude: number;
-  longitude: number;
-}
+const NO_MAP_ITEMS: readonly (IncidentMapPoint | IncidentMapCluster)[] = [];
+const NO_CATEGORIES: readonly IncidentCategory[] = [];
 
 interface IncidentMapPanelProps {
-  incidents: readonly IncidentMapItem[];
+  data: IncidentMapResponse | null;
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
   onOpenIncident: (id: string) => void;
+  categories?: readonly IncidentCategory[];
+  onViewportChange?: (viewport: IncidentMapViewport, view: IncidentMapViewState) => void;
+  initialView?: IncidentMapViewState;
 }
 
-export function IncidentMapPanel({ incidents, onOpenIncident }: IncidentMapPanelProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const markersRef = useRef(new Map<string, L.Marker>());
+export function IncidentMapPanel({
+  data, loading, error, onRetry, onOpenIncident, categories = NO_CATEGORIES, onViewportChange, initialView,
+}: IncidentMapPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selectedIncident = incidents.find(({ id }) => id === selectedId);
-
-  useEffect(() => {
-    if (!containerRef.current) return;
-    const container = containerRef.current;
-    const map = L.map(container, { zoomControl: false }).setView(INITIAL_MAP_CENTER, INITIAL_MAP_ZOOM);
-    const tiles = resolveMapTiles();
-    mapRef.current = map;
-    L.tileLayer(tiles.url, { attribution: tiles.attribution, maxZoom: 19 }).addTo(map);
-    L.control.zoom({
-      zoomInTitle: 'Acercar mapa',
-      zoomOutTitle: 'Alejar mapa',
-    }).addTo(map);
-    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
-    observer.observe(container);
-
-    return () => {
-      observer.disconnect();
-      map.remove();
-      mapRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const markers = markersRef.current;
-    const layer = L.layerGroup().addTo(map);
-    const keyboardCleanups: (() => void)[] = [];
-
-    incidents.forEach((incident) => {
-      const { latitude, longitude } = incident;
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
-        || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return;
-
-      const marker = L.marker([latitude, longitude], {
-        // El HTML es constante: los textos de incidencias solo los renderiza React.
-        icon: L.divIcon({
-          className: '',
-          html: '<span class="block h-7 w-7 rounded-full border-4 border-white bg-zinc-900 shadow-md dark:border-zinc-900 dark:bg-zinc-100"></span>',
-          iconSize: [28, 28],
-          iconAnchor: [14, 14],
-        }),
-        alt: `Seleccionar incidencia: ${incident.title}`,
-        keyboard: true,
-      }).addTo(layer);
-      const element = marker.getElement();
-      element?.setAttribute('aria-label', `Seleccionar incidencia: ${incident.title}`);
-      const handleKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        event.stopPropagation();
-        setSelectedId(incident.id);
-      };
-      element?.addEventListener('keydown', handleKeyDown);
-      keyboardCleanups.push(() => element?.removeEventListener('keydown', handleKeyDown));
-      marker.on('click', () => setSelectedId(incident.id));
-      markers.set(incident.id, marker);
-    });
-
-    return () => {
-      keyboardCleanups.forEach((cleanup) => cleanup());
-      layer.clearLayers();
-      layer.remove();
-      markers.clear();
-    };
-  }, [incidents]);
+  const visibleData = loading || error ? null : data;
+  const selected = visibleData?.mode === 'points'
+    ? visibleData.items.find(({ id }) => id === selectedId) : undefined;
+  // La selección no debe reaparecer cuando vuelva una respuesta antigua o cambie el modo.
+  if (selectedId !== null && !selected) setSelectedId(null);
+  const { containerRef, focusMarker, tileError, retryTiles } = useIncidentMapCanvas(
+    visibleData?.items ?? NO_MAP_ITEMS, setSelectedId, onViewportChange, initialView,
+  );
 
   const handleClose = () => {
-    if (selectedId) markersRef.current.get(selectedId)?.getElement()?.focus();
+    if (selectedId) focusMarker(selectedId);
     setSelectedId(null);
   };
 
   return (
     <div className="space-y-3">
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        Selecciona un marcador para consultar su ficha. Puedes mover el mapa con las flechas y usar + o − para el zoom.
+        Selecciona un marcador para consultar su ficha o un grupo para acercar el mapa.
+        Puedes mover el mapa con las flechas y usar + o - para el zoom.
       </p>
+      <IncidentMapStatus
+        data={data} loading={loading} error={error} onRetry={onRetry}
+        tileError={tileError} onRetryTiles={retryTiles}
+      />
       <div
         ref={containerRef}
         role="region"
         aria-label="Mapa de incidencias"
+        aria-busy={loading}
         className="relative isolate z-0 h-80 w-full rounded-xl border border-zinc-200 bg-zinc-100 focus-visible:outline focus-visible:outline-2 dark:border-zinc-800 dark:bg-zinc-900 sm:h-[28rem]"
       />
-      {selectedIncident && (
-        <IncidentMapCard incident={selectedIncident} onClose={handleClose} onOpenIncident={onOpenIncident} />
+      {selected && (
+        <IncidentMapCard
+          incident={{ ...selected, category: resolveMapCategory(selected.categoryId, categories) }}
+          onClose={handleClose} onOpenIncident={onOpenIncident}
+        />
       )}
     </div>
   );
