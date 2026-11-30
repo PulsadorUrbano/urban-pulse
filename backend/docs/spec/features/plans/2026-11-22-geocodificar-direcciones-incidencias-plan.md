@@ -4,8 +4,8 @@
 - Arquitectura: servicio Nest de geocodificación inversa con Nominatim, integrado antes de la transacción actual.
 - Herramientas: Node.js 22, NestJS 12, Prisma 7.10.1, Vitest y `fetch` nativo.
 - Especificación: [Contrato y criterios](../specs/2026-11-22-geocodificar-direcciones-incidencias-spec.md).
-- Rama: `dev`.
-- Estado: implementado y verificado; no desplegado.
+- Rama: `feature/210-normalizar-direcciones`.
+- Estado: implementado y verificado, incluido el ajuste de latencia; no desplegado.
 
 ## Restricciones generales
 
@@ -58,6 +58,13 @@
 - [x] Registrar el geocodificador como proveedor Nest e inyectar un doble en pruebas.
 - [x] Documentar configuración, compatibilidad, política de fallos y semántica de `street`.
 
+## Revisión de latencia del POST
+
+- Observación: la consulta externa se ejecuta durante `POST /incidents`; una cola de hasta cinco segundos más el timeout del proveedor podía acercar la respuesta al timeout de diez segundos del cliente móvil y activar su fallback al mock.
+- Decisión: mantener la geocodificación síncrona y limitar a un segundo la espera en cola. Si se supera, se omite la búsqueda y se guarda la incidencia con `location.address: null`; se conserva el límite de una consulta por segundo a Nominatim.
+- [x] Reducir el tiempo máximo de cola y probar que una consulta vencida no llama al proveedor ni bloquea el alta.
+- [x] Actualizar la especificación y la ficha de `POST /incidents`.
+
 ## Comprobaciones finales
 
 | Comprobación | Comando | Resultado real |
@@ -88,3 +95,13 @@
 - Comprobaciones: `pnpm.cmd test` (360/360); `pnpm.cmd run build` (correcto); `pnpm.cmd run lint` (código 0, dos advertencias previas ajenas); Prettier (correcto); `git diff --check` (correcto).
 - Decisiones y desviaciones: no se añadieron columnas ni migraciones; `Address.street` representa la línea completa con vía y número. Se restauraron dependencias desde el lockfile congelado para ejecutar las verificaciones, sin cambios en manifiestos ni lockfile.
 - Limitaciones y pendientes: no se hizo una consulta real a Nominatim. La frecuencia y caché son por proceso; varias réplicas requieren limitación compartida o usar otra instancia/proveedor. Los fallos o resultados sin número, código postal o distrito reconocido dejan `address` en `null`.
+
+### Verificación del ajuste de cola (2026-11-30)
+
+- [x] `./node_modules/.bin/vitest run`: 29 archivos y 361 pruebas correctas.
+- [x] `./node_modules/.bin/prisma generate --config prisma7.config.ts` y `./node_modules/.bin/nest build`: correctos.
+- [x] `./node_modules/.bin/oxlint --type-aware src/ test/`: código 0; dos advertencias preexistentes en `test/dev-seed/services/dev-seed.service.spec.ts` y `test/auth/services/auth.service.spec.ts`.
+- [x] Prettier sobre los dos archivos TypeScript modificados y `git diff --check`: correctos.
+- Nota de entorno: `pnpm` no está disponible en esta sesión Linux; se ejecutaron los binarios locales equivalentes de `backend/node_modules/.bin` sin modificar manifiestos ni lockfile.
+- Efecto esperado: la espera máxima en cola queda en un segundo, por lo que cola más timeout del proveedor suma como máximo 3,5 segundos antes del resto del trabajo backend. Esto reduce el riesgo referido, pero no elimina timeouts causados por una red o persistencia lentas.
+- Resultado real: las comprobaciones anteriores pasaron. La primera ejecución de la suite, antes de regenerar Prisma, falló porque el cliente generado local no exportaba `AddressDistrict`; tras regenerarlo, pasó la suite completa.

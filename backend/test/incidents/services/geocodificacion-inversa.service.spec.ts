@@ -68,6 +68,7 @@ describe('normalizarRespuestaNominatim', () => {
 
 describe('GeocodificacionInversaService', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -134,6 +135,49 @@ describe('GeocodificacionInversaService', () => {
     ]);
 
     expect(resultados[0]).toEqual(resultados[1]);
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+
+  it('omite una consulta que supera un segundo en la cola', async () => {
+    vi.useFakeTimers();
+    let indicarInicio!: () => void;
+    let terminarFetch!: (respuesta: Response) => void;
+    const inicioFetch = new Promise<void>((resolve) => {
+      indicarInicio = resolve;
+    });
+    const fetchFalso = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          terminarFetch = resolve;
+          indicarInicio();
+        }),
+    );
+    vi.stubGlobal('fetch', fetchFalso);
+    const servicio = new GeocodificacionInversaService(crearConfiguracion());
+
+    const primeraConsulta = servicio.resolver(36.7213, -4.4214);
+    await inicioFetch;
+    const consultaEnCola = servicio.resolver(36.7214, -4.4215);
+
+    await vi.advanceTimersByTimeAsync(1_001);
+    terminarFetch({
+      ok: true,
+      json: async () => ({
+        address: {
+          road: 'Calle Larios',
+          house_number: '12',
+          postcode: '29005',
+          borough: 'Centro',
+        },
+      }),
+    } as Response);
+
+    await expect(primeraConsulta).resolves.toEqual({
+      street: 'Calle Larios, 12',
+      zipCode: '29005',
+      district: 'centro',
+    });
+    await expect(consultaEnCola).resolves.toBeNull();
     expect(fetchFalso).toHaveBeenCalledTimes(1);
   });
 

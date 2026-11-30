@@ -7,7 +7,7 @@ const DIRECCION_NOMINATIM = 'https://nominatim.openstreetmap.org/reverse';
 const USER_AGENT_POR_DEFECTO =
   'UrbanPulse/1.0 (https://github.com/PulsadorUrbano/UrbanPulse)';
 const INTERVALO_MINIMO_MS = 1_000;
-const ESPERA_MAXIMA_COLA_MS = 5_000;
+const ESPERA_MAXIMA_COLA_MS = 1_000;
 const DURACION_CACHE_MS = 24 * 60 * 60 * 1_000;
 const LIMITE_CACHE = 2_000;
 const TIEMPO_ESPERA_POR_DEFECTO_MS = 2_500;
