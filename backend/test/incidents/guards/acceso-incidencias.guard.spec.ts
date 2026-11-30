@@ -39,6 +39,7 @@ function contexto(
 }
 
 describe('Acceso a incidencias con identidad actual', () => {
+  afterEach(() => vi.unstubAllEnvs());
   const prisma = { user: { findUnique: vi.fn() } };
   const guard = new AccesoIncidenciasGuard(
     prisma as unknown as PrismaService,
@@ -46,6 +47,18 @@ describe('Acceso a incidencias con identidad actual', () => {
   );
 
   beforeEach(() => vi.resetAllMocks());
+
+  it('omite restricciones de rol en DEV_MODE y aporta identidades persistibles', async () => {
+    vi.stubEnv('DEV_MODE', 'true');
+    vi.stubEnv('NODE_ENV', 'development');
+    const { context, request } = contexto(['technician']);
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(request.usuarioIncidencias).toMatchObject({
+      id: '3f9c1b2a-5d4e-4f6a-8b7c-9d0e1f2a3b4c',
+      role: 'admin',
+      ciudadanoId: '8d2f6a4e-1b3c-4d5e-9f70-a1b2c3d4e5f6',
+    });
+  });
 
   it('rechaza una petición que no pasó la validación JWT', async () => {
     const { context, request } = contexto(['admin']);
@@ -150,16 +163,14 @@ describe('Perfil ciudadano compatible con operario', () => {
   it('permite reportar con perfil ciudadano y rol de técnico', async () => {
     const prisma = {
       user: {
-        findUnique: vi
-          .fn()
-          .mockResolvedValue({
-            id,
-            role: 'technician',
-            isActive: true,
-            citizen: { user_id: id },
-            departmentMembership: null,
-            teamMemberships: [{ teamId: id, isTechnician: true }],
-          }),
+        findUnique: vi.fn().mockResolvedValue({
+          id,
+          role: 'technician',
+          isActive: true,
+          citizen: { user_id: id },
+          departmentMembership: null,
+          teamMemberships: [{ teamId: id, isTechnician: true }],
+        }),
       },
     };
     const guard = new AccesoIncidenciasGuard(

@@ -1,31 +1,38 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
-import type { IncidentListFilters, IncidentSummary } from '../types/incident';
+import type { IncidentListFilters } from '../types/incident';
 import {
-  applyIncidentFilters,
   DEFAULT_INCIDENT_FILTERS,
   hasActiveFilters,
-  isFilterResultPartial,
   parseSortOrder,
   parseStatusFilter,
+  toPageFilters,
   withDateRange,
 } from '../utils/incident-filters';
+import { useIncidentList } from './use-incident-list';
 
-// Filtros del listado aplicados sobre las páginas ya cargadas. Cuando GET /incidents acepte filtros (#44),
-// este hook pasará a enviarlos al backend y a reiniciar la paginación.
-export function useIncidentFilters(items: readonly IncidentSummary[], hasMore: boolean) {
+// Todos los filtros se envían a GET /incidents (#213): cambiar uno vuelve a pedir la primera página
+// y las páginas siguientes llegan ya filtradas y ordenadas por el backend.
+export function useIncidentFilters(token: string | null) {
   const [filters, setFilters] = useState<IncidentListFilters>(DEFAULT_INCIDENT_FILTERS);
-  const visibleItems = useMemo(() => applyIncidentFilters(items, filters), [items, filters]);
+  const list = useIncidentList(token, toPageFilters(filters));
 
   return {
+    ...list,
     filters,
-    visibleItems,
     isActive: hasActiveFilters(filters),
-    isPartial: isFilterResultPartial(items, filters, hasMore),
+    setPriority: (value: string) => setFilters((current) => ({
+      ...current,
+      priority: value === 'low' || value === 'medium' || value === 'high' ? value : 'all',
+    })),
+    setCategory: (value: string) => setFilters((current) => ({ ...current, categoryId: value || null })),
     setStatus: (value: string) => setFilters((current) => ({ ...current, status: parseStatusFilter(value) })),
     setOrder: (value: string) => setFilters((current) => ({ ...current, order: parseSortOrder(value) })),
     setFrom: (value: string) => setFilters((current) => withDateRange(current, value, current.to ?? '')),
     setTo: (value: string) => setFilters((current) => withDateRange(current, current.from ?? '', value)),
-    reset: () => setFilters(DEFAULT_INCIDENT_FILTERS),
+    reset: () => {
+      setFilters(DEFAULT_INCIDENT_FILTERS);
+      list.reload();
+    },
   };
 }
