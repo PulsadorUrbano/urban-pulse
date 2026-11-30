@@ -10,7 +10,7 @@
 - Referencias: [Diseño del dashboard](../../../../../docs/disenyo/disenyo-dashboard.md) y [ADR 0009](../../../../../docs/adr/0009-arquitectura-dashboard-mapa-indicadores.md), ambos propuestos y pendientes de aprobación.
 - Issue: [#230](https://github.com/PulsadorUrbano/urban-pulse/issues/230).
 - Rama: `feature/mapa-incidencias-web`, creada desde `dev` local (`07b9838`). La comprobación remota falló por DNS.
-- Estado: base visual en `9631655`, servicio en `cec67f7`, merge de backend en `913adb2` y hook en `fb4420d`. Agrupaciones y estados visuales de la tarea 5 implementados y verificados, pendientes de commit. Conexión al panel pendiente.
+- Estado: agrupaciones guardadas en `48aae8b`; integración del mapa con panel, filtros y detalle implementada y verificada con pruebas unitarias, pendiente de commit. Recorrido real con Docker aplazado por Artina.
 
 ## Restricciones generales
 
@@ -170,26 +170,35 @@ Implementar en el orden siguiente. Las pruebas usan respuestas del contrato real
 
 **Verificación del bloque.** 32 casos nuevos: 15 de utilidades, siete del panel, cuatro de estados y seis del ciclo de Leaflet. Suite completa: 245 pruebas en 22 archivos; tipos, lint, compilación y diff correctos. Recorrido manual en Chrome con datos ficticios: grupos de dos y un miembro pasan a puntos al acercar, teclado, error y reintento, carga, vacío, aviso parcial y categoría sin catálogo. Vista revisada en ambos temas y a 375 px; consola consultada sin errores ni advertencias. No acredita todavía la consulta real con backend ni el funcionamiento del listado junto al mapa. Referencia de Leaflet consultada: [API 1.9.4](https://leafletjs.com/reference-1.9.4.html).
 
+**Commit confirmado:** Artina guarda este bloque en `48aae8b`; rama limpia al iniciar la tarea 6.
+
 ### Tarea 6. Filtros compartidos, navegación y panel
 
-- [ ] Incorporar el mapa junto al listado para `admin` y `administrative`; conservar el acceso actual del resto de roles.
-- [ ] Compartir estado, prioridad, categoría y fechas, sin duplicar controles ni filtrar localmente. Orden y cursor siguen siendo exclusivos del listado.
-- [ ] Conservar el reinicio y continuación de páginas del listado. Mover el mapa solo actualiza su consulta geográfica.
-- [ ] Conservar filtros, centro y zoom fuera de las vistas que se desmontan al abrir el detalle.
-- [ ] Conectar «Ver detalle» y refrescar el mapa al volver, reflejando los cambios confirmados y limpiando una selección que deje de estar visible.
-- [ ] Verificar que los ejemplos estáticos de preparación no aparecen en el flujo real y que un fallo del mapa mantiene operativo el listado.
-- [ ] Probar filtros, reset, conservación de contexto y ausencia de regresiones en la paginación.
+- [x] Incorporar `IncidentMapPanel` junto al listado para `admin` y `administrative`; conservar los avisos y acceso actual del resto de roles.
+- [x] Usar `useIncidentFilters` como único estado de controles y conectar `useMapIncidents` con sesión, ventana y criterios convertidos por `toPageFilters`. El hook y servicio excluyen orden/cursor de la consulta geográfica.
+- [x] Mantener el reinicio y continuación de páginas existentes. Los cambios de ventana no modifican filtros ni llaman a la recarga del listado.
+- [x] Mantener `IncidentListView` montado y oculto durante el detalle para conservar controles, ventana, centro y zoom. Suspender consultas de incidencias mediante `active=false` y token nulo para sus hooks.
+- [x] Compartir `onOpenIncident` entre filas y marcadores. Al volver, restaurar la vista inicial de Leaflet y reactivar los hooks, que solicitan resultados actualizados; el mapa elimina selecciones de respuestas anteriores.
+- [x] Usar una clave por origen/ID de usuario en `App` para reiniciar el contexto al cambiar de cuenta. Cerrar sesión retira el panel completo.
+- [x] Mantener fallos independientes de mapa, listado y categorías. El flujo real no importa el selector ni datos ficticios de la vista de desarrollo.
+- [x] Añadir pruebas de filtros compartidos, ventana, reset, suspensión/restauración del panel, paginación, acceso, navegación y fallos independientes.
+
+**Archivos del bloque.** `src/App.tsx`, `src/components/incident-list-view.tsx` y `src/components/incident-filters.tsx`; ampliación de la suite del listado y nuevos `incident-list-view-flow.test.tsx` y `app-navigation.test.tsx` bajo `src/__tests__/components/`. README actualizado para distinguir el mapa real de `/map-preview.html`.
+
+**Verificación del bloque.** 11 casos nuevos y ampliación de los casos existentes de acceso: dos de errores independientes, cinco de orquestación del panel y cuatro de navegación. Suite completa: 256 pruebas en 24 archivos; tipos, lint, compilación y diff correctos. Las pruebas de componentes utilizan dobles de hooks y el renderizado estático existente; no equivalen a un recorrido con backend real. Docker Desktop estaba apagado y `/categories` en localhost:3000 no respondía; Artina solicita aplazar la prueba con Docker. No se arrancan servicios ni se aplican migraciones.
 
 **Resultado revisable:** mapa integrado en el flujo municipal actual, sin ampliar permisos ni incluir indicadores.
 
 ### Tarea 7. Verificar el recorrido real y cerrar
+
+Prueba aplazada por indicación de Artina. La implementación puede revisarse y guardarse con su validación automática; no marcar el recorrido real como completado ni solicitar arrancar Docker de nuevo hasta que se retome esta fase.
 
 - [x] Confirmar que la base local incluye #232 mediante el merge `913adb2`.
 - [ ] Confirmar que el backend preparado por sus responsables tiene la migración espacial aplicada.
 - [ ] Comprobar que filtros, selección y navegación funcionan con incidencias reales.
 - [ ] Comprobar la recarga al volver del detalle conservando filtros y posición.
 - [ ] Comprobar que un fallo del endpoint o de la capa cartográfica no bloquea el listado.
-- [ ] Ejecutar pruebas pertinentes, tipos, lint, compilación y revisión de diff; registrar resultados de esta fase separados de la base visual.
+- [x] Ejecutar pruebas pertinentes, tipos, lint, compilación y revisión de diff: 256 pruebas correctas. Recorrido real todavía pendiente.
 - [ ] Actualizar este plan con resultados reales y limitaciones; no dar por completada la funcionalidad con pruebas simuladas únicamente.
 
 ## Puntos de commit
@@ -202,38 +211,39 @@ Cada bloque incluirá sus pruebas pertinentes. Artina decide cuándo realizar ca
 | Actualización documental | `docs: adaptar el mapa web al contrato del backend` |
 | Tarea 3 completada | `cec67f7 feat: añadir el servicio del mapa de incidencias web` |
 | Tarea 4 completada | `fb4420d feat: coordinar consultas del mapa por zona y filtros` |
-| Tarea 5 | `feat: mostrar agrupaciones y estados del mapa web` |
+| Tarea 5 completada | `48aae8b feat: mostrar agrupaciones y estados del mapa web` |
 | Tarea 6 | `feat: integrar el mapa con filtros y detalle de incidencias` |
 | Cierre si requiere cambios adicionales | `docs: registrar la verificación del mapa web` |
 
-Artina ha guardado el bloque visual en `9631655`, el servicio en `cec67f7`, el merge en `913adb2` y el hook en `fb4420d`. El siguiente commit propuesto es `feat: mostrar agrupaciones y estados del mapa web`, con presentación, ciclo de Leaflet, utilidades, escenarios de desarrollo, pruebas y documentación. El asistente no crea commits automáticamente.
+Artina ha guardado base visual, servicio, merge, hook y agrupaciones. El siguiente commit propuesto es `feat: integrar el mapa con filtros y detalle de incidencias`, con conexión del panel, navegación, pruebas y documentación. El asistente no crea commits automáticamente.
 
 ## Comprobaciones finales
 
 | Comprobación | Comando o recorrido | Estado |
 | --- | --- | --- |
-| Pruebas pertinentes y suite web | `npm run test` | 245 pruebas correctas en 22 archivos; 32 nuevas en el bloque de agrupaciones |
+| Pruebas pertinentes y suite web | `npm run test` | 256 pruebas correctas en 24 archivos; 11 nuevas en la integración del panel |
 | Tipos | `npm run typecheck` | Correcto tras instalar dependencias |
 | Lint | `npm run lint` | Correcto |
 | Compilación | `npm run build` | Correcto; ejemplos y entrada de desarrollo ausentes de dist |
 | Diff desde la raíz | `git diff --check` | Correcto |
 | Presentación sin contrato | Mapa base, marcadores estáticos, selección y ficha visual | Verificada en Chrome: OSM, dos marcadores, callback, cierre y foco, Enter/espacio, tema claro/oscuro y 375 px |
 | Servicio de #232 | Pruebas con ejemplos del contrato de puntos, agrupaciones y errores | Correcto con dobles de fetch |
-| Hook de consulta | Sesión, zona, filtros, concurrencia y temporizadores controlados | 29 casos correctos; conexión al mapa pendiente |
+| Hook de consulta | Sesión, zona, filtros, concurrencia y temporizadores controlados | 29 casos correctos y conexión al panel implementada |
 | Agrupaciones y estados visuales | Utilidades, panel, ciclo de Leaflet y revisión de desarrollo | 32 casos nuevos y recorrido manual correctos |
-| Recorrido real | Login, mapa, desplazar/zoom, filtrar, abrir detalle, modificar y volver | Pendiente de integración web y preparación del entorno local |
-| Resiliencia | Error de mapa o teselas con listado operativo; reintento y cambios rápidos de filtros | Pendiente |
+| Panel y navegación | Filtros, zona, vuelta del detalle y fallos independientes con dobles | 11 casos nuevos correctos; sin prueba de backend |
+| Recorrido real | Login, mapa, desplazar/zoom, filtrar, abrir detalle, modificar y volver | Aplazado por Artina para otro momento con Docker |
+| Resiliencia | Errores de mapa/listado y cambios rápidos de filtros | Cubierta por unitarias; inyección de fallos con backend pendiente |
 
 Las pruebas deben cubrir serialización de parámetros, coordenadas válidas, respuesta vacía/inválida, JWT, cancelación, respuestas antiguas, cambios de sesión y conservación del contexto. La interacción de Leaflet y la carga de teselas se comprobarán también en navegador; las pruebas con el mapa simulado no sustituyen ese recorrido.
 
-La fase visual `9631655` pasó 137 pruebas, el servicio `cec67f7` pasó 184 y el hook `fb4420d` pasó 213. Los resultados actuales de 245 pruebas incluyen las agrupaciones y estados, con revisión visual de ejemplos del contrato. No acreditan todavía la integración con listado/navegación ni consultas reales.
+La base visual pasó 137 pruebas, el servicio 184, el hook 213 y las agrupaciones 245. Los resultados actuales de 256 pruebas incluyen la integración con listado y navegación. No acreditan todavía las consultas ni el recorrido con datos reales.
 
 ## Confirmación de implementación
 
-- Estado: base visual, servicio, backend y hook guardados en sus commits. Tarea 5 de agrupaciones y estados implementada y verificada, pendiente de commit. Integración en el panel y recorrido real pendientes.
+- Estado: implementación frontend completada y verificada mediante pruebas automatizadas. Bloque del panel pendiente de commit; recorrido real con Docker aplazado por Artina.
 - Cambios realizados: mapa, ficha, configuración cartográfica, entrada aislada de desarrollo y cinco pruebas nuevas; documentación en la nota [de sesión](../../../2026-11-30-001-mapa-incidencias-web.md).
-- Verificación actual: 245 pruebas, tipos, lint, compilación y diff correctos; revisión de agrupaciones y avisos en Chrome con ejemplos de desarrollo. Sin consulta real del backend.
+- Verificación actual: 256 pruebas, tipos, lint, compilación y diff correctos. Revisión previa de agrupaciones y avisos en Chrome con ejemplos de desarrollo. Sin recorrido del panel conectado a backend real.
 - Bloqueos resueltos: Artina instaló Leaflet y tipos y arrancó Vite desde su terminal, porque el servidor iniciado desde el entorno del asistente no era accesible desde Chrome. Las teselas OSM tardaron en cargar y finalmente se visualizaron.
 - Actualización documental: sustituir la propuesta de API por el contrato de #232, fijar el alcance web a administración y ordenar servicio, hook, agrupaciones, panel y recorrido real.
-- Pendiente inmediato: commit de agrupaciones y estados por Artina. Después, tarea 6 de conexión al panel, filtros compartidos y navegación.
-- Pendiente posterior: completar el resto de bloques y verificar el recorrido con API real.
+- Pendiente inmediato: commit de integración del panel por Artina.
+- Pendiente posterior: retomar la tarea 7 cuando Artina decida probar con Docker, con la migración espacial preparada por backend.

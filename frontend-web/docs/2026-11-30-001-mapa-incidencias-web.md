@@ -105,7 +105,23 @@ Sin nuevos cambios de servicios, pantallas o dependencias. La siguiente tarea co
 - [x] Añadir 32 casos: 15 de utilidades, siete del panel, cuatro de estados y seis del ciclo de Leaflet.
 - [x] Verificar 245 pruebas en 22 archivos, tipos, lint, compilación y diff correctos.
 - [x] Comprobar en Chrome grupos a puntos, teclado, carga, vacío, error/reintento, truncamiento y catálogo ausente; temas y ancho 375 px. Consola consultada sin errores ni advertencias.
-- [ ] Commit de Artina: `feat: mostrar agrupaciones y estados del mapa web`.
-- [ ] Conectar servicio/hook con el panel, sus filtros y la navegación en la tarea 6.
+- [x] Commit de Artina: `48aae8b feat: mostrar agrupaciones y estados del mapa web`.
+- [x] Conectar servicio/hook con el panel, sus filtros y la navegación en la tarea 6.
 
 La presentación y la emisión de ventana están listas para recibir las salidas del hook. La conexión final con sesión y filtros permanece en la tarea del panel para evitar una pantalla intermedia. Los ejemplos de la vista de desarrollo no consultan ni simulan un servidor; alternan respuestas estáticas conformes al contrato. Sin cambios de backend, nuevas dependencias ni migraciones.
+
+## Continuación: panel, filtros y detalle
+
+- [x] Confirmar `48aae8b` y rama limpia. Base del bloque: 245 pruebas y tipos correctos.
+- [x] Conectar el hook con el mapa de `IncidentListView` y compartir sus filtros y catálogo con el listado.
+- [x] Mantener el panel montado y oculto al abrir el detalle; suspender consultas de incidencias, conservar filtros y vista, y solicitar datos actualizados al volver.
+- [x] Mantener el mismo callback para abrir incidencias desde filas y marcadores. Clave por usuario para reiniciar contexto al cambiar de cuenta.
+- [x] Mantener paginación y fallos independientes; el selector de escenarios queda únicamente en la entrada de desarrollo.
+- [x] Añadir 11 casos de errores independientes, filtros/ventana/restauración y navegación. Suite completa: 256 pruebas en 24 archivos.
+- [x] Verificar tipos, lint, compilación y diff correctos; comprobar ausencia de datos de ejemplo en el build.
+- [ ] Commit de Artina: `feat: integrar el mapa con filtros y detalle de incidencias`.
+- [ ] Prueba con datos reales y Docker, aplazada por indicación de Artina.
+
+Archivos: `src/App.tsx`, `src/components/incident-list-view.tsx`, `src/components/incident-filters.tsx`, pruebas del listado y nuevos `incident-list-view-flow.test.tsx` y `app-navigation.test.tsx`; README, plan y especificación actualizados.
+
+La comprobación de entorno detecta Docker Desktop apagado y conexión rechazada en localhost:3000. Artina decide dejar la prueba con Docker para otro momento. No se arrancan servicios, modifican migraciones ni se acredita un recorrido real. Las pruebas de orquestación usan dobles y renderizado estático; los recorridos anteriores de Chrome corresponden a la vista de desarrollo.

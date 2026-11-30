@@ -4,7 +4,7 @@
 - Asistente de IA: Codex.
 - Modelo de IA que creó la especificación: GPT-6. Identificador exacto de la sesión no disponible.
 - Última actualización: 2026-11-30.
-- Estado: base visual, servicio, hook, agrupaciones y estados de consulta implementados y verificados. Backend de #232 incorporado mediante `913adb2`; conexión al panel y recorrido con datos reales pendientes.
+- Estado: implementación frontend y conexión al panel completadas; pruebas unitarias, tipos, lint y compilación correctos. Backend de #232 incorporado mediante `913adb2`; prueba con datos reales/Docker aplazada por Artina.
 - Rama: `feature/mapa-incidencias-web`.
 - Issue: [#230](https://github.com/PulsadorUrbano/urban-pulse/issues/230).
 - Plan: [Plan de implementación](./plan.md).
@@ -110,6 +110,7 @@ La excepción existente de desarrollo (`DEV_MODE=true` y `NODE_ENV=development`)
 - Cambiar filtros actualiza mapa y listado. Desplazar o acercar el mapa actualiza únicamente su consulta geográfica; el listado mantiene su ámbito y paginación.
 - Representar las agrupaciones con su cantidad y acercar la vista según su `bbox`, contemplando límites coincidentes y agrupaciones de un solo miembro.
 - Al abrir el detalle y volver, conservar filtros, centro y zoom. Refrescar los datos para reflejar las modificaciones confirmadas en el detalle.
+- Mantener el estado del panel mientras está oculto en el detalle, suspender sus consultas de incidencias y reactivarlas al volver. Reiniciar el contexto si cambia la cuenta o se cierra sesión.
 - Cerrar o actualizar la ficha si la incidencia seleccionada deja de pertenecer al resultado vigente.
 - No limitar el mapa a incidencias propias ni ocultar por defecto estados resueltos o cerrados. El servidor y los filtros activos determinan el conjunto visible.
 
@@ -159,3 +160,5 @@ Cubrir serialización de zona y filtros de #232, exclusión de `order`/`cursor`,
 Ejecutar las comprobaciones pertinentes del frontend: `npm run test`, `npm run typecheck`, `npm run lint`, `npm run build` y `git diff --check`. Completar el recorrido manual con la API operativa, sin repetir pruebas internas del backend como parte de esta tarea web.
 
 Registrar los resultados reales, bloqueos y limitaciones en el [plan de implementación](./plan.md).
+
+Por indicación de Artina, el recorrido con Docker se realizará en otro momento. Los criterios que requieren backend real permanecen pendientes; la validación automática permite revisar el código sin presentar esa prueba como completada.

@@ -58,27 +58,32 @@ function App() {
           logoutNotification={logoutNotification}
           onClearLogoutNotification={() => setLogoutNotification(null)}
         />
-      ) : incidentId || showAssignmentDemo ? (
+      ) : (
         <>
-          <nav aria-label="Navegación de incidencias" className="flex flex-wrap gap-4 px-4 py-3 text-sm font-semibold text-zinc-700 dark:text-zinc-300 sm:px-6">
-            <button type="button" className="hover:underline" onClick={handleBack}>Volver al listado</button>
-          </nav>
-          {import.meta.env.DEV && showAssignmentDemo ? (
-            <IncidentAssignmentDemo />
-          ) : (
-            <IncidentValidationView key={incidentId} incidentId={incidentId} user={user} token={token} {...viewProps} />
+          <IncidentListView
+            key={`${user.source}:${user.id}`}
+            active={!incidentId && !showAssignmentDemo}
+            user={user}
+            token={token}
+            onOpenIncident={setIncidentId}
+            onOpenAssignmentDemo={
+              import.meta.env.DEV && isAdministrativeRole(user.role) ? () => setShowAssignmentDemo(true) : undefined
+            }
+            {...viewProps}
+          />
+          {(incidentId || showAssignmentDemo) && (
+            <>
+              <nav aria-label="Navegación de incidencias" className="flex flex-wrap gap-4 px-4 py-3 text-sm font-semibold text-zinc-700 dark:text-zinc-300 sm:px-6">
+                <button type="button" className="hover:underline" onClick={handleBack}>Volver al listado</button>
+              </nav>
+              {import.meta.env.DEV && showAssignmentDemo ? (
+                <IncidentAssignmentDemo />
+              ) : (
+                <IncidentValidationView key={incidentId} incidentId={incidentId} user={user} token={token} {...viewProps} />
+              )}
+            </>
           )}
         </>
-      ) : (
-        <IncidentListView
-          user={user}
-          token={token}
-          onOpenIncident={setIncidentId}
-          onOpenAssignmentDemo={
-            import.meta.env.DEV && isAdministrativeRole(user.role) ? () => setShowAssignmentDemo(true) : undefined
-          }
-          {...viewProps}
-        />
       )}
     </main>
   );
