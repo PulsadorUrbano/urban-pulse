@@ -24,7 +24,7 @@ export function IncidentFilters({ controls, categories }: IncidentFiltersProps) 
 
   return (
     <form
-      aria-label="Filtros del listado de incidencias"
+      aria-label="Filtros de incidencias"
       onSubmit={(event) => event.preventDefault()}
       className="mb-5 grid gap-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800/60 dark:bg-zinc-900/40 sm:grid-cols-2 lg:grid-cols-3"
     >
@@ -65,7 +65,7 @@ export function IncidentFilters({ controls, categories }: IncidentFiltersProps) 
         </select>
       </label>
       <label className={LABEL_CLASS}>
-        Orden
+        Orden del listado
         <select value={filters.order} onChange={(event) => setOrder(event.target.value)} className={INPUT_CLASS}>
           {SORT_ORDERS.map((order) => (
             <option key={order} value={order}>{SORT_ORDER_LABELS[order]}</option>
