@@ -25,7 +25,7 @@ Utilizar **PostgreSQL como base de datos relacional del backend principal**, con
 | Aspecto | Elección | Justificación |
 | --- | --- | --- |
 | Motor | PostgreSQL; versión 16 en Compose | Persistencia relacional, restricciones y transacciones para el dominio de incidencias y su auditoría. |
-| Soporte geográfico | Imagen `imresamu/postgis:16-3.5-bookworm` | Permite incorporar operaciones espaciales en el mismo motor cuando se implementen los casos de uso correspondientes. |
+| Soporte geográfico | Imagen `imresamu/postgis:16-3.5-bookworm` | Proporciona las funciones espaciales utilizadas por el mapa de incidencias; la extensión se activa mediante una migración versionada. |
 | Relaciones | UUID, claves foráneas, unicidad y restricciones compuestas | Expresar identidad y coherencia entre ciudadanos, incidencias y estructura municipal sin duplicar esos datos en cada registro. |
 | Consistencia | Transacciones para modificaciones e historiales; restricciones y triggers SQL para invariantes | Evitar cambios parciales y complementar las validaciones de la API con garantías en la base de datos. |
 | Evolución | Esquema Prisma y migraciones en `backend/prisma/migrations/` | Revisar y reproducir cambios de estructura, incluidas las reglas SQL que el cliente generado no describe. |
@@ -43,9 +43,9 @@ El esquema se despliega mediante las migraciones versionadas. El arranque actual
 
 ### Alcance espacial y evolución prevista
 
-La ubicación actual se almacena en columnas numéricas `latitude`, `longitude` y `accuracy`. El esquema revisado no define columnas geométricas ni índices espaciales para las incidencias. Elegir una imagen con PostGIS no acredita por sí solo su activación en una base concreta ni la implementación de consultas espaciales.
+La ubicación se mantiene en columnas numéricas `latitude`, `longitude` y `accuracy`, sin una columna geométrica persistida. La [migración `20261130000000_mapa_incidencias`](../../backend/prisma/migrations/20261130000000_mapa_incidencias/migration.sql), integrada en la PR #232, activa la extensión con `CREATE EXTENSION IF NOT EXISTS postgis` y crea el índice espacial GiST de expresión `IncidentLocation_mapa_gist_idx` sobre `ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)`. El índice construye la geometría a partir de las coordenadas numéricas; no requiere añadir una columna geométrica al esquema Prisma. Disponer de la imagen o de la migración en el repositorio no garantiza que la extensión y el índice estén aplicados en todos los entornos.
 
-El mapa por ventana, las agrupaciones y los indicadores del ADR 0009 requieren su propia implementación y validación. La unificación de reportes del ADR 0008 también podrá modificar el modelo y los recuentos. No se consideran disponibles por esta decisión.
+El endpoint `GET /incidents/map`, incorporado en la PR #232, ya implementa consultas por ventana geográfica y devuelve puntos o agrupaciones según el nivel de zoom. El [servicio del mapa](../../backend/src/incidents/services/mapa-incidencias.service.ts) utiliza la misma expresión espacial del índice para filtrar por ventana y aplica los filtros y el ámbito autorizado del usuario antes de agrupar. La respuesta limita los elementos e indica si está truncada. Esta implementación no acredita por sí sola el resto de indicadores previstos en el ADR 0009 ni su rendimiento en cada despliegue. La unificación de reportes del ADR 0008 también podrá modificar el modelo y los recuentos y mantiene su alcance propio.
 
 La base del backend principal no se convierte en una base compartida por todos los servicios futuros. El ADR 0010 propone un servicio de contexto con su propia PostgreSQL/PostGIS, todavía no implementado. La relación de ese servicio con `UrbanContext` sigue pendiente.
 
@@ -56,7 +56,7 @@ Las siguientes alternativas sirven para evaluar la elección registrada; no se d
 - **MongoDB u otro motor documental.** Facilita agrupar información variable en documentos, pero este dominio presenta numerosas relaciones y reglas entre entidades. Mantener referencias o duplicar información trasladaría más trabajo de coherencia a la aplicación, sin una necesidad documentada que lo justifique.
 - **MySQL o MariaDB.** Son alternativas relacionales válidas para transacciones y claves foráneas. PostgreSQL permite mantener la persistencia y el soporte espacial PostGIS en el mismo entorno; no se afirma una superioridad de rendimiento sin mediciones comparables.
 - **SQLite.** Simplifica la instalación y puede servir para prototipos, pero no reproduce el entorno PostgreSQL/PostGIS, sus triggers ni sus restricciones específicas. Se prioriza un servidor común para los distintos procesos y el trabajo concurrente.
-- **PostgreSQL sin soporte espacial en el entorno.** Basta para las coordenadas y operaciones actuales, pero exigiría preparar después el entorno para los casos espaciales previstos. Se incorpora la distribución con PostGIS y se difiere el diseño de geometrías y consultas hasta implementar esos casos.
+- **PostgreSQL sin soporte espacial en el entorno.** Permite almacenar coordenadas numéricas, pero no ejecutar las funciones espaciales que utiliza `GET /incidents/map`. Se incorpora la distribución con PostGIS y se versionan la activación de la extensión y el índice GiST de expresión; las futuras necesidades geográficas podrán ampliar este diseño.
 - **Servicio gestionado de PostgreSQL.** Puede reducir tareas operativas, pero introduce configuración y dependencia de un proveedor. La decisión actual conserva Compose para el entorno local; no selecciona ni descarta un proveedor para un despliegue futuro.
 
 ## Consecuencias
@@ -67,7 +67,7 @@ Positivas:
 - Los cambios auditados pueden confirmarse en una sola transacción y consultarse junto al estado actual de la incidencia.
 - El modelo relacional permite combinar filtros y agregaciones sin mantener copias independientes de los datos del dominio.
 - Las migraciones y el entorno de Compose permiten revisar y reproducir la estructura del sistema.
-- Las futuras necesidades espaciales pueden abordarse con PostGIS sin elegir de entrada otro motor.
+- El mapa utiliza PostGIS y un índice espacial de expresión en el mismo motor; las futuras necesidades geográficas pueden ampliar esta base.
 
 Negativas y riesgos:
 
@@ -76,4 +76,4 @@ Negativas y riesgos:
 - Los cambios de estructura deben contemplar datos existentes: algunas migraciones se detienen ante datos incompatibles y requieren corregirlos antes de continuar.
 - Los índices, las consultas y la concurrencia deben medirse con datos representativos. El motor elegido y las semillas masivas no acreditan por sí solos el rendimiento del dashboard.
 - La conservación de incidencias e historiales aumenta el almacenamiento y requiere acordar una política de conservación y gestión de datos personales; las protecciones actuales no resuelven por sí solas esa política.
-- Quedan pendientes el modelo espacial concreto, la estrategia de copias y recuperación y la elección de infraestructura fuera del entorno local.
+- El modelo espacial actual utiliza coordenadas numéricas e índice GiST de expresión; cualquier ampliación requiere su propio diseño y validación. Quedan pendientes la estrategia de copias y recuperación y la elección de infraestructura fuera del entorno local.
