@@ -1,14 +1,18 @@
-import { useState } from 'react';
-import { ChevronDown, LogOut, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown, LogOut, Moon, Sun } from 'lucide-react';
 
+import { FLOATING_PANEL_CLASS, NEUTRAL_BADGE_CLASS } from '../constants/incident-styles';
 import type { SessionUser } from '../types/user';
 import { displayName } from '../utils/display-name';
+import { BrandMark } from './brand-mark';
 
 interface AppHeaderProps {
-  user: SessionUser;
+  user?: SessionUser | null;
   isDarkMode: boolean;
   onToggleTheme: () => void;
-  onRequestLogout: () => void;
+  onRequestLogout?: () => void;
+  extraActions?: ReactNode;
+  maxWidthClass?: string;
 }
 
 function initialsOf(name: string): string {
@@ -20,85 +24,151 @@ function initialsOf(name: string): string {
     .join('');
 }
 
-export function AppHeader({ user, isDarkMode, onToggleTheme, onRequestLogout }: AppHeaderProps) {
+export function AppHeader({
+  user,
+  isDarkMode,
+  onToggleTheme,
+  onRequestLogout,
+  extraActions,
+  maxWidthClass = 'max-w-[1440px]',
+}: AppHeaderProps) {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const userName = displayName(user);
-  const userSubtitle = user.source === 'mock' ? (user.departmentName ?? user.role) : user.role;
+  useEffect(() => {
+    if (!isUserMenuOpen || typeof document === 'undefined') return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (menuRef.current && event.target instanceof Node && !menuRef.current.contains(event.target)) {
+        setIsUserMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsUserMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isUserMenuOpen]);
+
+  const userName = user ? displayName(user) : '';
+  const userSubtitle = user
+    ? user.source === 'mock'
+      ? (user.departmentName ?? user.role)
+      : user.role
+    : '';
+  const themeLabel = isDarkMode ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro';
 
   return (
-    <header className="h-16 flex justify-between items-center px-6 border-b border-zinc-200 dark:border-zinc-800/50 bg-white dark:bg-zinc-900/50 shrink-0 shadow-sm z-10">
-      <div className="flex items-center gap-4">
-        <div className="w-8 h-8 bg-zinc-900 dark:bg-zinc-100 rounded-sm flex items-center justify-center">
-          <span className="text-white dark:text-zinc-900 font-black text-sm">M</span>
+    <header className="sticky top-0 z-30 h-12 shrink-0 border-b border-zinc-200/90 bg-white/95 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95">
+      <div className={`mx-auto flex h-full ${maxWidthClass} items-center justify-between gap-3 px-4 sm:px-5`}>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <BrandMark size="sm" />
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+              Pulsador Urbano
+            </span>
+            <span
+              className="hidden h-3.5 w-px shrink-0 bg-zinc-200 dark:bg-zinc-800 sm:inline-block"
+              aria-hidden="true"
+            />
+            <span className="hidden truncate text-xs font-medium text-zinc-500 dark:text-zinc-400 sm:inline">
+              Ayuntamiento de Málaga
+            </span>
+          </div>
         </div>
-        <div>
-          <h1 className="text-lg font-bold leading-none text-zinc-900 dark:text-zinc-100 tracking-tight">Pulsador Urbano</h1>
-          <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">Ayuntamiento de Málaga</span>
-        </div>
-      </div>
 
-      <div className="flex items-center gap-6">
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className="p-2 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-zinc-600 dark:text-zinc-400"
-        >
-          {isDarkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          {extraActions}
 
-        {/* PERFIL DE USUARIO CON MENÚ DESPLEGABLE INSTITUCIONAL */}
-        <div className="relative pl-6 border-l border-zinc-200 dark:border-zinc-800">
           <button
             type="button"
-            onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-            className="flex items-center gap-3 p-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-left"
-            title="Menú de perfil institucional"
+            onClick={onToggleTheme}
+            aria-label={themeLabel}
+            title={themeLabel}
+            className="up-pressable inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-300/80 bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:border-zinc-700/80 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:focus-visible:outline-zinc-100"
           >
-            <div className="w-8 h-8 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 flex items-center justify-center font-bold text-xs shadow-xs">
-              {initialsOf(userName)}
-            </div>
-            <div className="text-right hidden sm:block">
-              <div className="text-sm font-bold text-zinc-900 dark:text-zinc-100 leading-tight">{userName}</div>
-              <div className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">{userSubtitle}</div>
-            </div>
-            <ChevronDown className={`w-4 h-4 text-zinc-400 transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`} />
+            {isDarkMode ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
           </button>
 
-          {/* MENÚ DESPLEGABLE INSTITUCIONAL */}
-          {isUserMenuOpen && (
-            <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xl py-2 z-50 animate-in fade-in duration-150">
-              <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-800/80">
-                <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{userName}</p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">{user.email}</p>
-                <div className="mt-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
-                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                  <span>{user.source === 'backend' ? 'Sesión del backend' : 'Sesión simulada (sin conexión)'}</span>
-                </div>
-              </div>
+          {user && (
+            <div ref={menuRef} className="relative border-l border-zinc-200/90 pl-2 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setIsUserMenuOpen((open) => !open)}
+                aria-expanded={isUserMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Menú de perfil institucional"
+                title="Menú de perfil institucional"
+                className="up-pressable flex h-8 items-center gap-2 rounded-md px-1.5 text-left hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:hover:bg-zinc-800 dark:focus-visible:outline-zinc-100"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-zinc-900 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
+                  {initialsOf(userName)}
+                </span>
+                <span className="hidden text-left sm:block">
+                  <span className="block text-xs font-semibold leading-none text-zinc-900 dark:text-zinc-100">
+                    {userName}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] font-medium capitalize leading-none text-zinc-500 dark:text-zinc-400">
+                    {userSubtitle}
+                  </span>
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 text-zinc-400 transition-transform duration-150 ease-out-quint ${isUserMenuOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
 
-              <div className="py-1">
-                <div className="px-4 py-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Rol: <span className="font-semibold text-zinc-800 dark:text-zinc-200">{user.role}</span>
-                </div>
-                <div className="px-4 py-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Plataforma: <span className="font-semibold text-zinc-800 dark:text-zinc-200">Urban Pulse Web</span>
-                </div>
-              </div>
-
-              <div className="pt-1 border-t border-zinc-100 dark:border-zinc-800/80">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsUserMenuOpen(false);
-                    onRequestLogout();
-                  }}
-                  className="w-full px-4 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2 transition-colors"
+              {isUserMenuOpen && (
+                <div
+                  role="menu"
+                  className={`${FLOATING_PANEL_CLASS} up-popover absolute right-0 z-50 mt-1.5 w-64 py-1.5`}
                 >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Cerrar sesión municipal</span>
-                </button>
-              </div>
+                  <div className="border-b border-zinc-100 px-3.5 py-2.5 dark:border-zinc-800">
+                    <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">{userName}</p>
+                    <p className="truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">{user.email}</p>
+                    <div className={`${NEUTRAL_BADGE_CLASS} mt-2`}>
+                      <span
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                          user.source === 'backend'
+                            ? 'bg-emerald-700 dark:bg-emerald-500'
+                            : 'bg-amber-600 dark:bg-amber-500'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>{user.source === 'backend' ? 'Sesión del backend' : 'Sesión simulada (sin conexión)'}</span>
+                    </div>
+                  </div>
+
+                  <div className="px-3.5 py-2 text-xs text-zinc-500 dark:text-zinc-400">
+                    Rol: <span className="font-medium capitalize text-zinc-900 dark:text-zinc-100">{user.role}</span>
+                  </div>
+
+                  {onRequestLogout && (
+                    <div className="border-t border-zinc-100 pt-1 dark:border-zinc-800">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsUserMenuOpen(false);
+                          onRequestLogout();
+                        }}
+                        className="up-pressable flex w-full items-center gap-2 px-3.5 py-2 text-left text-xs font-medium text-red-700 hover:bg-zinc-100 dark:text-red-400 dark:hover:bg-zinc-800/80"
+                      >
+                        <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Cerrar sesión municipal</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

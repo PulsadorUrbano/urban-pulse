@@ -3,24 +3,30 @@ name: diseno-web
 description: Design system of the Urban Pulse web panel (frontend-web) with its real colors, typography, spacing and ready-to-copy Tailwind recipes. Use before creating or restyling any screen, component, button, form, modal or badge in frontend-web, or when asked "que colores usamos", "que estilo tiene la web", "haz una pantalla nueva", "diseño", "paleta", "tema oscuro".
 ---
 
-# Diseno web
+# Diseño web
 
-Extracted from `frontend-web/src` (branch of PR #129, 2026-11-09). Stack: Tailwind CSS 3.4, `lucide-react`, no UI library. User-facing text is in Spanish.
+Extracted and updated from `frontend-web/src` (Issue #169, 2026-12-02). Stack: Tailwind CSS 3.4 (`hoverOnlyWhenSupported: true`), `lucide-react`, no external UI library. User-facing text is 100 % in Spanish.
 
 ## Style in one line
-Sober institutional admin panel: near-monochrome grey (`zinc`), black primary button that inverts in dark mode, and color only to convey meaning.
+Formal institutional admin panel: near-monochrome `zinc` surfaces, crisp `IBM Plex Sans` + `IBM Plex Mono` typography, restrained radii (`8px` / `6px` / `4px`), inverted high-contrast primary action in light/dark mode, and muted semantic accents (`border-l-2` and indicator dots) instead of pastel pills.
 
 ## Hard rules
-- Use only Tailwind utility classes in `className`. No inline styles, CSS modules or new UI libraries.
-- Every color needs its `dark:` counterpart. Dark mode is the `dark` class on `<html>`, driven by `src/hooks/use-theme.ts`.
+- Use only real Tailwind CSS 3.4 utility classes in `className` (no `shadow-xs`, `py-0.2`, `animate-in`, `fade-in`, `transition-all`). No inline styles, CSS modules or new UI libraries.
+- Every color needs its `dark:` counterpart. Dark mode is the `dark` class on `<html>`, driven by `src/hooks/use-theme.ts` (persisted in `localStorage['urban_pulse_theme']` with `matchMedia` fallback) and initialized synchronously before first paint in `index.html`.
 - Neutrals are always `zinc`; never `gray`, `slate`, `neutral` or `stone`.
-- Color means state only: `emerald` success, `amber` warning or simulated data, `red` error or destructive action.
-- `indigo` and `rose` exist only as decoration in `technical-console.tsx` and `demo-accounts.tsx`. Do not use them in product screens.
+- Color is reserved for semantic status/urgency accents (`red-700`/`500` high/reopened/error, `amber-600`/`700`/`500` reported/in-progress/medium/warning, `sky-700`/`400` validated, `blue-700`/`400` assigned, `emerald-700`/`500` resolved/success). Never use pastel background pills, `indigo`, `rose` or decorative gradients.
 - No emojis. Icons come from `lucide-react`.
-- Reuse the recipes below before inventing variants.
+- Responsive from `375px` using `sm:`, `md:`, `lg:` and `xl:`. Never use `w-screen` or fixed `h-screen` wrappers that trap scroll.
+- Reuse `BrandMark`, `AppHeader`, `useDialogDismiss` and the shared tokens in `src/constants/incident-styles.ts`.
 
-## Palette usage measured in the code
-774 color classes: `zinc` 596 (77%), `emerald` 58, `white` 50, `amber` 23, `indigo` 14, `red` 13, `rose` 9, `transparent` 6, `black` 4, `blue` 1.
+## Brand identity (`BrandMark` & favicon)
+- Component: `src/components/brand-mark.tsx` (`BrandMark`, `size?: 'sm' | 'md' | 'lg'`).
+- Sizes: `sm` (`h-8 w-8 rounded-md`), `md` (`h-9 w-9 rounded-md`), `lg` (`h-11 w-11 rounded-lg`).
+- Surface: `bg-zinc-900 text-white ring-1 ring-inset ring-white/10 dark:bg-zinc-100 dark:text-zinc-900 dark:ring-black/10`.
+- Favicon: `public/favicon.svg` adapts to `@media (prefers-color-scheme: dark)` (`#18181b` / `#fafafa`).
+- Header: `AppHeader` (`src/components/app-header.tsx`) is shared across login, list, validation and demo screens (`h-14 sticky top-0 z-30`, inner `max-w-7xl`).
+
+## Palette & color roles
 
 | Token | Hex | | Token | Hex |
 | --- | --- | --- | --- | --- |
@@ -31,80 +37,58 @@ Sober institutional admin panel: near-monochrome grey (`zinc`), black primary bu
 | zinc-400 | #a1a1aa | | zinc-950 | #09090b |
 | zinc-500 | #71717a | | white | #ffffff |
 
-Semantic colors (hex): emerald-50 #ecfdf5, emerald-600 #059669, emerald-800 #065f46; amber-50 #fffbeb, amber-600 #d97706, amber-800 #92400e; red-50 #fef2f2, red-600 #dc2626, red-800 #991b1b.
-
-## Color roles
-
 | Role | Light | Dark |
 | --- | --- | --- |
 | Page background | `bg-zinc-50` | `dark:bg-zinc-950` |
-| Panel card | `bg-white` | `dark:bg-zinc-900/40` |
-| Elevated surface (login card, modal, menu) | `bg-white` | `dark:bg-zinc-900` |
-| Header | `bg-white` | `dark:bg-zinc-900/50` |
-| Border | `border-zinc-200` | `dark:border-zinc-800` or `dark:border-zinc-800/60` |
-| Inner divider | `border-zinc-100` | `dark:border-zinc-800/60` |
+| Panel card (`PANEL_CLASS`) | `bg-white border-zinc-200/90` | `dark:bg-zinc-900 dark:border-zinc-800` |
+| Floating surface (`FLOATING_PANEL_CLASS`) | `bg-white/95 backdrop-blur-md` | `dark:bg-zinc-900/95 dark:border-zinc-700/80` |
+| Sticky header | `bg-white/95` | `dark:bg-zinc-950/95` |
+| Border | `border-zinc-200/90` | `dark:border-zinc-800` |
+| Inner divider | `border-zinc-100` | `dark:border-zinc-800/70` |
 | Main text | `text-zinc-900` | `dark:text-zinc-100` |
-| Secondary text and section labels | `text-zinc-600` | `dark:text-zinc-400` |
-| Help text | `text-zinc-500` | `dark:text-zinc-400` |
-| Placeholder | `placeholder-zinc-400` | `dark:placeholder-zinc-600` |
+| Secondary text | `text-zinc-600` | `dark:text-zinc-400` |
+| Muted / metadata text | `text-zinc-500` | `dark:text-zinc-400` |
 | Hover on ghost control | `hover:bg-zinc-100` | `dark:hover:bg-zinc-800` |
 
-## Typography
-- Font: `font-sans`, declared as Inter with `system-ui` fallback. Inter is not loaded yet, see Known issues.
-- Sizes in use: `text-xs` 49, `text-sm` 27, `text-[11px]` 27, `text-base` 9, `text-[10px]` 7, `text-xl` 3, `text-2xl` 2. Body and forms use `text-sm` or `text-xs`.
-- Weights: `font-bold` is the default emphasis (66), `font-semibold` for secondary (23), `font-black` only for main titles (5).
-- `font-mono` for ids, coordinates, tokens and technical values.
-- Screen title: `text-2xl font-black tracking-tight text-zinc-900 dark:text-zinc-100`.
-- Card title: `text-xl font-black tracking-tight text-zinc-900 dark:text-zinc-100`.
-- Section label: `text-sm font-bold uppercase tracking-widest text-zinc-600 dark:text-zinc-400`.
+## 5-level typographic scale
+Font stacks configured in `tailwind.config.ts` and loaded in `index.html`:
+- Sans: `'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif`
+- Mono: `'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`
 
-## Shape, spacing and motion
-- Radius: `rounded-xl` for cards, inputs and main buttons; `rounded-2xl` for login card and modals; `rounded-lg` for small buttons and icon tiles; `rounded-full` for pills and spinners; `rounded` for badges.
-- Shadow: `shadow-sm` on panel cards, `shadow-xl` on login card and menus, `shadow-2xl` on modals.
-- Padding: `p-6` on panel cards, `p-3.5` on alerts, `p-4` on options, `px-6` on headers. Gaps: `gap-2`, `gap-1.5` inside controls, `gap-4` and `gap-6` between blocks.
-- Icons: `w-4 h-4` by default, `w-3.5 h-3.5` in small buttons, `w-5 h-5` in large buttons. Decorative alert icons get `shrink-0 mt-0.5`.
-- Motion: `transition-colors` for hover, `transition-all` on main buttons, durations 150 to 300 ms.
-- Layout: header `h-16`. Login is a centered `max-w-[420px]` column. The validation screen is `h-screen` with two columns `flex-[5.5]` and `flex-[4.5]`, each with its own scroll (`overflow-y-auto hide-scroll`).
+Use sentence case on headings and labels. Use typographic ellipsis `…` on loading labels and `tabular-nums` on counts, dates and coordinates.
 
-## Recipes
+| Level | Usage | Classes |
+| --- | --- | --- |
+| Level 1 (`<h1>`) | Page / dossier title | `text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 [text-wrap:balance]` |
+| Level 2 (`<h2>`/`<h3>`) | Main panel / card heading | `text-sm font-semibold tracking-tight` / `text-base font-semibold tracking-tight` |
+| Level 3 | Body copy and form controls | `text-sm` / `text-xs` |
+| Level 4 | Field labels and metadata | `text-xs font-medium text-zinc-500 dark:text-zinc-400` |
+| Level 5 | Badges and technical IDs | `text-[11px] font-medium` / `font-mono text-[11px] tabular-nums` |
 
-| Element | Classes |
-| --- | --- |
-| Panel card | `bg-white dark:bg-zinc-900/40 p-6 rounded-xl border border-zinc-200 dark:border-zinc-800/60 shadow-sm` |
-| Login card | `bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl p-7 sm:p-8` |
-| Header | `h-16 flex justify-between items-center px-6 border-b border-zinc-200 dark:border-zinc-800/50 bg-white dark:bg-zinc-900/50 shrink-0 shadow-sm z-10` |
-| Primary button | `bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-900 font-bold rounded-xl shadow-sm transition-all` |
-| Secondary button | `bg-zinc-100 hover:bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 font-semibold rounded-xl transition-all` |
-| Disabled button | `bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed shadow-none` |
-| Option, selected | `border-2 rounded-xl border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900` |
-| Option, not selected | `border-2 rounded-xl border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 text-zinc-500 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700` |
-| Text input | `w-full py-2.5 bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-300 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-100 focus:border-transparent` |
-| Modal overlay | `fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm` |
-| Modal | `w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl p-6` |
-| Spinner | `w-6 h-6 border-2 border-zinc-300 dark:border-zinc-700 border-t-zinc-900 dark:border-t-zinc-100 rounded-full animate-spin` |
-| Badge | `px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300` |
+## Control heights, balanced radii & 60fps motion
+- Heights: `h-14` sticky header, `h-10` primary form inputs/CTAs, `h-9` secondary/toolbar buttons and modal actions, `h-8` compact filters, quick-filter chips and inline controls.
+- Balanced radii scale: `rounded-lg` (8 px) for panels, cards, map viewport, login card and modals; `rounded-md` (6 px) for buttons, inputs, selects, alerts and map controls; `rounded` (4 px) for status/priority tags and inner segmented controls.
+- Tactile feedback: `.up-pressable` / `active:scale-[0.98]` on interactive buttons.
+- GPU-only motion (`src/index.css`): `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`, `.up-enter` (160 ms), `.up-modal-backdrop` (140 ms), `.up-modal-panel` (180 ms). All custom animations and `.up-pin`/`.up-cluster` transitions are disabled under `@media (prefers-reduced-motion: reduce)`.
+- Never animate or transition `.leaflet-marker-icon`; animate inner `.up-pin` / `.up-cluster` only.
 
-Alert template; replace `emerald` with `amber` or `red` according to meaning:
+## Semantic badges, dots & alerts (`src/constants/incident-styles.ts`)
+- Base badge (`BADGE_BASE_CLASS`): `inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap`.
+- Sober status & priority chips (`STATUS_BADGE_CLASSES`, `PRIORITY_BADGE_CLASSES`): neutral `zinc` background (`bg-zinc-50/90 dark:bg-zinc-900`) with a subtle `border-l-2` semantic left accent (no pastel fills).
+- Classic indicator dots (`STATUS_DOT_CLASSES`, `PRIORITY_DOT_CLASSES`): used on the left side of incident list rows and alongside neutral labels.
+- Unified callout alerts (`ALERT_CLASSES[tone]` for `'emerald' | 'amber' | 'red'`): neutral surface with a crisp `border-l-[3px]` accent and `lucide-react` icon (`mt-0.5 h-4 w-4 shrink-0`).
 
-```tsx
-<div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 rounded-xl flex items-start gap-2.5 text-emerald-800 dark:text-emerald-300 text-xs">
-  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
-  <p className="font-semibold">{message}</p>
-</div>
-```
-
-## Known issues: do not copy them
-- `shadow-xs`, `py-0.2`, `animate-in` and `fade-in` have no effect with Tailwind 3 and the current config. Use `shadow-sm`, `py-0.5` and `transition` classes.
-- Inter is declared in `tailwind.config.ts` but never loaded, so the real font depends on the machine.
-- The theme is not persisted and resets to light on reload.
-- `resolution-form.tsx` shows errors in grey. New errors use the red alert.
-- Login and panel have two slightly different headers. New screens use `AppHeader`.
-- The validation screen is not responsive. New screens must work from 375 px wide using `sm:` and `md:`.
-- Some labels are still in English ("Technical Inspection"). New text is Spanish.
-- `src/App.css` is not imported. Do not add styles there.
+## Leaflet map, layers & dark mode (`src/constants/map.ts`, `src/utils/smooth-wheel-zoom.ts`, `src/hooks/use-incident-map-canvas.ts`)
+- Three selectable native zoom-19 basemaps (`Mapa` Esri World Street with subtle light muting, `Callejero` OpenStreetMap Streets, `Satélite` Esri World Imagery + World Transportation reference overlay), plus `VITE_MAP_TILE_URL` / `VITE_MAP_TILE_ATTRIBUTION` override support.
+- Smooth continuous 60fps wheel zoom (`src/utils/smooth-wheel-zoom.ts`) synchronized with Leaflet markers and overlays down to zoom 19.
+- Bounded viewport (`MIN_MAP_ZOOM = 10`, `MAX_MAP_ZOOM = 19`, `MAP_MAX_BOUNDS` around Málaga province) with `maxBoundsViscosity: 1.0` and `noWrap: true` so world edges or blank margins never appear.
+- Visual cluster consolidation (`consolidateMapClusters` and `consolidateMapPoints` in `src/utils/incident-map.ts`): merges nearby server clusters and overlapping points in screen pixel space while preserving count totals and zoom-in bounding boxes.
+- Clusters (`.up-cluster`) and pins (`.up-pin` via `resolveMapPinClass`): paired with an explicit compact legend bar below the map; attribution stays unobtrusive so it never collides with the legend.
+- Floating selection card (`IncidentMapCard`): positioned with `sm:absolute sm:inset-x-3 sm:bottom-3 sm:z-10` inside the map wrapper (`mt-3` stacked below on `<640px`).
 
 ## Before finishing a screen
-- [ ] Checked in light and dark mode.
-- [ ] Only colors and roles from this guide.
-- [ ] Loading, error and empty states use the spinner and alert recipes.
-- [ ] Icon-only buttons have a `title` or `aria-label`, and every non-submit `<button>` has `type="button"`.
+- [ ] Checked in light and dark mode (including `<option>` contrast and all 3 Leaflet basemap styles).
+- [ ] Only tokens and recipes from `src/constants/incident-styles.ts` and this guide.
+- [ ] Loading, error and empty states use the spinner, ellipsis `…` and `ALERT_CLASSES`.
+- [ ] Dialogs use `role="dialog"`, `aria-modal="true"`, `aria-labelledby` (or `aria-label`) and `useDialogDismiss`.
+- [ ] Icon-only buttons have `aria-label`, every non-submit `<button>` has `type="button"`, and layout works cleanly from `375px`.

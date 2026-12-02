@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import App from '../../App';
 import { IncidentListView } from '../../components/incident-list-view';
+import { IncidentValidationView } from '../../components/incident-validation-view';
 import type { BackendUser } from '../../types/user';
 import { createHookHarness } from '../hooks/hook-harness';
 
@@ -28,8 +29,9 @@ function render() {
 }
 
 function findBack(node: ReactNode): (() => void) | undefined {
-  if (!isValidElement<{ children?: ReactNode; onClick?: () => void }>(node)) return;
+  if (!isValidElement<{ children?: ReactNode; onClick?: () => void; onBack?: () => void }>(node)) return;
   if (node.type === 'button' && node.props.children === 'Volver al listado') return node.props.onClick;
+  if (node.type === IncidentValidationView && node.props.onBack) return node.props.onBack;
   for (const child of Children.toArray(node.props.children)) {
     const callback = findBack(child);
     if (callback) return callback;
