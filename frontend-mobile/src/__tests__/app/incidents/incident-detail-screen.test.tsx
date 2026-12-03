@@ -60,6 +60,28 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 
+// `react-native-reanimated` arrastra `react-native-worklets`, cuyo módulo nativo no existe
+// en Jest. El punto pulsante del timeline lo usa; se sustituye por versiones simples.
+jest.mock('react-native-reanimated', () => {
+  const mockReact = jest.requireActual<typeof React>('react');
+  const { View: MockView } = jest.requireActual<typeof import('react-native')>('react-native');
+
+  const AnimatedView = (props: Record<string, unknown> & { children?: React.ReactNode }) =>
+    mockReact.createElement(MockView, props, props.children);
+
+  return {
+    __esModule: true,
+    default: { View: AnimatedView },
+    Easing: { out: (easingFn: unknown) => easingFn, ease: (progress: number) => progress },
+    useSharedValue: (initialValue: number) => ({ value: initialValue }),
+    useAnimatedStyle: (styleFactory: () => unknown) => styleFactory(),
+    withRepeat: (animation: unknown) => animation,
+    withTiming: (toValue: number) => toValue,
+    cancelAnimation: jest.fn(),
+    useReducedMotion: () => false,
+  };
+});
+
 // Hook de carga: cada escenario fija su estado devuelto; no hay fetch real.
 jest.mock('@/hooks/use-incident-detail', () => ({
   useIncidentDetail: jest.fn(),
@@ -199,7 +221,8 @@ describe('IncidentDetailScreen', () => {
     expect(screen.queryByText(NO_PHOTOS_TEXT)).not.toBeOnTheScreen();
 
     expect(screen.getByText(fullIncident.title)).toBeOnTheScreen();
-    expect(screen.getByText(STATUS_LABELS[fullIncident.status])).toBeOnTheScreen();
+    // El estado aparece en la tarjeta resumen y en el timeline.
+    expect(screen.getAllByText(STATUS_LABELS[fullIncident.status]).length).toBeGreaterThan(0);
     expect(screen.getByText(FULL_CATEGORY)).toBeOnTheScreen();
     expect(screen.getByText(FULL_DESCRIPTION)).toBeOnTheScreen();
 
@@ -222,7 +245,8 @@ describe('IncidentDetailScreen', () => {
 
     // El título y el estado siguen visibles aunque falten los demás campos.
     expect(screen.getByText(incidentWithEmptyFields.title)).toBeOnTheScreen();
-    expect(screen.getByText(STATUS_LABELS[incidentWithEmptyFields.status])).toBeOnTheScreen();
+    // El estado aparece en la tarjeta resumen y en el timeline.
+    expect(screen.getAllByText(STATUS_LABELS[incidentWithEmptyFields.status]).length).toBeGreaterThan(0);
 
     expect(screen.getByText(EMPTY_CATEGORY_TEXT)).toBeOnTheScreen();
     expect(screen.getByText(EMPTY_DESCRIPTION_TEXT)).toBeOnTheScreen();

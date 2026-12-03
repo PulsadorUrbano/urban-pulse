@@ -3,7 +3,8 @@ import { ActivityIndicator, Pressable, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IncidentPhotoViewer } from '@/components/incident-photo-viewer';
-import { IncidentStatusBadge } from '@/components/incident-status-badge';
+import { IncidentTrackingSummary } from '@/components/incident-tracking-summary';
+import { IncidentTrackingTimeline } from '@/components/incident-tracking-timeline';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useIncidentDetail } from '@/hooks/use-incident-detail';
@@ -18,7 +19,7 @@ export default function IncidentDetailScreen() {
   return (
     <ThemedView className="flex-1 flex-row justify-center">
       <SafeAreaView className="flex-1 w-full" edges={['bottom', 'left', 'right']}>
-        <ScrollView contentContainerClassName="gap-6 px-6 pt-6">
+        <ScrollView contentContainerClassName="gap-6 px-6 pb-8 pt-6">
           {/* Aviso de fallback a mock: siempre visible cuando aplica, sin
               importar el resto del estado (carga, error, contenido). */}
           {backendFallbackNotice ? (
@@ -84,7 +85,7 @@ export default function IncidentDetailScreen() {
 
               <ThemedText type="subtitle">{incident.title}</ThemedText>
 
-              <IncidentStatusBadge status={incident.status} />
+              <IncidentTrackingSummary status={incident.status} />
 
               <ThemedView className="gap-1">
                 <ThemedText type="smallBold">Categoría</ThemedText>
@@ -98,6 +99,11 @@ export default function IncidentDetailScreen() {
                 <ThemedText themeColor="textSecondary">
                   {incident.description ?? 'Sin descripción'}
                 </ThemedText>
+              </ThemedView>
+
+              <ThemedView className="gap-2">
+                <ThemedText type="smallBold">Seguimiento</ThemedText>
+                <IncidentTrackingTimeline status={incident.status} createdAt={incident.createdAt} />
               </ThemedView>
             </ThemedView>
           ) : null}
