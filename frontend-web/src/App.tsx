@@ -1,9 +1,11 @@
 import { useState } from 'react';
 
+import { AppHeader } from './components/app-header';
 import { IncidentAssignmentDemo } from './components/incident-assignment-demo';
 import { IncidentListView } from './components/incident-list-view';
 import { IncidentValidationView } from './components/incident-validation-view';
 import { LoginView } from './components/login-view';
+import { PANEL_CLASS } from './constants/incident-styles';
 import { useAuth } from './hooks/use-auth';
 import { useTheme } from './hooks/use-theme';
 import { isAdministrativeRole } from './types/user';
@@ -34,8 +36,15 @@ function App() {
 
   if (auth.isRestoringSession) {
     return (
-      <div className="flex h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900 dark:border-zinc-700 dark:border-t-zinc-100" />
+      <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950">
+        <div className={`${PANEL_CLASS} flex items-center gap-2.5 px-4 py-3`}>
+          <div
+            role="status"
+            aria-label="Restaurando sesión"
+            className="h-5 w-5 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900 dark:border-zinc-700 dark:border-t-zinc-100"
+          />
+          <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Restaurando sesión…</span>
+        </div>
       </div>
     );
   }
@@ -45,7 +54,7 @@ function App() {
   const viewProps = { isDarkMode, onToggleTheme: toggleTheme, onLogout: handleLogout };
 
   return (
-    <main className="min-h-screen bg-zinc-50 font-sans dark:bg-zinc-950">
+    <div className="min-h-screen bg-zinc-50 font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       {!user || (user.source === 'mock' && !hasEnteredDemo) ? (
         <LoginView
           auth={auth}
@@ -72,20 +81,30 @@ function App() {
             {...viewProps}
           />
           {(incidentId || showAssignmentDemo) && (
-            <>
-              <nav aria-label="Navegación de incidencias" className="flex flex-wrap gap-4 px-4 py-3 text-sm font-semibold text-zinc-700 dark:text-zinc-300 sm:px-6">
-                <button type="button" className="hover:underline" onClick={handleBack}>Volver al listado</button>
-              </nav>
-              {import.meta.env.DEV && showAssignmentDemo ? (
-                <IncidentAssignmentDemo />
-              ) : (
-                <IncidentValidationView key={incidentId} incidentId={incidentId} user={user} token={token} {...viewProps} />
-              )}
-            </>
+            import.meta.env.DEV && showAssignmentDemo ? (
+              <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
+                <AppHeader
+                  user={user}
+                  isDarkMode={isDarkMode}
+                  onToggleTheme={toggleTheme}
+                  onRequestLogout={handleLogout}
+                />
+                <IncidentAssignmentDemo onBack={handleBack} />
+              </div>
+            ) : (
+              <IncidentValidationView
+                key={incidentId}
+                incidentId={incidentId}
+                user={user}
+                token={token}
+                onBack={handleBack}
+                {...viewProps}
+              />
+            )
           )}
         </>
       )}
-    </main>
+    </div>
   );
 }
 

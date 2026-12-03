@@ -38,7 +38,7 @@ vi.mock('../../components/resolution-form', () => ({
   ResolutionForm: () => <button type="button">Validar incidencia</button>,
 }));
 
-function renderDetail(sessionUser: SessionUser = user): string {
+function renderDetail(sessionUser: SessionUser = user, onBack?: () => void): string {
   return renderToStaticMarkup(
     <IncidentValidationView
       incidentId={incident.id}
@@ -47,6 +47,7 @@ function renderDetail(sessionUser: SessionUser = user): string {
       isDarkMode={false}
       onToggleTheme={vi.fn()}
       onLogout={vi.fn()}
+      onBack={onBack}
     />,
   );
 }
@@ -78,4 +79,17 @@ it('conserva el detalle de un perfil de departamento y oculta el formulario de v
   expect(detail).toContain('Farola apagada');
   expect(detail).not.toContain('Validar incidencia');
   expect(renderDetail()).toContain('Validar incidencia');
+});
+
+it('integra el botón de vuelta bajo la cabecera en carga, error y detalle cuando recibe onBack', () => {
+  const onBack = vi.fn();
+
+  useIncidentValidation.mockReturnValue({ incident: null, loading: true, loadError: null });
+  expect(renderDetail(user, onBack)).toContain('Volver al listado');
+
+  useIncidentValidation.mockReturnValue({ incident: null, loading: false, loadError: 'No disponible', reset: vi.fn() });
+  expect(renderDetail(user, onBack)).toContain('Volver al listado');
+
+  useIncidentValidation.mockReturnValue({ incident: { ...incident, status: 'reported' }, loading: false });
+  expect(renderDetail(user, onBack)).toContain('Volver al listado');
 });

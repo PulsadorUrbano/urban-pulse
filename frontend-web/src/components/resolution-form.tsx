@@ -1,6 +1,12 @@
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, XCircle } from 'lucide-react';
 
 import { PRIORITY_LABELS, STATUS_LABELS } from '../constants/incident-labels';
+import {
+  ALERT_CLASSES,
+  BTN_PRIMARY_CLASS,
+  PANEL_CLASS,
+  PRIORITY_DOT_CLASSES,
+} from '../constants/incident-styles';
 import { MIN_JUSTIFICATION_LENGTH, type useIncidentValidation } from '../hooks/use-incident-validation';
 import { REJECT_REASONS, type IncidentDetail, type IncidentPriority } from '../types/incident';
 
@@ -9,8 +15,30 @@ interface ResolutionFormProps {
   validation: ReturnType<typeof useIncidentValidation>;
 }
 
-// Orden del control deslizante de prioridad.
-const PRIORITY_ORDER: readonly IncidentPriority[] = ['low', 'medium', 'high'];
+const PRIORITY_OPTIONS: readonly {
+  value: IncidentPriority;
+  hint: string;
+  activeClass: string;
+}[] = [
+  {
+    value: 'low',
+    hint: 'Normal',
+    activeClass:
+      'border-zinc-900 bg-white text-zinc-900 ring-1 ring-zinc-900/15 dark:border-zinc-200 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-zinc-100/15',
+  },
+  {
+    value: 'medium',
+    hint: 'Programada',
+    activeClass:
+      'border-amber-600 bg-white text-zinc-900 ring-1 ring-amber-600/20 dark:border-amber-500 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-amber-500/20',
+  },
+  {
+    value: 'high',
+    hint: 'Urgente',
+    activeClass:
+      'border-red-700 bg-white text-zinc-900 ring-1 ring-red-700/20 dark:border-red-500 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-red-500/20',
+  },
+];
 
 export function ResolutionForm({ incident, validation }: ResolutionFormProps) {
   const {
@@ -33,152 +61,186 @@ export function ResolutionForm({ incident, validation }: ResolutionFormProps) {
     incident.status === 'reported' ||
     (incident.status === 'validated' && decision === 'validate' && submitError !== null);
 
-  return (
-    <div className="bg-white dark:bg-zinc-900/40 p-6 rounded-xl border border-zinc-200 dark:border-zinc-800/60 shadow-sm flex flex-col shrink-0 mb-6 relative overflow-hidden">
+  const trimmedLength = justification.trim().length;
+  const meetsMinLength = trimmedLength >= MIN_JUSTIFICATION_LENGTH;
 
-      <div className="flex justify-between items-center mb-6">
-        <h3 className="text-xl font-black text-zinc-900 dark:text-zinc-100 tracking-tight">Resolución Técnica</h3>
-      </div>
+  return (
+    <div className={`${PANEL_CLASS} flex flex-1 flex-col p-4 sm:p-5`}>
+      <h2 className="mb-3 text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+        Resolución técnica
+      </h2>
 
       {!canResolve ? (
-        <p className="text-sm font-semibold text-zinc-600 dark:text-zinc-400">
-          Esta incidencia ya está {STATUS_LABELS[incident.status].toLowerCase()}; solo se pueden resolver las pendientes de validar.
+        <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+          Esta incidencia ya está <span className="font-medium text-zinc-900 dark:text-zinc-100">{STATUS_LABELS[incident.status].toLowerCase()}</span>; solo se pueden resolver las pendientes de validar.
         </p>
       ) : (
         <>
-          <div className="flex gap-4 mb-6">
+          <div className="grid grid-cols-2 gap-1 rounded-md border border-zinc-200/90 bg-zinc-100/80 p-1 dark:border-zinc-800 dark:bg-zinc-950">
             <button
               type="button"
+              aria-pressed={decision === 'validate'}
               onClick={() => handleDecisionSelect('validate')}
-              className={`flex-1 py-4 px-4 rounded-xl flex items-center justify-center gap-2 text-base font-bold transition-all duration-300 border-2 ${
+              className={`up-pressable inline-flex h-9 items-center justify-center gap-1.5 rounded border px-3 text-xs font-semibold ${
                 decision === 'validate'
-                  ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900 shadow-md scale-[1.02]'
-                  : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 text-zinc-500 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
+                  ? 'border-emerald-700/70 bg-white text-zinc-900 shadow-sm dark:border-emerald-500/70 dark:bg-zinc-900 dark:text-zinc-100'
+                  : 'border-transparent text-zinc-700 hover:bg-white/75 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:hover:text-zinc-100'
               }`}
             >
-              <CheckCircle2 className="w-5 h-5" />
-              Proceder
+              <CheckCircle2
+                className={`h-4 w-4 ${decision === 'validate' ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-500 dark:text-zinc-400'}`}
+                aria-hidden="true"
+              />
+              <span>Proceder</span>
             </button>
 
             <button
               type="button"
+              aria-pressed={decision === 'reject'}
               disabled={incident.status !== 'reported'}
               onClick={() => handleDecisionSelect('reject')}
-              className={`flex-1 py-4 px-4 rounded-xl flex items-center justify-center gap-2 text-base font-bold transition-all duration-300 border-2 disabled:opacity-40 ${
+              className={`up-pressable inline-flex h-9 items-center justify-center gap-1.5 rounded border px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
                 decision === 'reject'
-                  ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900 shadow-md scale-[1.02]'
-                  : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 text-zinc-500 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
+                  ? 'border-red-700/70 bg-white text-zinc-900 shadow-sm dark:border-red-500/70 dark:bg-zinc-900 dark:text-zinc-100'
+                  : 'border-transparent text-zinc-700 hover:bg-white/75 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:hover:text-zinc-100'
               }`}
             >
-              <XCircle className="w-5 h-5" />
-              Descartar
+              <XCircle
+                className={`h-4 w-4 ${decision === 'reject' ? 'text-red-700 dark:text-red-400' : 'text-zinc-500 dark:text-zinc-400'}`}
+                aria-hidden="true"
+              />
+              <span>Descartar</span>
             </button>
           </div>
 
-          <div className={`transition-all duration-500 ease-in-out overflow-hidden ${decision ? 'max-h-[800px] opacity-100' : 'max-h-0 opacity-0'}`}>
+          {!decision && (
+            <p className="mt-3 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+              Selecciona si procede tramitar la incidencia o descartarla para desplegar el formulario de resolución.
+            </p>
+          )}
 
-            {decision === 'validate' && (
-              <div className="mb-8">
-                <div className="flex justify-between items-center mb-4">
-                  <label htmlFor="priority-slider" className="text-sm font-bold text-zinc-600 dark:text-zinc-400 uppercase tracking-widest">
-                    Nivel de Actuación
-                  </label>
-                  <span className="text-base font-bold text-zinc-900 dark:text-zinc-100 uppercase tracking-widest">
-                    {PRIORITY_LABELS[selectedPriority]}
-                  </span>
-                </div>
-
-                <div className="px-2">
-                  <input
-                    id="priority-slider"
-                    type="range"
-                    min="0"
-                    max={PRIORITY_ORDER.length - 1}
-                    step="1"
-                    value={PRIORITY_ORDER.indexOf(selectedPriority)}
-                    onChange={(event) => {
-                      const priority = PRIORITY_ORDER[Number(event.target.value)];
-                      if (priority) setSelectedPriority(priority);
-                    }}
-                    className="premium-slider"
-                  />
-                  <div className="flex justify-between text-xs font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest mt-3 px-1">
-                    {PRIORITY_ORDER.map((priority) => (
-                      <span key={priority}>{PRIORITY_LABELS[priority]}</span>
-                    ))}
+          {decision && (
+            <div className="up-enter mt-4 space-y-4 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+              {decision === 'validate' && (
+                <div>
+                  <p className="mb-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                    Nivel de urgencia
+                  </p>
+                  <div
+                    role="radiogroup"
+                    aria-label="Nivel de urgencia"
+                    className="grid grid-cols-3 gap-2"
+                  >
+                    {PRIORITY_OPTIONS.map((option) => {
+                      const active = selectedPriority === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => setSelectedPriority(option.value)}
+                          className={`up-pressable flex flex-col gap-0.5 rounded-md border px-3 py-2 text-left ${
+                            active
+                              ? option.activeClass
+                              : 'border-zinc-200/90 bg-zinc-50 text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100/70 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800/60'
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                            <span
+                              className={`h-2 w-2 rounded-full ${PRIORITY_DOT_CLASSES[option.value]}`}
+                              aria-hidden="true"
+                            />
+                            <span>{PRIORITY_LABELS[option.value]}</span>
+                          </span>
+                          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">{option.hint}</span>
+                        </button>
+                      );
+                    })}
                   </div>
-                </div>
-              </div>
-            )}
-
-            {decision === 'reject' && (
-              <div className="mb-6">
-                <p className="block text-sm font-bold text-zinc-600 dark:text-zinc-400 uppercase tracking-widest mb-4">
-                  Causa del Descarte
-                </p>
-                <div className="flex flex-col gap-3">
-                  {REJECT_REASONS.map((reason) => (
-                    <button
-                      key={reason}
-                      type="button"
-                      onClick={() => setRejectReason(reason)}
-                      className={`flex items-center gap-4 p-4 rounded-xl border-2 transition-all duration-200 ${
-                        rejectReason === reason
-                          ? 'border-zinc-900 dark:border-white bg-zinc-50 dark:bg-zinc-900'
-                          : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
-                      }`}
-                    >
-                      <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                        rejectReason === reason
-                          ? 'border-zinc-900 dark:border-white'
-                          : 'border-zinc-300 dark:border-zinc-600'
-                      }`}>
-                        {rejectReason === reason && <div className="w-2.5 h-2.5 bg-zinc-900 dark:bg-white rounded-full" />}
-                      </div>
-                      <span className={`text-sm font-bold ${rejectReason === reason ? 'text-zinc-900 dark:text-white' : 'text-zinc-600 dark:text-zinc-400'}`}>
-                        {reason}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="flex flex-col mt-4">
-              <div className="flex justify-between items-center mb-3">
-                <label htmlFor="justification" className="block text-sm font-bold text-zinc-600 dark:text-zinc-400 uppercase tracking-widest">
-                  Justificación Técnica
-                </label>
-                <span className="text-[11px] text-zinc-400">Mín. {MIN_JUSTIFICATION_LENGTH} caracteres</span>
-              </div>
-              <textarea
-                id="justification"
-                value={justification}
-                onChange={(event) => setJustification(event.target.value)}
-                placeholder="Describa el motivo de la resolución de forma objetiva..."
-                className="w-full min-h-[140px] p-4 rounded-xl text-base font-medium leading-relaxed border-2 border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-600 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition-colors resize-none hide-scroll"
-              />
-
-              {submitError && (
-                <div role="alert" className="mt-4 text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2 bg-zinc-200 dark:bg-zinc-800 p-3 rounded-lg border border-zinc-300 dark:border-zinc-700">
-                  {submitError}
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => void handleSubmit()}
-                disabled={submitting || !decision}
-                className={`mt-6 w-full py-4 rounded-xl text-base font-black uppercase tracking-widest shadow-lg transition-all duration-300 shrink-0 ${
-                  submitting || !decision
-                    ? 'bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed shadow-none'
-                    : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:scale-[1.01] hover:shadow-xl'
-                }`}
-              >
-                {submitting ? 'Procesando...' : 'Confirmar Resolución'}
-              </button>
+              {decision === 'reject' && (
+                <div>
+                  <p className="mb-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                    Causa del descarte
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {REJECT_REASONS.map((reason) => {
+                      const active = rejectReason === reason;
+                      return (
+                        <button
+                          key={reason}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setRejectReason(reason)}
+                          className={`up-pressable flex items-center gap-2 rounded-md border px-3 py-2 text-left text-xs font-medium ${
+                            active
+                              ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                              : 'border-zinc-200/90 bg-zinc-50 text-zinc-700 hover:bg-zinc-100/80 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/70'
+                          }`}
+                        >
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full ${
+                              active ? 'bg-current' : 'bg-zinc-300 dark:bg-zinc-600'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0 leading-snug">{reason}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-col">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label htmlFor="justification" className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                    Justificación técnica
+                  </label>
+                  <span
+                    className={`text-[11px] font-medium tabular-nums ${
+                      meetsMinLength
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-zinc-500 dark:text-zinc-400'
+                    }`}
+                  >
+                    {trimmedLength} / {MIN_JUSTIFICATION_LENGTH} mín.
+                  </span>
+                </div>
+                <textarea
+                  id="justification"
+                  value={justification}
+                  onChange={(event) => setJustification(event.target.value)}
+                  placeholder="Describe brevemente el motivo de la resolución…"
+                  rows={3}
+                  className="w-full resize-y rounded-md border border-zinc-300/80 bg-white p-2.5 text-sm leading-relaxed text-zinc-900 placeholder-zinc-400 transition-colors focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/15 dark:border-zinc-700/80 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500 dark:focus:border-zinc-300 dark:focus:ring-zinc-100/15"
+                />
+
+                {submitError && (
+                  <div role="alert" className={`${ALERT_CLASSES.red} mt-3`}>
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-400" aria-hidden="true" />
+                    <p className="font-medium">{submitError}</p>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => void handleSubmit()}
+                  disabled={submitting || !decision}
+                  className={`${BTN_PRIMARY_CLASS} mt-3 h-9 w-full px-4 text-xs`}
+                >
+                  {submitting
+                    ? 'Procesando…'
+                    : decision === 'validate'
+                      ? 'Confirmar validación'
+                      : 'Confirmar descarte'}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
     </div>

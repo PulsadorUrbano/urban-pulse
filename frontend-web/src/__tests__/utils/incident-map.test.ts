@@ -1,7 +1,15 @@
 import { expect, it } from 'vitest';
 
-import type { IncidentMapBounds, IncidentMapCluster } from '../../types/incident-map';
-import { getClusterFocus, normalizeMapViewport, resolveMapCategory } from '../../utils/incident-map';
+import type { IncidentMapBounds, IncidentMapCluster, IncidentMapPoint } from '../../types/incident-map';
+import {
+  clusterDensePoints,
+  consolidateMapClusters,
+  formatClusterCount,
+  getClusterFocus,
+  normalizeMapViewport,
+  resolveClusterTier,
+  resolveMapCategory,
+} from '../../utils/incident-map';
 
 const cluster: IncidentMapCluster = {
   type: 'cluster', id: 'grid:13:ejemplo', latitude: 36.72, longitude: -4.42, count: 12,
@@ -53,4 +61,62 @@ it('distingue una categoría nula de un nombre todavía no disponible', () => {
   expect(resolveMapCategory('cat-1', [])).toBe('Categoría no disponible');
   expect(resolveMapCategory('cat-1', [{ id: 'cat-1', name: 'Alumbrado', createdAt: '2026-11-30' }]))
     .toBe('Alumbrado');
+});
+
+it('consolida agrupaciones demasiado cercanas en pantalla conservando el total y el bbox combinado', () => {
+  const nearA: IncidentMapCluster = {
+    type: 'cluster', id: 'a', latitude: 36.72, longitude: -4.42, count: 100,
+    bbox: [-4.43, 36.71, -4.41, 36.73],
+  };
+  const nearB: IncidentMapCluster = {
+    type: 'cluster', id: 'b', latitude: 36.721, longitude: -4.419, count: 50,
+    bbox: [-4.425, 36.715, -4.405, 36.735],
+  };
+  const farC: IncidentMapCluster = {
+    type: 'cluster', id: 'c', latitude: 36.8, longitude: -4.3, count: 20,
+    bbox: [-4.31, 36.79, -4.29, 36.81],
+  };
+  const project = (lat: number, lng: number) => ({ x: lng * 1000, y: lat * 1000 });
+  const result = consolidateMapClusters([nearA, nearB, farC], project, 76);
+
+  expect(result).toHaveLength(2);
+  const merged = result.find((item) => item.id === 'a');
+  expect(merged).toMatchObject({
+    type: 'cluster',
+    count: 150,
+    bbox: [-4.43, 36.71, -4.405, 36.735],
+  });
+});
+
+it('agrupa pines solapados a nivel de calle priorizando la severidad dominante y separa co-ubicados en zoom máximo', () => {
+  const base: Omit<IncidentMapPoint, 'id' | 'priority' | 'latitude' | 'longitude'> = {
+    type: 'point', title: 'Incidencia', status: 'reported', categoryId: null, createdAt: '2026-11-30T10:00:00Z',
+  };
+  const p1: IncidentMapPoint = { ...base, id: 'p1', priority: 'high', latitude: 36.72, longitude: -4.42 };
+  const p2: IncidentMapPoint = { ...base, id: 'p2', priority: 'low', latitude: 36.7201, longitude: -4.4201 };
+  const pFar: IncidentMapPoint = { ...base, id: 'p3', priority: 'medium', latitude: 36.75, longitude: -4.45 };
+  const project = (lat: number, lng: number) => ({ x: lng * 10000, y: lat * 10000 });
+
+  const grouped = clusterDensePoints([p1, p2, pFar], project, 16, 42);
+  expect(grouped).toHaveLength(2);
+  expect(grouped.find((item) => item.type === 'point-group')).toMatchObject({
+    type: 'point-group',
+    count: 2,
+    urgentCount: 1,
+    dominantTone: 'high',
+  });
+  expect(grouped.find((item) => item.type === 'point' && item.id === 'p3')).toBeDefined();
+
+  const spider = clusterDensePoints([p1, { ...p1, id: 'p-same' }], project, 19, 42);
+  expect(spider).toHaveLength(2);
+  expect(spider.every((item) => item.type === 'point')).toBe(true);
+  expect(spider[0].latitude).not.toBe(spider[1].latitude);
+});
+
+it('formatea contadores altos de agrupación y calcula el tamaño por volumen', () => {
+  expect(formatClusterCount(42)).toBe('42');
+  expect(formatClusterCount(1250)).toBe('1,3k');
+  expect(resolveClusterTier(10).className).toContain('up-cluster--sm');
+  expect(resolveClusterTier(60).className).toContain('up-cluster--md');
+  expect(resolveClusterTier(240).className).toContain('up-cluster--lg');
 });

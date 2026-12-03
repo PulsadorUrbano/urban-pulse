@@ -1,4 +1,7 @@
-import { AlertTriangle, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
+
+import { BTN_SECONDARY_CLASS, FLOATING_PANEL_CLASS } from '../constants/incident-styles';
+import { useDialogDismiss } from '../hooks/use-dialog-dismiss';
 
 interface LogoutModalProps {
   onCancel: () => void;
@@ -6,40 +9,47 @@ interface LogoutModalProps {
 }
 
 export function LogoutModal({ onCancel, onConfirm }: LogoutModalProps) {
+  useDialogDismiss(true, onCancel);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl p-6">
-        <div className="flex items-start gap-4">
-          <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900/50 flex items-center justify-center shrink-0">
-            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="logout-modal-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }}
+      className="up-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/45 p-4 backdrop-blur-sm dark:bg-black/60"
+    >
+      <div className={`${FLOATING_PANEL_CLASS} up-modal-panel w-full max-w-sm p-5`}>
+        <div className="flex items-start gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-zinc-200/90 bg-zinc-100 text-zinc-700 dark:border-zinc-700/80 dark:bg-zinc-800 dark:text-zinc-200">
+            <LogOut className="h-4 w-4" aria-hidden="true" />
           </div>
-          <div className="flex-1">
-            <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+          <div className="min-w-0 flex-1">
+            <h2 id="logout-modal-title" className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
               ¿Cerrar sesión en Pulsador Urbano?
-            </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
-              Se eliminará del navegador el token de la sesión activa (<code className="font-mono text-[11px] bg-zinc-100 dark:bg-zinc-800 px-1 py-0.5 rounded">urban_pulse_session_meta</code>).
-            </p>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-              Cualquier validación no guardada en el expediente actual se cancelará.
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+              Se cerrará tu sesión activa en este navegador y se descartarán los cambios sin guardar.
             </p>
           </div>
         </div>
 
-        <div className="mt-6 flex items-center justify-end gap-3 pt-4 border-t border-zinc-100 dark:border-zinc-800">
+        <div className="mt-4 flex items-center justify-end gap-2 border-t border-zinc-200/70 pt-3.5 dark:border-zinc-800">
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
+            className={`${BTN_SECONDARY_CLASS} h-8 px-3 text-xs`}
           >
             Permanecer en la sesión
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="px-4 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-lg shadow-xs transition-colors flex items-center gap-1.5"
+            className="up-pressable inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-red-700 px-3 text-xs font-semibold text-white hover:bg-red-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 dark:bg-red-700 dark:hover:bg-red-600"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Confirmar y cerrar sesión</span>
           </button>
         </div>
