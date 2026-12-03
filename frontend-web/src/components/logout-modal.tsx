@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { LogOut } from 'lucide-react';
 
 import { BTN_SECONDARY_CLASS, FLOATING_PANEL_CLASS } from '../constants/incident-styles';
@@ -9,13 +10,21 @@ interface LogoutModalProps {
 }
 
 export function LogoutModal({ onCancel, onConfirm }: LogoutModalProps) {
-  useDialogDismiss(true, onCancel);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+
+  useDialogDismiss(true, onCancel, {
+    containerRef: dialogRef,
+    initialFocusRef: cancelButtonRef,
+  });
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="logout-modal-title"
+      tabIndex={-1}
       onClick={(event) => {
         if (event.target === event.currentTarget) onCancel();
       }}
@@ -38,6 +47,7 @@ export function LogoutModal({ onCancel, onConfirm }: LogoutModalProps) {
 
         <div className="mt-4 flex items-center justify-end gap-2 border-t border-zinc-200/70 pt-3.5 dark:border-zinc-800">
           <button
+            ref={cancelButtonRef}
             type="button"
             onClick={onCancel}
             className={`${BTN_SECONDARY_CLASS} h-8 px-3 text-xs`}

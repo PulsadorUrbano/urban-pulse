@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CameraOff, ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 
 import { resolveBackendAssetUrl } from '../constants/config';
@@ -16,6 +16,8 @@ interface IncidentGalleryProps {
 export function IncidentGallery({ title, images, onRefreshImages, embedded = false }: IncidentGalleryProps) {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [isZoomed, setIsZoomed] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const safeIndex = images.length > 0 ? Math.min(selectedImageIndex, images.length - 1) : 0;
   const currentImage = images[safeIndex];
@@ -23,7 +25,10 @@ export function IncidentGallery({ title, images, onRefreshImages, embedded = fal
   const lightboxOpen = isZoomed && Boolean(currentImageUrl);
   const hasMultipleImages = images.length > 1;
 
-  useDialogDismiss(lightboxOpen, () => setIsZoomed(false));
+  useDialogDismiss(lightboxOpen, () => setIsZoomed(false), {
+    containerRef: dialogRef,
+    initialFocusRef: closeButtonRef,
+  });
 
   useEffect(() => {
     if (!lightboxOpen || images.length <= 1 || typeof document === 'undefined') return;
@@ -123,9 +128,11 @@ export function IncidentGallery({ title, images, onRefreshImages, embedded = fal
 
       {lightboxOpen && currentImageUrl && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="Vista ampliada de evidencia"
+          tabIndex={-1}
           onClick={(event) => {
             if (event.target === event.currentTarget) setIsZoomed(false);
           }}
@@ -136,6 +143,7 @@ export function IncidentGallery({ title, images, onRefreshImages, embedded = fal
               {safeIndex + 1} / {images.length}
             </span>
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={() => setIsZoomed(false)}
               aria-label="Cerrar vista ampliada"
