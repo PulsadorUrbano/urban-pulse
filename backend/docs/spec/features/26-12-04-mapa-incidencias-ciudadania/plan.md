@@ -1,105 +1,105 @@
-# 2026-12-04 — Plan de implementación: mapa de toda la ciudadanía
+# 2026-12-04 — Plan de implementación: acceso ciudadano al mapa global
 
 - Desarrollador responsable: pendiente de confirmar.
 - Asistente: Codex; modelo exacto no disponible en la sesión.
-- Rama: `feat/mapa-incidencias-ciudadania`, basada en origin/dev `756780a`.
-- Estado: borrador para revisión; ejecución pendiente de aprobación del diseño.
+- Rama: feat/mapa-incidencias-ciudadania, basada en origin/dev 756780a.
+- Estado: revisado a petición del usuario; implementación pendiente.
 
-**Objetivo:** mostrar incidencias de cualquier ciudadano en el mapa móvil mediante la API geográfica existente.
+**Objetivo:** habilitar en backend la consulta ciudadana de incidencias de cualquier autor mediante GET /incidents/map.
 
-**Arquitectura:** ampliar lectura ciudadana de GET /incidents/map y filtrar antes de agrupar. El móvil consulta la ventana visible y representa directamente puntos y clusters del servidor.
+**Arquitectura:** reutilizar el endpoint y su consulta geográfica; ampliar roles del controlador y el ámbito civic del servicio. Conservar formato y ámbitos municipales; extender filtros opcionales para respetar la selección móvil antes del agrupamiento.
 
-**Stack:** NestJS 12, Prisma 7/PostgreSQL/PostGIS, Expo 58, React Native 0.88, react-native-maps existente; Vitest y Jest. Son versiones declaradas, no instalaciones verificadas.
+**Stack:** NestJS 12, Prisma 7/PostgreSQL/PostGIS y Vitest, según las versiones declaradas del repositorio.
 
-**Especificación:** [spec.md](spec.md). Este plan es una propuesta solicitada por el usuario, no aprobación del diseño ni autorización para darlo por implementado.
+**Especificación:** [spec.md](spec.md).
 
-**Ejecución propuesta:** nativa, por el mismo agente, tarea a tarea. Antes de ejecutar, aplicar superpowers:executing-plans y consultar Context7 para las APIs de biblioteca que se utilicen o cambien; cargar supabase-postgres-best-practices antes de modificar SQL. No crear commits ni push sin solicitud.
+**Ejecución propuesta:** nativa, por el mismo agente. Aplicar superpowers:executing-plans al implementar. Consultar Context7 antes de usar APIs o comandos dependientes de bibliotecas. Cargar supabase-postgres-best-practices antes de modificar SQL para los filtros.
 
 ## Restricciones globales
 
-- Sin nuevas dependencias, migraciones, mapa anónimo ni mapa nuevo en frontend-web.
-- Mantener contratos anteriores y ámbitos municipales; únicamente el mapa amplía visibilidad ciudadana.
-- Estado activo: reported, validated, rejected, assigned, in_progress, reopened.
-- categoryIds: máximo 100 UUID; statuses: máximo 8 estados; since ISO UTC inclusivo.
-- Solo pruebas unitarias; no llamadas en vivo, semillas ni aplicación automática de migraciones.
-- Documentación y nombres propios nuevos en español; conservar campos y rutas públicos.
+- No modificar ningún archivo de frontend-mobile ni frontend-web, incluidos pruebas, mocks y configuración.
+- Mantener parámetros y respuestas actuales; añadir statuses (1 a 8 estados), categoryIds (1 a 100 UUID) y since (ISO UTC inclusivo) como opcionales.
+- No aplicar filtros automáticos por estado ni por autor.
+- Mantener ámbitos municipales y permisos de listado, detalle, fotos, historial y escritura.
+- Sin dependencias nuevas, cambios de esquema, migraciones, semillas, despliegue ni llamadas a servicios en vivo.
+- Solo pruebas unitarias backend; documentación nueva en español.
 
 ## Focos de revisión
 
-- Concurrencia: una respuesta vieja no reemplaza la ventana/filtro/identidad actuales; tarea 2.
-- Agregación: filtros antes de contar; no filtrar clusters terminados en cliente; tareas 1 y 2.
-- Permisos: acceso global al mapa no habilita detalle/fotos ni amplía ámbitos municipales; tareas 1 y 3.
-- Densidad: límite aplicado a elementos y truncated visible; tareas 1 y 3.
-- Coordenadas: orden lon/lat, bordes y cluster degenerado/unitario; tareas 1 y 3.
+- Perfil ausente: civic sin ciudadanoId falla también al invocar el servicio directamente.
+- Roles mixtos: un rol municipal con perfil ciudadano conserva su ámbito municipal.
+- Autoría: el ámbito civic no añade condición por autor antes de puntos o clusters.
+- Contrato: parámetros y recursos existentes se conservan; extensiones opcionales se validan y no reinterpretan parámetros antiguos.
+- Datos privados: el mapa no incluye campos adicionales ni amplía permisos de otras rutas.
 
 ## Preparación
 
-- [x] Leer instrucciones, catálogo HTTP y flujo actual de ambas capas.
-- [x] Crear rama aislada desde origin/dev sin mover ni modificar el ADR local del checkout original.
-- [ ] Aprobar las decisiones propuestas de spec.md: frontend móvil, estados activos y resumen sin detalle privado.
-- [ ] Revisar estado de Git, versiones y baseline al iniciar implementación; consultar documentación actual cuando corresponda.
+- [x] Leer flujo existente, instrucciones y ficha HTTP.
+- [x] Crear rama aislada desde origin/dev preservando el cambio local del checkout original.
+- [x] Revisar spec y plan para limitar el trabajo al backend según la última instrucción del usuario.
+- [ ] Revisar aprobación del diseño y estado de Git antes de implementar.
+- [ ] Comprobar versiones y baseline backend; distinguir fallos previos del cambio solicitado.
 
-## Tarea 1: ampliar el contrato geográfico ciudadano
+## Tarea 1: habilitar lectura ciudadana sin cambiar el recurso
 
-**Modificar:** backend/src/incidents/controllers/mapa-incidencias.controller.ts; services/mapa-incidencias.service.ts; pipes/mapa-incidencias.pipe.ts; types/mapa-incidencias.ts (todos bajo backend/src/incidents/); backend/docs/spec/endpoint/get-incidents-map/README.md.
+**Modificar:**
 
-**Pruebas:** backend/test/incidents/controllers/mapa-incidencias.controller.spec.ts; services/mapa-incidencias.service.spec.ts; pipes/mapa-incidencias.pipe.spec.ts; guards/acceso-incidencias.guard.spec.ts, bajo backend/test/incidents/.
+- backend/src/incidents/controllers/mapa-incidencias.controller.ts: metadata de acceso y descripciones Swagger.
+- backend/src/incidents/services/mapa-incidencias.service.ts: caso civic en ambitoMapa.
+- backend/test/incidents/controllers/mapa-incidencias.controller.spec.ts: acceso declarado y delegación existentes.
+- backend/test/incidents/services/mapa-incidencias.service.spec.ts: ámbito ciudadano y regresiones municipales.
+- backend/test/incidents/guards/acceso-incidencias.guard.spec.ts: añadir casos solo si la cobertura actual no demuestra identidad/vínculo y rol municipal con perfil ciudadano.
+- backend/docs/spec/endpoint/get-incidents-map/README.md: documentar el nuevo permiso al implementar.
+- spec.md y plan.md en esta carpeta: decisiones y resultados reales.
 
-**Interfaces:** conservar consultar(consulta: ConsultaMapaIncidencias, usuario: UsuarioIncidencias): Promise<RespuestaMapaIncidencias> y ambitoMapa(usuario): Prisma.Sql. Añadir a ConsultaMapaIncidencias los opcionales statuses: IncidentStatus[], categoryIds: string[], since: string. Mantener filtros antiguos en filtros y la respuesta actual sin campos nuevos.
+**Interfaces:** conservar ambitoMapa(usuario: UsuarioIncidencias): Prisma.Sql y consultar(consulta: ConsultaMapaIncidencias, usuario: UsuarioIncidencias): Promise<RespuestaMapaIncidencias>. Mantener RespuestaMapaIncidencias. El ámbito civic válido devuelve TRUE mediante el patrón existente; sin ciudadanoId lanza ForbiddenException. La tarea 2 amplía únicamente el tipo de consulta.
 
-- [ ] Añadir casos unitarios: civic vinculado obtiene ámbito global sin condición por autor; sin vínculo lanza 403; roles municipales producen sus ámbitos actuales. Probar metadata del controlador y guard con identidad activa/inactiva.
-- [ ] Añadir casos del pipe: listas válidas normalizadas, duplicados, vacío, UUID inválido, incompatibilidades, límites 8/9 y 100/101, timestamp imposible/no canónico y since incompatible con to. Afirmar 400 para inválidos.
-- [ ] Añadir casos del servicio con doble SQL: estados/categorías/since forman condiciones parametrizadas previas al agrupamiento; dos autores incluidos; puntos y clusters, limit+1, vacío, 503 y ausencia de campos privados. Reutilizar las comprobaciones espaciales existentes de bordes/bbox.
-- [ ] Ejecutar desde backend: pnpm exec vitest run test/incidents/services/mapa-incidencias.service.spec.ts test/incidents/pipes/mapa-incidencias.pipe.spec.ts test/incidents/controllers/mapa-incidencias.controller.spec.ts test/incidents/guards/acceso-incidencias.guard.spec.ts. Registrar los fallos nuevos antes de implementar.
-- [ ] Implementar la ampliación mínima, con filtros antes de agrupar; conservar guard e identidades existentes y consultas de los demás roles.
-- [ ] Repetir las unitarias anteriores; exigir éxito. Actualizar Swagger y ficha HTTP con permisos y parámetros reales.
+**Criterios cubiertos:** 1 a 6 del spec.
 
-## Tarea 2: consultar ventanas desde el móvil
+- [ ] Añadir prueba de metadata: civic figura entre los roles permitidos y los demás roles permanecen.
+- [ ] Añadir pruebas de ambitoMapa: civic vinculado devuelve ámbito global sin condición por autor; ciudadanoId null o vacío devuelve 403; cada rol municipal conserva su condición actual aun con perfil ciudadano.
+- [ ] Añadir prueba de consultar con doble de Prisma: respuesta con dos puntos de autores distintos se conserva sin filtrar por el solicitante; la consulta no contiene restricción de autor. Probar también el ámbito global en modo clusters. Los autores son contexto del fixture, no campos de respuesta.
+- [ ] Comprobar o completar pruebas del guard: identidad inexistente/inactiva, perfil ausente y perfil válido. No cambiar el guard compartido si el comportamiento actual ya es correcto.
+- [ ] Ejecutar desde backend: pnpm exec vitest run test/incidents/controllers/mapa-incidencias.controller.spec.ts test/incidents/services/mapa-incidencias.service.spec.ts test/incidents/guards/acceso-incidencias.guard.spec.ts. Registrar los nuevos fallos antes de implementar.
+- [ ] Añadir civic a la metadata; implementar únicamente su caso de ámbito con comprobación explícita de vínculo. Conservar los demás casos y la consulta geográfica.
+- [ ] Repetir las unitarias anteriores; exigir éxito. Reutilizar pruebas de pipe, límites, vacío, 503 y campos de respuesta como regresión; añadir cobertura únicamente si falta.
+- [ ] Confirmar que los parámetros antiguos mantienen sus valores por defecto y validaciones; la tarea 2 cubre las extensiones opcionales.
+- [ ] Ejecutar las pruebas existentes de listado, detalle y fotos con acceso ajeno; mantener sus resultados esperados. No ampliar permisos para hacer pasar pruebas.
+- [ ] Actualizar Swagger y ficha HTTP: civic vinculado lee todos los autores dentro de ventana/filtros; los roles municipales y las demás rutas conservan sus permisos. Eliminar únicamente la afirmación obsoleta de que civic siempre recibe 403.
 
-**Modificar:** frontend-mobile/src/services/incident.service.ts; src/hooks/use-map-incidents.ts; src/types/incident-map.ts; src/hooks/use-incident-map-filters.ts; src/app/(tabs)/map.tsx, bajo frontend-mobile/.
+## Tarea 2: preservar filtros móviles desde el backend
 
-**Pruebas:** frontend-mobile/src/__tests__/services/incident.service.test.ts; hooks/use-map-incidents.test.ts; hooks/use-incident-map-filters.test.ts; app/tabs/map-focus-reload.test.tsx.
+**Modificar:** backend/src/incidents/pipes/mapa-incidencias.pipe.ts; backend/src/incidents/types/mapa-incidencias.ts; backend/src/incidents/services/mapa-incidencias.service.ts; backend/src/incidents/controllers/mapa-incidencias.controller.ts (Swagger); backend/test/incidents/pipes/mapa-incidencias.pipe.spec.ts; backend/test/incidents/services/mapa-incidencias.service.spec.ts; backend/docs/spec/endpoint/get-incidents-map/README.md.
 
-**Interfaces:** crear tipos ConsultaMapa { bbox: [number, number, number, number]; zoom: number; limit?: number; statuses?: IncidentStatus[]; categoryIds?: string[]; since?: string } y RespuestaMapa con la unión punto/cluster y campos de backend. Crear fetchMapIncidents(consulta: ConsultaMapa, token: AuthToken | null): Promise<{ mapa: RespuestaMapa; source: IncidentSource }>. Adaptar useMapIncidents(civicId: string | null, token: AuthToken | null, consulta: ConsultaMapa) para devolver mapa, isLoading, errorMessage, backendFallbackNotice y reload. civicId sirve para identidad, no para filtrar la consulta.
+**Interfaces:** añadir a ConsultaMapaIncidencias statuses?: IncidentStatus[], categoryIds?: string[], since?: string; conservar filtros antiguos y RespuestaMapaIncidencias. Consumir el acceso ciudadano de la tarea 1 sin cambiar ámbitos.
 
-- [ ] Escribir pruebas: URL sin civicId, codificación correcta, autenticación, sin llamadas de detalle por punto, 401/403 sin mock, 503 como error. El mock lee autores distintos y devuelve una respuesta coherente sin mezclar fuentes.
-- [ ] Probar con temporizadores falsos espera de 250 ms, descarte de respuestas fuera de orden, limpieza al cambiar cuenta, filtro, ventana o logout, recarga al foco y reintento. since permanece fijo por carga y mantiene el corte inclusivo exacto de 7/30/90 días.
-- [ ] Ejecutar desde frontend-mobile: pnpm test -- --runInBand src/__tests__/services/incident.service.test.ts src/__tests__/hooks/use-map-incidents.test.ts src/__tests__/hooks/use-incident-map-filters.test.ts src/__tests__/app/tabs/map-focus-reload.test.tsx. Registrar fallos esperados.
-- [ ] Implementar consulta de ventana, filtros antes de cargar y control de solicitudes. Dejar fetchMyIncidents y fetchIncidentById con sus contratos privados. Conservar helpers anteriores solo si mantienen consumidores.
-- [ ] Repetir las pruebas y exigir éxito.
+**Criterio cubierto:** 4, conservando 1 a 3 y 5 a 6.
 
-## Tarea 3: representar la respuesta y selección permitida
-
-**Modificar:** frontend-mobile/src/components/incident-map.tsx; incident-map.web.tsx; incident-cluster-marker.tsx; incident-map-sheet.tsx, bajo la misma carpeta; frontend-mobile/src/app/(tabs)/map.tsx; frontend-mobile/src/types/incident-map.ts. Reutilizar conversiones en frontend-mobile/src/utils/map/incident-clusters.ts sin reescribir todo el módulo.
-
-**Pruebas:** frontend-mobile/src/__tests__/components/incident-map.test.tsx; incident-map.web.test.tsx; incident-cluster-marker.test.tsx; incident-map-sheet.test.tsx, bajo la misma carpeta; frontend-mobile/src/__tests__/app/tabs/map-screen.test.tsx.
-
-**Interfaces:** IncidentMap recibe mapa: RespuestaMapa, onViewportChange({ bbox, zoom }): void, onSelectIncident(punto): void y focusCoordinates existente. IncidentClusterMarker recibe el tipo de cluster del servidor (id string, bbox incluido); el flujo mock se adapta al mismo tipo. IncidentMapSheet recibe un punto, sin civicId ni fotos. Resolver categoría mediante el catálogo ya cargado.
-
-- [ ] Escribir pruebas: dos puntos de autores distintos se muestran sin información de autor; clusters del servidor no se reagrupan; id string no pasa a Supercluster; cluster unitario y bbox degenerado acercan; bbox usa lon/lat y bordes válidos.
-- [ ] Probar selección con título/estado/categoría; sin Ver detalle ni peticiones de fotos; selección se limpia al cambiar consulta. Probar los textos exactos de vacío y truncated de la especificación, error con reintento, y aviso web existente.
-- [ ] Ejecutar desde frontend-mobile: pnpm test -- --runInBand src/__tests__/components/incident-map.test.tsx src/__tests__/components/incident-map.web.test.tsx src/__tests__/components/incident-cluster-marker.test.tsx src/__tests__/components/incident-map-sheet.test.tsx src/__tests__/app/tabs/map-screen.test.tsx. Registrar fallos nuevos.
-- [ ] Implementar representación directa, notificación de ventana al finalizar movimiento, navegación de clusters y resumen. No reconstruir un mapa web ni ampliar detalle privado.
-- [ ] Repetir pruebas; revisar compatibilidad de props en todos los consumidores y mocks.
+- [ ] Añadir casos del pipe: listas válidas, normalización, límites 8/9 y 100/101, duplicados, valores vacíos o inválidos, fechas imposibles/no canónicas, entradas repetidas/anidadas y pares status/statuses, categoryId/categoryIds y from/since. Afirmar 400 para entradas rechazadas según el spec; comprobar since/to válido y vacío.
+- [ ] Añadir pruebas del servicio con doble SQL: estados y categorías se combinan por OR dentro de cada lista, dimensiones por AND, since es inclusivo y las tres condiciones se aplican antes del GROUP BY y LIMIT. Verificar los parámetros reales del SQL construido, no solo el resultado prefabricado del doble.
+- [ ] Cubrir el instante límite exacto de una ventana de 7 días y la diferencia frente a from a medianoche; comprobar que omitir los nuevos filtros conserva la consulta anterior y que los conteos de clusters usan las mismas condiciones que los puntos. Las pruebas son unitarias de construcción de consulta, no evidencia de ejecución real de PostGIS.
+- [ ] Ejecutar desde backend: pnpm exec vitest run test/incidents/pipes/mapa-incidencias.pipe.spec.ts test/incidents/services/mapa-incidencias.service.spec.ts. Registrar los nuevos fallos antes de implementar.
+- [ ] Extender tipo y pipe; añadir condiciones parametrizadas al servicio antes de agrupar. Mantener filtros antiguos y validación existente. No introducir filtros automáticos por estado.
+- [ ] Repetir las unitarias y exigir éxito; documentar formatos, ejemplos, pares excluyentes y compatibilidad hacia atrás en Swagger y ficha HTTP.
 
 ## Comprobaciones finales
 
-| Desde | Comando | Resultado real |
+| Desde | Comando o revisión | Resultado real |
 | --- | --- | --- |
 | backend | pnpm test | Pendiente de implementación |
 | backend | pnpm run build | Pendiente de implementación |
 | backend | pnpm run lint | Pendiente de implementación |
-| frontend-mobile | pnpm test -- --runInBand | Pendiente de implementación |
-| frontend-mobile | pnpm run typecheck | Pendiente de implementación |
-| frontend-mobile | pnpm run lint | Pendiente de implementación |
-| raíz | git diff --check y git diff --no-index --check sobre cada documento nuevo | Sin errores de whitespace; rutas y rama comprobadas el 2026-12-04 |
+| raíz | git diff --check | Revisión documental sin errores el 2026-12-04 |
+| raíz | git diff --name-only y git diff --cached --name-only | En esta revisión, solo spec.md y plan.md; ningún archivo de frontend |
 
-- [ ] Revisar cobertura de los siete criterios del spec y registrar evidencia aquí.
-- [ ] Revisar catálogo HTTP y documentos; no presentar la propuesta como endpoint activo.
-- [ ] Comprobar ausencia de cambios ajenos, nuevas dependencias y escrituras externas.
+- [ ] Registrar la evidencia de cada criterio de aceptación en este plan al implementar.
+- [ ] Verificar que todas las rutas modificadas pertenecen al backend y que no cambió ningún archivo de frontend.
+- [ ] Confirmar que no hay cambios de contrato adicionales, dependencias ni escrituras a servicios externos.
 
 ## Confirmación de implementación
 
-Estado: solo especificación y plan preparados; funcionalidad todavía no implementada. La aprobación de estas decisiones sigue pendiente. No se ejecutaron pruebas de producto, compilaciones ni servicios durante la redacción. El usuario solicitó publicar la rama con estos documentos para revisarlos desde otro dispositivo; la implementación sigue pendiente.
+Estado: solo documentos revisados; implementación pendiente. No se ejecutaron pruebas de producto, builds ni servicios para esta revisión documental. La rama ya fue publicada por solicitud del usuario; mantener los documentos actualizados allí para su revisión.
 
-La rama se creó en un worktree administrado separado porque el checkout original contiene un cambio local en docs/adr/0003-backend-stack.md que impide cambiar a origin/dev sin conflicto. Ese cambio permanece intacto.
+Se retiraron todas las tareas de frontend. Se conservan las extensiones opcionales statuses, categoryIds y since para que la API pueda respetar los filtros móviles antes de agrupar, sin cambiar las peticiones antiguas. El frontend existente no mostrará automáticamente incidencias ajenas: consumir esta API queda fuera del plan.
+
+El checkout original y su modificación local de docs/adr/0003-backend-stack.md permanecen fuera del trabajo.
