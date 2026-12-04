@@ -22,6 +22,8 @@ En desarrollo, `vite.config.ts` redirige `/api` a `URBAN_PULSE_PROXY_URL` (por d
 
 En el despliegue con Compose, Nginx sirve la aplicación compilada y aplica el mismo proxy `/api/` al backend de la red interna. Consulta la [guía de despliegue](../docs/deployment.md).
 
+El proxy `/api/` admite cuerpos de hasta 42 MiB para permitir tandas de ocho fotos de 5 MiB más el contenido multipart. El backend mantiene el límite de ocho archivos, 5 MiB por foto, formatos admitidos y autorización. Las peticiones que superan 42 MiB reciben `413` en Nginx. Para aplicar cambios de esta plantilla, reconstruye y recrea el servicio `frontend-web`; reiniciar una imagen anterior no incorpora el archivo actualizado.
+
 Si la API se sirve desde otro origen, define `VITE_BACKEND_URL` con esa dirección; el backend tendría que permitir CORS, que hoy no activa.
 
 ### Comportamiento con el backend
