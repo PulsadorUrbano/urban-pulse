@@ -34,6 +34,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!isUserMenuOpen || typeof document === 'undefined') return;
@@ -47,6 +48,7 @@ export function AppHeader({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsUserMenuOpen(false);
+        menuButtonRef.current?.focus();
       }
     };
 
@@ -101,6 +103,7 @@ export function AppHeader({
           {user && (
             <div ref={menuRef} className="relative border-l border-zinc-200/90 pl-2 dark:border-zinc-800">
               <button
+                ref={menuButtonRef}
                 type="button"
                 onClick={() => setIsUserMenuOpen((open) => !open)}
                 aria-expanded={isUserMenuOpen}
@@ -157,6 +160,8 @@ export function AppHeader({
                         type="button"
                         role="menuitem"
                         onClick={() => {
+                          // Devuelve el foco al disparador persistente antes de desmontar el menú y abrir el diálogo.
+                          menuButtonRef.current?.focus();
                           setIsUserMenuOpen(false);
                           onRequestLogout();
                         }}

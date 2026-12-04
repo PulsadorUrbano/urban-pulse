@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   AlertCircle, CheckCircle, CheckCircle2, Code2, Database, HardDrive,
   Key, LogOut, RefreshCw, Server, ShieldCheck, SlidersHorizontal, X,
@@ -58,8 +58,13 @@ function PanelCard({ title, icon, children }: { title: string; icon?: ReactNode;
 export function TechnicalConsole({ auth, onClose }: TechnicalConsoleProps) {
   const { token, session, isAuthenticated, validatingToken, validationResult, logout, validateTokenWithBackend } = auth;
   const [techTab, setTechTab] = useState<ConsoleTab>('jwt');
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
-  useDialogDismiss(true, onClose);
+  useDialogDismiss(true, onClose, {
+    containerRef: dialogRef,
+    initialFocusRef: closeButtonRef,
+  });
 
   const isBackendToken = token?.source === 'backend';
   const accessToken = token?.accessToken ?? null;
@@ -75,9 +80,11 @@ export function TechnicalConsole({ auth, onClose }: TechnicalConsoleProps) {
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="technical-console-title"
+      tabIndex={-1}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
       className="up-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
     >
@@ -100,6 +107,7 @@ export function TechnicalConsole({ auth, onClose }: TechnicalConsoleProps) {
             </div>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Cerrar consola"

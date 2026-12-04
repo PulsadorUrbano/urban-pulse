@@ -1,4 +1,4 @@
-import * as L from 'leaflet';
+import type * as L from 'leaflet';
 
 interface SmoothZoomMap extends L.Map {
   _stop: () => void;
@@ -49,7 +49,20 @@ function normalizeWheelZoomStep(event: WheelEvent): number {
 // Reemplaza el zoom discreto de Leaflet (que descarta eventos durante 250 ms) por una
 // interpolación continua a 60 fps anclada al cursor, sincronizando teselas y marcadores.
 export function attachSmoothWheelZoom(map: L.Map, container: HTMLElement): () => void {
-  if (!isSmoothZoomMap(map)) return () => {};
+  // Si faltan los métodos internos de Leaflet, reactiva el zoom de rueda nativo como respaldo.
+  if (!isSmoothZoomMap(map)) {
+    const hasNativeFallback = typeof map.scrollWheelZoom?.enable === 'function';
+    if (hasNativeFallback) map.scrollWheelZoom.enable();
+    return () => {
+      if (hasNativeFallback && typeof map.scrollWheelZoom?.disable === 'function') {
+        map.scrollWheelZoom.disable();
+      }
+    };
+  }
+
+  if (typeof map.scrollWheelZoom?.disable === 'function') {
+    map.scrollWheelZoom.disable();
+  }
 
   let rafId: number | null = null;
   let moving = false;
