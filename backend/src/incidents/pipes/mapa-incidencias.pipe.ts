@@ -1,9 +1,11 @@
 import {
   BadRequestException,
   Injectable,
+  ParseUUIDPipe,
   type PipeTransform,
 } from '@nestjs/common';
 import { ListarIncidenciasPipe } from '../listar-incidencias.pipe.js';
+import { IncidentStatus } from '../../generated/prisma/enums.js';
 import type {
   ConsultaMapaIncidencias,
   LimitesMapa,
@@ -14,6 +16,11 @@ export class MapaIncidenciasPipe implements PipeTransform<
   unknown,
   Promise<ConsultaMapaIncidencias>
 > {
+  private readonly validadorCategoria = new ParseUUIDPipe({
+    exceptionFactory: () =>
+      new BadRequestException('categoryIds debe contener UUID válidos'),
+  });
+
   async transform(valor: unknown): Promise<ConsultaMapaIncidencias> {
     if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) {
       throw new BadRequestException('La consulta del mapa no es válida');
@@ -31,6 +38,9 @@ export class MapaIncidenciasPipe implements PipeTransform<
             'categoryId',
             'from',
             'to',
+            'statuses',
+            'categoryIds',
+            'since',
           ].includes(campo),
       )
     ) {
@@ -84,10 +94,48 @@ export class MapaIncidenciasPipe implements PipeTransform<
     ) {
       throw new BadRequestException('limit debe ser un entero entre 1 y 1000');
     }
+    for (const [simple, multiple] of [
+      ['status', 'statuses'],
+      ['categoryId', 'categoryIds'],
+      ['from', 'since'],
+    ]) {
+      if (simple in consulta && multiple in consulta) {
+        throw new BadRequestException(
+          `${simple} y ${multiple} no se pueden combinar`,
+        );
+      }
+    }
+    let statuses: IncidentStatus[] | undefined;
+    if ('statuses' in consulta) {
+      const estados = this.validarLista(consulta.statuses, 'statuses', 8);
+      if (
+        !estados.every((estado) =>
+          Object.values(IncidentStatus).includes(estado as IncidentStatus),
+        )
+      ) {
+        throw new BadRequestException('statuses contiene estados no válidos');
+      }
+      statuses = estados as IncidentStatus[];
+    }
+    let categoryIds: string[] | undefined;
+    if ('categoryIds' in consulta) {
+      categoryIds = this.validarLista(consulta.categoryIds, 'categoryIds', 100);
+      for (const categoria of categoryIds) {
+        await this.validadorCategoria.transform(categoria, {
+          type: 'query',
+          data: 'categoryIds',
+        });
+      }
+    }
+    const since =
+      'since' in consulta ? this.validarInstante(consulta.since) : undefined;
     const {
       bbox: _bbox,
       zoom: _zoom,
       limit: _limit,
+      statuses: _statuses,
+      categoryIds: _categoryIds,
+      since: _since,
       ...entradaFiltros
     } = consulta;
     const {
@@ -96,11 +144,62 @@ export class MapaIncidenciasPipe implements PipeTransform<
       cursor: _cursor,
       ...filtros
     } = await new ListarIncidenciasPipe().transform(entradaFiltros);
+    if (since && filtros.to) {
+      const fin = new Date(`${filtros.to}T00:00:00.000Z`);
+      fin.setUTCDate(fin.getUTCDate() + 1);
+      if (new Date(since) >= fin) {
+        throw new BadRequestException('since debe ser anterior al final de to');
+      }
+    }
     return {
       bbox,
       zoom: Number(consulta.zoom),
       limit: Number(consulta.limit ?? 500),
       filtros,
+      ...(statuses ? { statuses } : {}),
+      ...(categoryIds ? { categoryIds } : {}),
+      ...(since ? { since } : {}),
     };
+  }
+
+  private validarLista(
+    valor: unknown,
+    campo: string,
+    maximo: number,
+  ): string[] {
+    if (typeof valor !== 'string' || valor.length > maximo * 37) {
+      throw new BadRequestException(`${campo} debe ser una lista CSV válida`);
+    }
+    const elementos = (
+      campo === 'categoryIds' ? valor.toLowerCase() : valor
+    ).split(',');
+    if (
+      elementos.length > maximo ||
+      elementos.some((elemento) => elemento === '') ||
+      new Set(elementos).size !== elementos.length
+    ) {
+      throw new BadRequestException(
+        `${campo} debe contener entre 1 y ${maximo} valores únicos`,
+      );
+    }
+    return elementos;
+  }
+
+  private validarInstante(valor: unknown): string {
+    if (
+      typeof valor !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(valor)
+    ) {
+      throw new BadRequestException(
+        'since debe ser un instante ISO UTC válido',
+      );
+    }
+    const fecha = new Date(valor);
+    if (!Number.isFinite(fecha.getTime()) || fecha.toISOString() !== valor) {
+      throw new BadRequestException(
+        'since debe ser un instante ISO UTC válido',
+      );
+    }
+    return valor;
   }
 }

@@ -11,9 +11,12 @@ import type {
 } from '../types/mapa-incidencias.js';
 import type { UsuarioIncidencias } from '../types/usuario-incidencias.js';
 
-/** El ámbito se añade antes de agrupar: ningún contador incluye incidencias ajenas. */
+/** El ámbito autorizado se aplica antes de contar y agrupar. */
 export function ambitoMapa(usuario: UsuarioIncidencias): Prisma.Sql {
   switch (usuario.role) {
+    case 'civic':
+      if (usuario.ciudadanoId) return Prisma.sql`TRUE`;
+      throw new ForbiddenException('Se requiere un ciudadano vinculado');
     case 'admin':
     case 'administrative':
     case 'analyst':
@@ -51,6 +54,9 @@ export class MapaIncidenciasService {
       filtros,
       limit,
       zoom,
+      statuses,
+      categoryIds,
+      since,
     } = consulta;
     const condiciones = [
       ambito,
@@ -62,6 +68,12 @@ export class MapaIncidenciasService {
       condiciones.push(
         Prisma.sql`i.status = ${filtros.status}::"IncidentStatus"`,
       );
+    if (statuses)
+      condiciones.push(
+        Prisma.sql`i.status IN (${Prisma.join(
+          statuses.map((estado) => Prisma.sql`${estado}::"IncidentStatus"`),
+        )})`,
+      );
     if (filtros.priority)
       condiciones.push(
         Prisma.sql`i.priority = ${filtros.priority}::"IncidentPriority"`,
@@ -70,6 +82,14 @@ export class MapaIncidenciasService {
       condiciones.push(
         Prisma.sql`i."categoryId" = ${filtros.categoryId}::uuid`,
       );
+    if (categoryIds)
+      condiciones.push(
+        Prisma.sql`i."categoryId" IN (${Prisma.join(
+          categoryIds.map((categoria) => Prisma.sql`${categoria}::uuid`),
+        )})`,
+      );
+    if (since)
+      condiciones.push(Prisma.sql`i."createdAt" >= ${new Date(since)}`);
     if (filtros.from)
       condiciones.push(
         Prisma.sql`i."createdAt" >= ${new Date(`${filtros.from}T00:00:00.000Z`)}`,

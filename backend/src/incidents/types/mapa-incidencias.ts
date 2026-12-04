@@ -11,6 +11,9 @@ export interface ConsultaMapaIncidencias {
   zoom: number;
   limit: number;
   filtros: FiltrosListadoIncidencias;
+  statuses?: IncidentStatus[];
+  categoryIds?: string[];
+  since?: string;
 }
 
 export interface PuntoMapaIncidencias {
