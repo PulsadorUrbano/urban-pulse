@@ -9,8 +9,11 @@ import type { LocationCoordinates } from '@/types/location';
 import {
   buildIncidentClusterIndex,
   getClusterExpansionZoom,
+  getClusterIncidents,
   getClustersForRegion,
   getRegionForZoom,
+  getZoomForRegion,
+  shouldListClusterIncidents,
   type ClusterItem,
   type MapRegion,
 } from '@/utils/map/incident-clusters';
@@ -18,6 +21,9 @@ import {
 export interface IncidentMapProps {
   incidents: MapIncident[];
   onSelectIncident: (incident: MapIncident) => void;
+  // Se llama al pulsar un cluster que el zoom ya no puede separar (incidencias
+  // en el mismo punto o casi). Sin él, el cluster siempre acerca el mapa.
+  onSelectIncidentGroup?: (incidents: MapIncident[]) => void;
   focusCoordinates?: LocationCoordinates | null;
 }
 
@@ -41,6 +47,7 @@ const ANIMATION_DURATION_MS = 400;
 export function IncidentMap({
   incidents,
   onSelectIncident,
+  onSelectIncidentGroup,
   focusCoordinates = null,
 }: IncidentMapProps) {
   const mapRef = useRef<MapView>(null);
@@ -67,8 +74,16 @@ export function IncidentMap({
   }, [focusCoordinates]);
 
   // Al pulsar un cluster se acerca hasta el zoom en que se separa en sus hijos.
+  // Si el zoom ya no puede separarlo, se muestra la lista de sus incidencias.
   const handleClusterPress = (cluster: ClusterItem) => {
     const expansionZoom = getClusterExpansionZoom(clusterIndex, cluster.id);
+    if (
+      onSelectIncidentGroup &&
+      shouldListClusterIncidents(expansionZoom, getZoomForRegion(currentRegion))
+    ) {
+      onSelectIncidentGroup(getClusterIncidents(clusterIndex, cluster.id));
+      return;
+    }
     mapRef.current?.animateToRegion(
       getRegionForZoom(cluster, expansionZoom, currentRegion),
       ANIMATION_DURATION_MS,

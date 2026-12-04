@@ -138,6 +138,49 @@ describe('IncidentMap', () => {
     expect(duration).toBe(ANIMATION_DURATION_MS);
   });
 
+  it('al pulsar un cluster que el zoom no separa llama a onSelectIncidentGroup sin mover la cámara', async () => {
+    // Misma coordenada: supercluster no las separa en ningún zoom.
+    const incidents = [
+      buildMapIncident({ id: 'a', title: 'Bache A' }),
+      buildMapIncident({ id: 'b', title: 'Bache B' }),
+    ];
+    const onSelectIncidentGroup = jest.fn();
+    await render(
+      <IncidentMap
+        incidents={incidents}
+        onSelectIncident={jest.fn()}
+        onSelectIncidentGroup={onSelectIncidentGroup}
+      />,
+    );
+
+    fireEvent.press(screen.getByLabelText(getClusterLabel(2)));
+
+    expect(mockAnimateToRegion).not.toHaveBeenCalled();
+    expect(onSelectIncidentGroup).toHaveBeenCalledTimes(1);
+    const [incidentGroup] = onSelectIncidentGroup.mock.calls[0] as [MapIncident[]];
+    expect(incidentGroup.map((incident) => incident.id).sort()).toEqual(['a', 'b']);
+  });
+
+  it('al pulsar un cluster que el zoom sí separa acerca la cámara y no abre la lista', async () => {
+    const incidents = [
+      buildMapIncident({ id: 'a' }),
+      buildMapIncident({ id: 'b', latitude: MALAGA_LATITUDE + CLOSE_OFFSET_DEGREES }),
+    ];
+    const onSelectIncidentGroup = jest.fn();
+    await render(
+      <IncidentMap
+        incidents={incidents}
+        onSelectIncident={jest.fn()}
+        onSelectIncidentGroup={onSelectIncidentGroup}
+      />,
+    );
+
+    fireEvent.press(screen.getByLabelText(getClusterLabel(2)));
+
+    expect(onSelectIncidentGroup).not.toHaveBeenCalled();
+    expect(mockAnimateToRegion).toHaveBeenCalledTimes(1);
+  });
+
   it('con focusCoordinates informadas anima la cámara con delta 0.01', async () => {
     const focusCoordinates = { latitude: 40.4168, longitude: -3.7038, accuracy: 10 };
 

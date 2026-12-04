@@ -5,12 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IncidentMap } from '@/components/incident-map';
 import { IncidentMapFilterBar } from '@/components/incident-map-filter-bar';
+import { IncidentMapGroupSheet } from '@/components/incident-map-group-sheet';
 import { IncidentMapSheet } from '@/components/incident-map-sheet';
 import { LocateMeButton } from '@/components/locate-me-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset } from '@/constants/theme';
 import { useCategories } from '@/hooks/use-categories';
+import { useIncidentGroupThumbnails } from '@/hooks/use-incident-group-thumbnails';
 import { useIncidentMapDetail } from '@/hooks/use-incident-map-detail';
 import { useIncidentMapFilters } from '@/hooks/use-incident-map-filters';
 import { useMapIncidents } from '@/hooks/use-map-incidents';
@@ -48,9 +50,16 @@ export default function MapScreen() {
   );
 
   const [selectedIncident, setSelectedIncident] = useState<MapIncident | null>(null);
+  // Incidencias superpuestas del cluster pulsado que el zoom no puede separar.
+  const [selectedIncidentGroup, setSelectedIncidentGroup] = useState<MapIncident[] | null>(null);
   const [focusCoordinates, setFocusCoordinates] = useState<LocationCoordinates | null>(null);
 
   const detail = useIncidentMapDetail(selectedIncident?.id ?? null, user?.civicId ?? null, token);
+  const groupThumbnails = useIncidentGroupThumbnails(
+    selectedIncidentGroup?.map((incident) => incident.id) ?? null,
+    user?.civicId ?? null,
+    token,
+  );
 
   // Si los filtros (o una recarga) dejan fuera la incidencia seleccionada, se
   // cierra el sheet. Ajuste de estado durante el render, permitido por React.
@@ -60,6 +69,28 @@ export default function MapScreen() {
   ) {
     setSelectedIncident(null);
   }
+
+  // Misma regla para la lista de un grupo: si los filtros dejan fuera alguna de
+  // sus incidencias, la lista se cierra (el cluster del mapa ya habrá cambiado).
+  if (
+    selectedIncidentGroup !== null &&
+    !selectedIncidentGroup.every((groupIncident) =>
+      filteredIncidents.some((incident) => incident.id === groupIncident.id),
+    )
+  ) {
+    setSelectedIncidentGroup(null);
+  }
+
+  // Al pulsar una incidencia suelta se cierra la lista del grupo, y viceversa.
+  const handleSelectIncident = (incident: MapIncident) => {
+    setSelectedIncidentGroup(null);
+    setSelectedIncident(incident);
+  };
+
+  const handleSelectIncidentGroup = (incidentGroup: MapIncident[]) => {
+    setSelectedIncident(null);
+    setSelectedIncidentGroup(incidentGroup);
+  };
 
   // Mismo guard de sesión que HomeScreen y MyIncidentsScreen.
   if (!isRestoringSession && !user) {
@@ -72,7 +103,8 @@ export default function MapScreen() {
     <View className="flex-1">
       <IncidentMap
         incidents={filteredIncidents}
-        onSelectIncident={setSelectedIncident}
+        onSelectIncident={handleSelectIncident}
+        onSelectIncidentGroup={handleSelectIncidentGroup}
         focusCoordinates={focusCoordinates}
       />
 
@@ -134,14 +166,23 @@ export default function MapScreen() {
         </View>
       ) : null}
 
-      {/* Con el sheet abierto el botón quedaría tapado, así que se oculta. */}
-      {selectedIncident === null ? (
+      {/* Con una hoja abierta el botón quedaría tapado, así que se oculta. */}
+      {selectedIncident === null && selectedIncidentGroup === null ? (
         <View
           className="absolute right-4"
           style={{ bottom: BottomTabInset + FLOATING_MARGIN }}>
           <LocateMeButton onLocate={setFocusCoordinates} />
         </View>
       ) : null}
+
+      <IncidentMapGroupSheet
+        incidents={selectedIncidentGroup}
+        thumbnailUrlById={groupThumbnails.thumbnailUrlById}
+        isLoadingThumbnails={groupThumbnails.isLoading}
+        onSelectIncident={handleSelectIncident}
+        onClose={() => setSelectedIncidentGroup(null)}
+        bottomOffset={BottomTabInset}
+      />
 
       <IncidentMapSheet
         incident={selectedIncident}
