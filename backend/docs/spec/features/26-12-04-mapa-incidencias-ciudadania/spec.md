@@ -104,3 +104,64 @@ Solo unitarias backend con dobles existentes: controlador, guard y servicio. Las
 Al implementar: pnpm test, pnpm run build y pnpm run lint desde backend; git diff --check y comprobación de rutas modificadas desde raíz. Para esta revisión documental: comprobar coherencia, enlaces, diff y alcance sin ejecutar servicios ni pruebas de producto.
 
 Referencia actual: [GET /incidents/map](../../endpoint/get-incidents-map/README.md). Actualizar esa ficha al implementar; hasta entonces describe el contrato actual.
+
+## Migración futura del frontend: documentación para una issue posterior
+
+Estado: guía de seguimiento, no tarea ejecutable de este plan backend. El usuario indica que se creará una issue una vez implementado el backend. No crear la issue ahora, ni modificar archivos del frontend como parte de esta entrega. Antes de abrirla, ajustar esta guía al contrato realmente implementado y a su evidencia de verificación. Las rutas siguientes identifican consumidores futuros, no archivos autorizados para modificar en este plan.
+
+### Por qué hace falta una migración
+
+El flujo móvil actual parte de fetchMyMapIncidents(civicId, token), recibe una lista de MapIncident, aplica filtros locales y agrupa con Supercluster. La API geográfica recibe ventana y zoom y devuelve { mode, items, limit, truncated }. Sus items son puntos o clusters ya calculados en servidor. Cambiar únicamente la URL no adapta ni la carga por ventana, ni los filtros, ni la representación de clusters, ni la selección con detalle privado.
+
+### Mapa de adaptación futura
+
+| Consumidor actual | Adaptación que deberá describir la issue |
+| --- | --- |
+| frontend-mobile/src/services/incident.service.ts | Añadir consumo autenticado de GET /incidents/map por bbox/zoom y filtros. Mantener fetchMyIncidents y fetchIncidentById para sus usos privados. No enviar civicId al endpoint del mapa ni descargar todas las páginas del listado para construir el mapa global. |
+| frontend-mobile/src/types/incident-map.ts | Representar el sobre real y la unión discriminada point/cluster. Los puntos tienen categoryId pero no nombre de categoría ni fotos; los clusters tienen id string y bbox. No convertir un cluster en una incidencia ficticia. |
+| frontend-mobile/src/hooks/use-map-incidents.ts | Consultar ventana/filtros, recargar al foco y reintentar. Mantener aislamiento por identidad/token y descartar respuestas antiguas. No usar la identidad como filtro por autor. |
+| frontend-mobile/src/hooks/use-incident-map-filters.ts | Conservar estado y controles de filtros, pero convertirlos en consulta antes de pedir clusters. No aplicar filtros locales a clusters ya agregados. |
+| frontend-mobile/src/components/incident-map.tsx | Notificar ventana/zoom, dibujar directamente puntos y clusters del servidor y acercar con bbox. No pasar clusters del servidor al índice Supercluster. |
+| frontend-mobile/src/components/incident-cluster-marker.tsx | Aceptar identidad string y contador del servidor; conservar accesibilidad. No llamar a getClusterExpansionZoom con ese id. |
+| frontend-mobile/src/app/(tabs)/map.tsx | Coordinar ventana, filtros, consulta, selección, vacío y truncamiento sin introducir bucles entre render y carga. |
+| frontend-mobile/src/components/incident-map-sheet.tsx y src/hooks/use-incident-map-detail.ts | Evitar cargar detalle/fotos privados para cualquier punto ajeno. Resolver nombre de categoría con el catálogo existente; ausencia de permiso no significa Sin fotos. |
+| frontend-mobile/src/components/incident-map.web.tsx | Conservar el aviso actual; no introducir mapa web dentro de esta migración sin ampliar explícitamente su alcance. |
+
+### Correspondencia exacta de filtros
+
+- Estado: enviar statuses=reported,validated,rejected,assigned,in_progress,reopened para conservar el comportamiento actual del móvil, que solo excluye resolved y closed. No sustituirlo por status=validated ni excluir rejected sin una decisión de producto explícita.
+- Categorías: selección vacía omite categoryIds; varias categorías se envían como CSV de UUID únicos, con OR entre ellas. Respetar máximo 100; no truncar silenciosamente una selección mayor.
+- Antigüedad: all omite since. Para 7d, 30d y 90d, calcular referencia - días * 86400000 y serializar en ISO UTC canónico, inclusivo. No usar from para simular una ventana exacta.
+- Referencia temporal: el hook actual fija now al montar, salvo que lo reciba explícitamente. Para conservar exactamente ese comportamiento, reutilizar la referencia del montaje durante la sesión de pantalla. Recalcular en cada foco o recarga sería un cambio de comportamiento que la issue debe aprobar explícitamente; nunca recalcular en cada render.
+- No enviar simultáneamente status/statuses, categoryId/categoryIds o from/since. Evitar mandar listas vacías como cadenas vacías. Backend combina dimensiones por AND y elementos de cada lista por OR.
+
+### Ventana, agrupación y selección
+
+Usar bbox en orden [minLon, minLat, maxLon, maxLat], con rangos y mínimos estrictamente menores que máximos según el contrato. La primera consulta usa la región inicial de Málaga. Reutilizar la conversión existente de región y zoom, comprobando sus límites. Una ventana cruzando el antimeridiano no está soportada por la API; no enviar límites invertidos ni presentar la respuesta como cobertura mundial.
+
+Solicitar al terminar el movimiento; se propone agrupar cambios rápidos de ventana/filtros durante 250 ms. La clave de solicitud incluye identidad, token, ventana, zoom y filtros normalizados. Cambiar cuenta o cerrar sesión limpia datos y selección inmediatamente; una respuesta tardía no puede restaurarlos. Cambiar filtro o ventana no debe presentar resultados anteriores como actuales. Reintento de la misma consulta puede conservar datos con aviso explícito.
+
+Con zoom menor que 16, representar clusters devueltos; desde 16, puntos. Pulsar cluster ajusta su bbox y vuelve a consultar. Para bbox unitario o degenerado, centrar y aumentar zoom al menos un nivel, hasta obtener puntos. Incluso una incidencia sola puede llegar como cluster. No mezclar recuentos del servidor con una segunda agrupación local.
+
+La respuesta no acredita propiedad: no contiene civicId. Propuesta mínima para esta futura integración: el sheet global muestra solo título, estado y categoría, sin lanzar useIncidentMapDetail ni ofrecer Ver detalle desde ese flujo. Conservar detalle/fotos propios desde Mis incidencias. Mantener esas acciones dentro del mapa exigiría una fuente autorizada de propiedad o un contrato adicional; no inferirla del id ni probar acceso mediante solicitudes a detalles ajenos. Esta decisión visual debe confirmarse al preparar la issue.
+
+### Errores, límites y despliegue
+
+- items vacío y truncated false: estado vacío, por ejemplo «No hay incidencias que coincidan en esta zona».
+- truncated true: aviso «Hay más incidencias. Acerca el mapa o aplica filtros.» No hay cursor ni garantía de conjunto completo. No sumar los elementos recibidos como total global.
+- 400: error de consulta/contrato; no convertirlo en vacío. 401: gestionar sesión; 403: acceso no permitido; 503: error recuperable con reintento.
+- No recurrir al mock ni al listado propio tras 401/403 para simular que funcionó el mapa global. No mezclar fuentes reales y mock en una consulta. Si se conserva modo mock explícito, adaptar sus datos al mismo contrato y mantener el aviso visible.
+- Primero implementar y verificar el backend; confirmar disponibilidad del acceso ciudadano y de statuses/categoryIds/since en el entorno destino. Después crear la issue de migración, con enlace a esta guía y al commit/contrato backend implementado. Su creación no demuestra que el backend esté desplegado.
+- Integrar frontend en un trabajo separado. Hasta entonces, el cliente existente mantiene su mapa propio y el backend ampliado puede convivir con él. Un rollback del cliente debe volver al flujo propio, sin presentarlo como mapa global. No activar un cliente nuevo contra un backend que todavía rechaza estos filtros o el rol civic.
+
+### Criterios sugeridos para la futura issue
+
+1. Dos cuentas ven incidencias de ambas en una ventana común; no hay condición por autor en la consulta del mapa.
+2. Filtros activos, categorías múltiples y límites exactos de antigüedad coinciden con la semántica documentada, incluidos rejected y el instante inclusivo.
+3. Clusters del servidor, ids string, bbox degenerado y paso a zoom 16 funcionan sin segunda agrupación local.
+4. Respuestas fuera de orden, cambios de sesión, foco y reintento no muestran datos de otra cuenta o consulta.
+5. Seleccionar un punto no provoca peticiones privadas ajenas ni afirma ausencia de fotos cuando no tiene permiso.
+6. Vacío, truncamiento y errores se distinguen; no se mezclan mock y backend ni se hace fallback tras 401/403.
+7. Los flujos de Mis incidencias y detalle propio conservan su comportamiento, y el aviso web permanece.
+
+La issue futura deberá concretar las pruebas unitarias de servicio, hooks, pantalla y componentes que demuestren estos criterios y la verificación móvil aplicable. Esta guía no afirma que esas pruebas existan o hayan sido ejecutadas.

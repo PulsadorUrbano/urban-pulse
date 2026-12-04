@@ -11,7 +11,7 @@
 
 **Stack:** NestJS 12, Prisma 7/PostgreSQL/PostGIS y Vitest, según las versiones declaradas del repositorio.
 
-**Especificación:** [spec.md](spec.md).
+**Especificación:** [spec.md](spec.md). La [guía de migración futura](spec.md#migración-futura-del-frontend-documentación-para-una-issue-posterior) documenta consumidores, filtros, clusters, permisos, rollout y criterios para una issue posterior; no autoriza modificar frontend en este plan.
 
 **Ejecución propuesta:** nativa, por el mismo agente. Aplicar superpowers:executing-plans al implementar. Consultar Context7 antes de usar APIs o comandos dependientes de bibliotecas. Cargar supabase-postgres-best-practices antes de modificar SQL para los filtros.
 
@@ -95,11 +95,14 @@
 - [ ] Registrar la evidencia de cada criterio de aceptación en este plan al implementar.
 - [ ] Verificar que todas las rutas modificadas pertenecen al backend y que no cambió ningún archivo de frontend.
 - [ ] Confirmar que no hay cambios de contrato adicionales, dependencias ni escrituras a servicios externos.
+- [ ] Al finalizar la implementación backend, contrastar la guía de migración con el contrato real y dejar referencias/evidencia para la issue que el usuario creará después. No crear la issue durante esta fase documental ni añadir tareas de implementación frontend.
 
 ## Confirmación de implementación
 
 Estado: solo documentos revisados; implementación pendiente. No se ejecutaron pruebas de producto, builds ni servicios para esta revisión documental. La rama ya fue publicada por solicitud del usuario; mantener los documentos actualizados allí para su revisión.
 
 Se retiraron todas las tareas de frontend. Se conservan las extensiones opcionales statuses, categoryIds y since para que la API pueda respetar los filtros móviles antes de agrupar, sin cambiar las peticiones antiguas. El frontend existente no mostrará automáticamente incidencias ajenas: consumir esta API queda fuera del plan.
+
+Seguimiento acordado: documentar ahora la migración en el spec; crear una issue posterior una vez implementado el backend. La issue aún no existe y no se ha programado su creación.
 
 El checkout original y su modificación local de docs/adr/0003-backend-stack.md permanecen fuera del trabajo.
