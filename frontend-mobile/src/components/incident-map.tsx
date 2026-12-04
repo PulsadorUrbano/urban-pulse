@@ -85,7 +85,11 @@ export function IncidentMap({
       {mapItems.map((item) =>
         item.type === 'cluster' ? (
           <IncidentClusterMarker
-            key={`cluster-${item.id}`}
+            // El `cluster_id` de supercluster no cambia al variar el número de
+            // incidencias, y el marcador usa `tracksViewChanges={false}`, así que
+            // con solo el id el mapa nativo seguiría mostrando la burbuja antigua.
+            // Incluir número y posición fuerza un montaje nuevo cuando cambian.
+            key={`cluster-${item.id}-${item.count}-${item.latitude}-${item.longitude}`}
             cluster={item}
             onPress={handleClusterPress}
           />

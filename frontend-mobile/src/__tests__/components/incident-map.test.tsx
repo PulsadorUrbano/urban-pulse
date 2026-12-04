@@ -90,6 +90,27 @@ describe('IncidentMap', () => {
     expect(screen.queryByLabelText('Bache B')).toBeNull();
   });
 
+  it('al cambiar el número de incidencias de un cluster vuelve a montar su marcador', async () => {
+    // El marcador nativo usa `tracksViewChanges={false}`: si React reutilizara el
+    // mismo marcador, el mapa seguiría mostrando el número antiguo. Se comprueba
+    // que al pasar de 3 a 2 incidencias el marcador es una instancia nueva.
+    const incidents = [
+      buildMapIncident({ id: 'a' }),
+      buildMapIncident({ id: 'b', latitude: MALAGA_LATITUDE + CLOSE_OFFSET_DEGREES }),
+      buildMapIncident({ id: 'c', longitude: MALAGA_LONGITUDE + CLOSE_OFFSET_DEGREES }),
+    ];
+    const { rerender } = await render(
+      <IncidentMap incidents={incidents} onSelectIncident={jest.fn()} />,
+    );
+    const previousClusterMarker = screen.getByLabelText(getClusterLabel(3));
+
+    await rerender(<IncidentMap incidents={incidents.slice(0, 2)} onSelectIncident={jest.fn()} />);
+
+    const currentClusterMarker = screen.getByLabelText(getClusterLabel(2));
+    expect(currentClusterMarker).not.toBe(previousClusterMarker);
+    expect(screen.queryByLabelText(getClusterLabel(3))).toBeNull();
+  });
+
   it('al pulsar un cluster anima la cámara hacia su posición con el zoom de expansión', async () => {
     const incidents = [
       buildMapIncident({ id: 'a' }),

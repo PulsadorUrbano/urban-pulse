@@ -74,6 +74,12 @@ describe('IncidentMapMarker', () => {
     expect(screen.getByTestId('map-marker')).toHaveProp('tracksViewChanges', false);
   });
 
+  it('se dibuja por encima del punto de «mi ubicación» (zIndex 999)', async () => {
+    await render(<IncidentMapMarker incident={buildMapIncident()} onPress={jest.fn()} />);
+
+    expect(screen.getByTestId('map-marker')).toHaveProp('zIndex', 999);
+  });
+
   it('al pulsar el marcador llama a onPress una vez con la incidencia completa', async () => {
     const incident = buildMapIncident();
     const onPress = jest.fn();
