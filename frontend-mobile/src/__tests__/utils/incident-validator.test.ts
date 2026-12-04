@@ -98,11 +98,11 @@ describe('validateIncidentInput', () => {
   });
 });
 
-describe('validateIncidentInput (categoría del catálogo obligatoria)', () => {
-  it('marca error cuando no hay categoría seleccionada', () => {
+describe('validateIncidentInput (categoría opcional del catálogo)', () => {
+  it('no marca error cuando no hay categoría seleccionada', () => {
     const errors = validateIncidentInput(buildValidInput({ categoryId: null }));
 
-    expect(errors.category).toBe('Elige una categoría del catálogo.');
+    expect(errors).toEqual({});
   });
 
   it('marca error cuando el categoryId está vacío', () => {
@@ -135,7 +135,7 @@ describe('validateIncidentInput (ubicación obligatoria)', () => {
     const errors = validateIncidentInput({
       title: '',
       description: 'corta',
-      categoryId: null,
+      categoryId: '  ',
       isLocationEnabled: false,
     });
 
