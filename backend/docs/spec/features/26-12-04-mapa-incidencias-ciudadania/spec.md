@@ -4,7 +4,7 @@
 - Asistente: Codex; modelo exacto no disponible en la sesión.
 - Rama: `feat/mapa-incidencias-ciudadania`.
 - Base verificada: `origin/dev`, `756780a2d24c12d676598dd043b2ac1c36ba1d76`.
-- Estado: propuesta revisada; implementación pendiente.
+- Estado: implementación backend autorizada y realizada el 2026-12-04; evidencia en el plan. Migración frontend fuera de esta ejecución.
 - Plan: [plan.md](plan.md).
 
 ## Objetivo y alcance
@@ -19,7 +19,7 @@ Fuera de alcance: toda modificación de frontend, API nueva, cambios en listado 
 
 ## Contexto verificado y alternativas
 
-GET /incidents/map ya está implementado en backend/src/incidents/controllers/mapa-incidencias.controller.ts y services/mapa-incidencias.service.ts. La metadata del controlador no admite civic y ambitoMapa tampoco define ese caso. Ambos puntos deben adaptarse; cambiar solo uno no basta.
+GET /incidents/map ya está implementado en backend/src/incidents/controllers/mapa-incidencias.controller.ts y services/mapa-incidencias.service.ts. Antes del cambio, la metadata del controlador no admitía civic y ambitoMapa no definía ese caso. La implementación amplía ambos puntos; cambiar solo uno no bastaba.
 
 El endpoint usa pipes/mapa-incidencias.pipe.ts y types/mapa-incidencias.ts, bajo backend/src/incidents/. Devuelve puntos desde zoom 16 y clusters debajo de 16. PostgreSQL/PostGIS filtra por ámbito y ventana antes de agrupar. Reutilizar ese flujo, sin duplicar la API.
 
@@ -33,7 +33,7 @@ Alternativas consideradas:
 
 ## Contrato HTTP: diferencia exacta
 
-La política de acceso cambia para civic: actualmente devuelve 403; la propuesta devuelve 200 con incidencias de cualquier autor si la identidad está activa, el perfil ciudadano está vinculado y la consulta es válida. No convierte el endpoint en público anónimo. Además se añaden tres filtros opcionales; las peticiones existentes mantienen su significado.
+La política de acceso cambia para civic: antes devolvía 403; ahora devuelve 200 con incidencias de cualquier autor si la identidad está activa, el perfil ciudadano está vinculado y la consulta es válida. No convierte el endpoint en público anónimo. Además se añaden tres filtros opcionales; las peticiones existentes mantienen su significado.
 
 | Parte | Comportamiento que se conserva |
 | --- | --- |
@@ -74,7 +74,7 @@ Aplicar estos filtros mediante SQL parametrizado antes de contar, agrupar y limi
 
 Mantener status, categoryId y from con su semántica actual. Para evitar dos representaciones de una misma dimensión en una petición, se propone rechazar con 400 status junto con statuses, categoryId junto con categoryIds, y from junto con since. Es una elección de contrato, no una incompatibilidad técnica: también se podría definir intersección o precedencia. Rechazar evita ignorar silenciosamente un filtro y reduce casos ambiguos. since puede combinarse con to si since es anterior al inicio UTC del día siguiente a to; si no, devolver 400. Mantener validaciones de parámetros repetidos, anidados, vacíos y null.
 
-Las extensiones son compatibles hacia atrás: los clientes actuales no necesitan enviarlas y conservan sus respuestas. El backend actual las rechaza por desconocidas, de modo que un cliente que empiece a utilizarlas necesita la versión ampliada. Esto exige desplegar primero backend y después integrar el cliente; no convierte la extensión en una ruptura para clientes antiguos.
+Las extensiones son compatibles hacia atrás: los clientes actuales no necesitan enviarlas y conservan sus respuestas. Las versiones anteriores del backend las rechazan por desconocidas, de modo que un cliente que empiece a utilizarlas necesita la versión ampliada. Esto exige desplegar primero backend y después integrar el cliente; no convierte la extensión en una ruptura para clientes antiguos.
 
 from no equivale exactamente a since. A las 15:30 UTC, últimos 7 días significa desde las 15:30 de hace siete días; from solo acepta una fecha y comienza a las 00:00 UTC, por lo que incluye 15 horas y 30 minutos adicionales. Mantener ambas formas permite respetar el móvil sin reinterpretar el filtro calendario existente.
 
@@ -103,7 +103,7 @@ Solo unitarias backend con dobles existentes: controlador, guard y servicio. Las
 
 Al implementar: pnpm test, pnpm run build y pnpm run lint desde backend; git diff --check y comprobación de rutas modificadas desde raíz. Para esta revisión documental: comprobar coherencia, enlaces, diff y alcance sin ejecutar servicios ni pruebas de producto.
 
-Referencia actual: [GET /incidents/map](../../endpoint/get-incidents-map/README.md). Actualizar esa ficha al implementar; hasta entonces describe el contrato actual.
+Referencia actual: [GET /incidents/map](../../endpoint/get-incidents-map/README.md). La ficha se ha actualizado con el acceso ciudadano y los filtros implementados; el plan distingue verificación unitaria y despliegue.
 
 ## Migración futura del frontend: documentación para una issue posterior
 
