@@ -3,7 +3,6 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { Alert, type AlertButton, Linking, Platform } from 'react-native';
 
 import {
-  CATEGORY_REQUIRED_MESSAGE,
   DEVICE_LOCATION_DISABLED_MESSAGE,
   LOCATION_DISABLED_MESSAGE,
   LOCATION_PERMISSION_DENIED_MESSAGE,
@@ -310,13 +309,16 @@ describe('useIncidentLocationSubmit', () => {
   });
 
   describe('sin categoría', () => {
-    it('no envía la incidencia ni consulta la ubicación', async () => {
+    it('envía la incidencia con categoryId null', async () => {
       const params = buildParams({ categoryId: null });
       const { result } = await startSubmitAndWait(params);
 
-      expect(params.submitIncident).not.toHaveBeenCalled();
-      expect(mockedAreLocationServicesEnabled).not.toHaveBeenCalled();
-      expect(result.current.submitErrorMessage).toBe(CATEGORY_REQUIRED_MESSAGE);
+      expect(params.submitIncident).toHaveBeenCalledTimes(1);
+      expect(params.submitIncident).toHaveBeenCalledWith(
+        expect.objectContaining({ categoryId: null }),
+        expect.any(Array),
+      );
+      expect(result.current.submitErrorMessage).toBeNull();
     });
   });
 

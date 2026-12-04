@@ -55,7 +55,6 @@ export const LOCATION_PERMISSION_DENIED_MESSAGE =
   'No hay permiso de ubicación. Sin ubicación no se puede registrar la incidencia: concede el permiso en los Ajustes e inténtalo de nuevo.';
 export const LOCATION_UNAVAILABLE_MESSAGE =
   'No se pudo obtener tu ubicación y sin ella no se puede registrar la incidencia. Inténtalo de nuevo.';
-export const CATEGORY_REQUIRED_MESSAGE = 'Elige una categoría del catálogo para registrar la incidencia.';
 
 // Orquesta la resolución de ubicación (preferencia, servicios del dispositivo y
 // permisos) antes de registrar una incidencia. La ubicación es obligatoria: si
@@ -117,12 +116,12 @@ export function useIncidentLocationSubmit(
 
   // Envía la incidencia con las coordenadas resueltas y conserva el resultado
   // (incluido el estado de la subida de fotos) para la pantalla de confirmación.
-  const submitWithCoordinates = async (coordinates: LocationCoordinates, selectedCategoryId: string) => {
+  const submitWithCoordinates = async (coordinates: LocationCoordinates) => {
     const result = await submitIncident(
       {
         title,
         description,
-        categoryId: selectedCategoryId,
+        categoryId,
         latitude: coordinates.latitude,
         longitude: coordinates.longitude,
         accuracy: coordinates.accuracy,
@@ -142,11 +141,6 @@ export function useIncidentLocationSubmit(
   // los permisos. Si no se consigue, deja un mensaje explicando por qué no se
   // envía; nunca registra la incidencia sin coordenadas.
   const resolveLocationAndSubmit = async (): Promise<void> => {
-    if (categoryId == null) {
-      setSubmitErrorMessage(CATEGORY_REQUIRED_MESSAGE);
-      return;
-    }
-
     if (!isLocationEnabled) {
       setSubmitErrorMessage(LOCATION_DISABLED_MESSAGE);
       return;
@@ -171,7 +165,7 @@ export function useIncidentLocationSubmit(
       return;
     }
 
-    await submitWithCoordinates(coordinates, categoryId);
+    await submitWithCoordinates(coordinates);
   };
 
   // Punto de entrada del envío: ignora llamadas mientras haya un envío o una
