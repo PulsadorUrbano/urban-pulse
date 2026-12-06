@@ -76,7 +76,10 @@ Desde `context-service/`:
 | `corepack pnpm run build` | Genera el cliente Prisma (`prisma7.config.ts`) y compila la aplicación NestJS en `dist/`. |
 | `corepack pnpm run start` | Genera el cliente Prisma y arranca la API con Nest CLI. |
 | `corepack pnpm run start:dev` | Genera el cliente Prisma y arranca en modo observación (`--watch`). |
+| `corepack pnpm run start:debug` | Arranca la API en modo depuración con recarga. |
 | `corepack pnpm run start:prod` | Ejecuta la versión compilada (`node dist/main`). |
+| `corepack pnpm run ingest:source -- <args>` | Ejecuta la CLI de ingesta manual sobre el código compilado (`dist/cli/ingest.js`). |
+| `corepack pnpm run perf:baseline` | Ejecuta el benchmark de línea base con k6 (`perf/baseline.js`). |
 | `corepack pnpm run lint` | Ejecuta Oxlint con comprobación de tipos sobre `src/` y `test/`. |
 | `corepack pnpm test` | Ejecuta la suite de pruebas unitarias con Vitest (`**/*.spec.ts`). |
 | `corepack pnpm run test:watch` | Ejecuta Vitest en modo interactivo. |
@@ -84,6 +87,59 @@ Desde `context-service/`:
 | `corepack pnpm run test:e2e` | Ejecuta pruebas de integración/e2e definidas con `vitest.config.e2e.ts` (`**/*.e2e-spec.ts`). |
 | `corepack pnpm exec prisma generate --config prisma7.config.ts` | Regenera el cliente Prisma en `src/generated/prisma`. |
 | `corepack pnpm exec prisma migrate deploy --config prisma7.config.ts` | Aplica las migraciones pendientes en `context-db`. |
+
+### Ingesta manual desde CLI
+
+La CLI `src/cli/ingest.ts` permite lanzar ingestas bajo demanda sin levantar el servidor HTTP y desactivando automáticamente el planificador interno (`INGESTION_SCHEDULER_ENABLED=false`). Esto resulta necesario, entre otros casos, para cargar la fuente manual de padrón por barrios (`malaga_population`), cuyo `refresh_interval_seconds` es `null`.
+
+Compila el proyecto antes de ejecutar la CLI:
+
+```powershell
+corepack pnpm run build
+```
+
+Modos de ejecución desde `context-service/`:
+
+```powershell
+# Listar las 11 claves canonicas de fuentes
+corepack pnpm run ingest:source -- --list
+
+# Ingerir una fuente concreta (posicional o con --source)
+corepack pnpm run ingest:source -- malaga_population
+corepack pnpm run ingest:source -- --source malaga_population
+
+# Ingerir secuencialmente las 11 fuentes (incluida malaga_population)
+corepack pnpm run ingest:source -- --all
+
+# Ingerir unicamente las fuentes periodicas vencidas o sin carga previa
+corepack pnpm run ingest:source -- --overdue
+```
+
+La CLI devuelve código de salida `0` si todas las fuentes finalizan como `success` o `skipped` (o si no hay fuentes vencidas), y código `1` si alguna fuente falla o si los argumentos no son válidos.
+
+### Línea base de rendimiento con k6
+
+El script [`perf/baseline.js`](perf/baseline.js) mide la latencia y el *throughput* de `GET /health`, `GET /v1/sources` y `GET /v1/context` con k6, generando un informe Markdown en consola, `perf_baseline_resultados.md` y `perf_baseline_raw.json`.
+
+Ejecución con valores por defecto (`BASE_URL=http://127.0.0.1:3002`, `VUS=10`, `DURATION_S=30`, `GAP_S=5`, `LAT=36.7213`, `LON=-4.4214`, `RADIUS=250`):
+
+```powershell
+corepack pnpm run perf:baseline
+```
+
+Ejemplo personalizando parámetros desde PowerShell:
+
+```powershell
+$env:BASE_URL = "http://127.0.0.1:3002"
+$env:VUS = "10"
+$env:DURATION_S = "30"
+corepack pnpm run perf:baseline
+```
+
+Umbrales objetivo de calidad (RQ-4 / Q-2) aplicados por defecto en el script:
+
+- `GET /v1/context`: `p(95) < 200 ms` y `p(99) < 500 ms`.
+- Tasa global de peticiones fallidas (`http_req_failed`): `< 1%` (`rate < 0.01`).
 
 ## Variables de entorno
 

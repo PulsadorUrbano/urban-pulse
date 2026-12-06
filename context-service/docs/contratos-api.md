@@ -306,7 +306,42 @@ Todas las fuentes se inicializan en la tabla `data_source` mediante la migració
 
 ---
 
-## 3. Matriz de trazabilidad (Issues `#237`–`#244` y ADR 0010)
+## 3. Operación manual y línea base de rendimiento
+
+### 3.1. CLI de ingesta manual
+
+Para disparar ingestas bajo demanda (especialmente `malaga_population`, cuya frecuencia es `manual`) sin iniciar el servidor HTTP ni el planificador periódico (`INGESTION_SCHEDULER_ENABLED=false`), utiliza la CLI compilada en `dist/cli/ingest.js`:
+
+```powershell
+corepack pnpm run build
+corepack pnpm run ingest:source -- --list
+corepack pnpm run ingest:source -- malaga_population
+corepack pnpm run ingest:source -- --source malaga_population
+corepack pnpm run ingest:source -- --all
+corepack pnpm run ingest:source -- --overdue
+```
+
+- `--list`: imprime las 11 claves canónicas definidas en `ALL_SOURCE_KEYS`.
+- `<sourceKey>` o `--source <sourceKey>`: ejecuta la fuente indicada con `trigger = 'manual'`.
+- `--all`: ejecuta secuencialmente las 11 fuentes (incluida `malaga_population`) con `trigger = 'manual'`.
+- `--overdue`: delega en `IngestionOrchestratorService.runOverdueSources()` para ponerse al día con las fuentes periódicas vencidas.
+- Código de salida: `0` cuando todas las ejecuciones finalizan como `success` o `skipped`; `1` si alguna fuente falla o la invocación es inválida.
+
+### 3.2. Línea base de rendimiento con k6 (RQ-4 / Q-2)
+
+El script [`perf/baseline.js`](../perf/baseline.js) ejecuta escenarios secuenciales `constant-vus` contra `GET /health`, `GET /v1/sources` y `GET /v1/context?lat=...&lon=...&radius=...` validando el código HTTP `200` y la estructura JSON de cada respuesta:
+
+```powershell
+corepack pnpm run perf:baseline
+```
+
+- **Variables configurables:** `BASE_URL` (`http://127.0.0.1:3002`), `VUS` (`10`), `DURATION_S` (`30`), `GAP_S` (`5`), `LAT` (`36.7213`), `LON` (`-4.4214`), `RADIUS` (`250`).
+- **Umbrales objetivo (RQ-4 / Q-2):** `http_req_duration{endpoint:context}` con `p(95) < 200 ms` y `p(99) < 500 ms`; `http_req_failed` con `rate < 0.01`.
+- **Artefactos generados:** resumen en tabla Markdown por salida estándar, `perf_baseline_resultados.md` y volcado completo en `perf_baseline_raw.json`.
+
+---
+
+## 4. Matriz de trazabilidad (Issues `#237`–`#244` y ADR 0010)
 
 En el ámbito de la épica `#237` y el [ADR 0010](../../docs/adr/0010-microservicio-datos-externos.md) (derivados de `RF-4` y `RC-1` del [documento de diseño global](../../docs/disenyo/disenyo.md)), los requisitos del microservicio se estructuran en:
 
@@ -316,15 +351,16 @@ En el ámbito de la épica `#237` y el [ADR 0010](../../docs/adr/0010-microservi
 - **RQ-1**: Tolerancia a fallos, reintentos con *backoff*, bloqueo por fuente, reemplazo atómico y degradación controlada (`stale`).
 - **RQ-2**: Consultas espaciales y temporales eficientes en PostGIS (`EPSG:4326`, índices GiST y temporales, omisión por hash SHA-256).
 - **RQ-3**: Trazabilidad de ejecuciones (`ingestion_run`), privacidad demográfica (sin microdatos personales), retención configurable y atribución legal.
+- **RQ-4 / Q-2**: Latencia acotada en consultas de contexto (`p(95) < 200 ms`, `p(99) < 500 ms`) y tasa de error `< 1%`, verificable mediante línea base reproducible con k6.
 - **RC-2**: Independencia total de microservicio y base de datos (`context-service` y `context-db`), sin acoplamiento con `backend/` ni frontends.
 
 | Issue | Requisitos ADR 0010 | Alcance implementado | Módulos y ficheros clave | Pruebas unitarias asociadas |
 | --- | --- | --- | --- | --- |
-| `#237` | RF-1..RF-3, RQ-1..RQ-3, RC-2 | Épica Fase 1: microservicio independiente de contexto urbano y meteorológico con base propia y API de lectura. | Integración completa de `context-service/`, `docker-compose.yml` y documentación. | Toda la suite en `context-service/test/**/*.spec.ts`. |
+| `#237` | RF-1..RF-3, RQ-1..RQ-4, RC-2 | Épica Fase 1: microservicio independiente de contexto urbano y meteorológico con base propia y API de lectura. | Integración completa de `context-service/`, `docker-compose.yml` y documentación. | Toda la suite en `context-service/test/**/*.spec.ts`. |
 | `#238` | RF-3, RC-2 | Inicialización de `context-service` (NestJS, Prisma 7, Swagger, Dockerfile), contratos compartidos, Compose y `GET /health`. | `src/main.ts`, `src/app.module.ts`, `src/contracts/`, `src/prisma/`, `src/health/`, `Dockerfile`, `docker-compose.yml`. | `test/contracts/contracts.spec.ts`, `test/health/health.controller.spec.ts`. |
 | `#239` | RQ-2, RQ-3, RC-2 | Esquema PostGIS `EPSG:4326` de 9 tablas, índices GiST y temporales, y semilla de las 11 fuentes en `data_source`. | `prisma/schema.prisma`, `prisma/migrations/20261206000000_init_postgis_context/migration.sql`. | Validado mediante generación del cliente Prisma y pruebas de handlers/consultas. |
-| `#240` | RF-1, RQ-1, RQ-3 | Motor de ingesta reutilizable: descarga HTTP con reintentos, orquestador con bloqueo y registro en `ingestion_run`, planificador interno y *catch-up*. | `src/ingestion/http-download.service.ts`, `src/ingestion/ingestion-orchestrator.service.ts`, `src/ingestion/ingestion-scheduler.service.ts`, `src/ingestion/ingestion.module.ts`. | `test/ingestion/http-download.service.spec.ts`, `test/ingestion/ingestion-orchestrator.service.spec.ts`, `test/ingestion/ingestion-scheduler.service.spec.ts`. |
+| `#240` | RF-1, RQ-1, RQ-3 | Motor de ingesta reutilizable: descarga HTTP con reintentos, orquestador con bloqueo y registro en `ingestion_run`, planificador interno, *catch-up* y CLI manual. | `src/ingestion/http-download.service.ts`, `src/ingestion/ingestion-orchestrator.service.ts`, `src/ingestion/ingestion-scheduler.service.ts`, `src/ingestion/ingestion.module.ts`, `src/cli/ingest-cli.ts`, `src/cli/ingest.ts`. | `test/ingestion/http-download.service.spec.ts`, `test/ingestion/ingestion-orchestrator.service.spec.ts`, `test/ingestion/ingestion-scheduler.service.spec.ts`, `test/cli/ingest-cli.spec.ts`. |
 | `#241` | RF-1, RQ-1, RQ-2, RQ-3 | Ingesta territorial de Málaga: cartografía de barrios (`MultiPolygon` 2D) y padrón municipal agregado por barrio sin microdatos personales. | `src/sources/malaga-territorial/malaga-neighbourhoods.{handler,normalizer}.ts`, `src/sources/malaga-territorial/malaga-population.{handler,normalizer}.ts`, `src/sources/malaga-territorial/malaga-territorial.module.ts`. | `test/sources/malaga-territorial/malaga-neighbourhoods.spec.ts`, `test/sources/malaga-territorial/malaga-population.spec.ts`. |
 | `#242` | RF-1, RQ-1, RQ-2 | Ingesta urbana y de tráfico de Málaga: cortes de tráfico (fechas locales a UTC) y 5 fuentes de activos urbanos con reemplazo acotado por `source_key`. | `src/sources/malaga-urban/malaga-traffic.{handler,normalizer}.ts`, `src/sources/malaga-urban/malaga-urban-feature.{handlers,normalizer}.ts`, `src/sources/malaga-urban/malaga-geojson.utils.ts`, `src/sources/malaga-urban/malaga-urban.module.ts`. | `test/sources/malaga-urban/malaga-traffic.spec.ts`, `test/sources/malaga-urban/malaga-urban-features.spec.ts`. |
 | `#243` | RF-1, RQ-1, RQ-3 | Integración AEMET OpenData en dos pasos (`api_key`, ISO-8859-15/UTF-8, backoff 429): observación `6155A`, predicción `29067`, avisos CAP 1.2 `.tar.gz` área `61` y retención configurable. | `src/sources/aemet/aemet-client.service.ts`, `src/sources/aemet/aemet-observation.{handler,normalizer}.ts`, `src/sources/aemet/aemet-forecast.{handler,normalizer}.ts`, `src/sources/aemet/aemet-warning.{handler,normalizer}.ts`, `src/sources/aemet/aemet-tar.utils.ts`, `src/sources/aemet/aemet-retention.utils.ts`, `src/sources/aemet/aemet.module.ts`. | `test/sources/aemet/aemet-client.spec.ts`, `test/sources/aemet/aemet-observation.spec.ts`, `test/sources/aemet/aemet-forecast.spec.ts`, `test/sources/aemet/aemet-warning.spec.ts`. |
-| `#244` | RF-2, RF-3, RQ-2, RQ-3, RC-2 | API HTTP de solo lectura (`GET /v1/context` y `GET /v1/sources`), validación de parámetros y límites de Málaga, DTOs OpenAPI/Swagger, documentación técnica y de despliegue. | `src/context/context.controller.ts`, `src/context/context.service.ts`, `src/context/context-query.validator.ts`, `src/context/dto/context-response.dto.ts`, `src/context/context.module.ts`, `README.md`, `docs/contratos-api.md`, `docs/deployment.md`. | `test/context/context-query.validator.spec.ts`, `test/context/context.service.spec.ts`. |
+| `#244` | RF-2, RF-3, RQ-2, RQ-3, RQ-4, RC-2 | API HTTP de solo lectura (`GET /v1/context` y `GET /v1/sources`), validación de parámetros y límites de Málaga, DTOs OpenAPI/Swagger, línea base k6, documentación técnica y de despliegue. | `src/context/context.controller.ts`, `src/context/context.service.ts`, `src/context/context-query.validator.ts`, `src/context/dto/context-response.dto.ts`, `src/context/context.module.ts`, `perf/baseline.js`, `README.md`, `docs/contratos-api.md`, `docs/deployment.md`. | `test/context/context-query.validator.spec.ts`, `test/context/context.service.spec.ts`. |
