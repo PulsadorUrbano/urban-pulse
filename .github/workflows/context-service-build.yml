@@ -46,3 +46,53 @@ jobs:
         run: pnpm run lint
       - name: Ejecutar pruebas unitarias
         run: pnpm test
+
+  context-service-e2e:
+    name: Pruebas e2e contra PostGIS y build Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      context-db:
+        image: imresamu/postgis:16-3.5-bookworm
+        env:
+          POSTGRES_DB: urbanpulse_context_ci
+          POSTGRES_USER: context_user
+          POSTGRES_PASSWORD: context_pass
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U context_user -d urbanpulse_context_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: context-service
+    env:
+      DATABASE_URL: postgresql://context_user:context_pass@127.0.0.1:5433/urbanpulse_context_ci?schema=public
+      INGESTION_SCHEDULER_ENABLED: 'false'
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v6
+      - name: Preparar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: context-service/package.json
+          run_install: false
+      - name: Preparar Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: context-service/pnpm-lock.yaml
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+      - name: Generar Prisma y aplicar migraciones PostGIS
+        run: |
+          pnpm run build
+          pnpm exec prisma migrate deploy --config prisma7.config.ts
+      - name: Ejecutar pruebas e2e contra PostGIS
+        run: pnpm run test:e2e
+      - name: Verificar construccion de imagen Docker
+        working-directory: .
+        run: docker build -t urban-pulse-context-service:ci ./context-service
