@@ -96,7 +96,7 @@ export default function NewIncidentScreen() {
     setSelectedCategoryId(categoryId);
   };
 
-  // Deselecciona la categoría (es obligatoria: el envío se bloqueará sin ella).
+  // Deselecciona la categoría (es opcional: se puede enviar sin ella).
   const clearCategory = () => {
     setSelectedCategoryId(null);
   };
@@ -201,8 +201,8 @@ export default function NewIncidentScreen() {
           }}
           keyboardShouldPersistTaps="handled">
           <ThemedText type="small" themeColor="textSecondary">
-            Describe la incidencia urbana. El título, la categoría y la ubicación son
-            obligatorios; la descripción es opcional, aunque recomendable.
+            Describe la incidencia urbana. El título y la ubicación son obligatorios; la
+            categoría y la descripción son opcionales, aunque recomendables.
           </ThemedText>
 
           <ThemedView className="gap-2">

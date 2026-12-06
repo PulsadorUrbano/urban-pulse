@@ -252,8 +252,8 @@ async function attachImagesToCreatedIncident(
 }
 
 // Fallback: registra la incidencia en el mock (json-server) con JSON, con las
-// mismas reglas que el backend (categoría del catálogo y coordenadas
-// obligatorias). Las fotos se persisten después, igual que en el backend.
+// mismas reglas que el backend (coordenadas obligatorias y categoría opcional
+// del catálogo). Las fotos se persisten después, igual que en el backend.
 async function createIncidentOnMock(
   input: CreateIncidentInput,
   civicId: string,
@@ -323,7 +323,8 @@ function buildBackendIncidentPayload(input: CreateIncidentInput): BackendCreateI
   return {
     title: input.title.trim(),
     ...(trimmedDescription ? { description: trimmedDescription } : {}),
-    categoryId: input.categoryId,
+    // Sin categoría no se envía el campo: el backend guarda `null`.
+    ...(input.categoryId !== null ? { categoryId: input.categoryId } : {}),
     latitude: input.latitude,
     longitude: input.longitude,
     ...(input.accuracy != null ? { accuracy: input.accuracy } : {}),
