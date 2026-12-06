@@ -1,0 +1,48 @@
+name: Context Service - compilacion y pruebas
+
+on:
+  pull_request:
+    paths:
+      - 'context-service/**'
+      - '.github/workflows/context-service-build.yml'
+  push:
+    branches: [dev]
+    paths:
+      - 'context-service/**'
+      - '.github/workflows/context-service-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  context-service:
+    name: Compilar, analizar y probar context-service
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: context-service
+    env:
+      DATABASE_URL: postgresql://context_user:context_pass@localhost:5433/urbanpulse_context_ci?schema=public
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v6
+      - name: Preparar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: context-service/package.json
+          run_install: false
+      - name: Preparar Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: context-service/pnpm-lock.yaml
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+      - name: Generar Prisma y compilar
+        run: pnpm run build
+      - name: Analizar codigo y tipos
+        run: pnpm run lint
+      - name: Ejecutar pruebas unitarias
+        run: pnpm test
