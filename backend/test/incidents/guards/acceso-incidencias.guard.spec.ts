@@ -7,6 +7,7 @@ import { Reflector } from '@nestjs/core';
 import type { TokenPayloadVerificado } from '../../../src/auth/token-payload.js';
 import { profile_role } from '../../../src/generated/prisma/enums.js';
 import { AccesoIncidenciasGuard } from '../../../src/incidents/guards/acceso-incidencias.guard.js';
+import { MapaIncidenciasController } from '../../../src/incidents/controllers/mapa-incidencias.controller.js';
 import type { UsuarioIncidencias } from '../../../src/incidents/types/usuario-incidencias.js';
 import type { PrismaService } from '../../../src/prisma/prisma.service.js';
 
@@ -149,6 +150,36 @@ describe('Acceso a incidencias con identidad actual', () => {
     );
     expect(request.usuarioIncidencias).toBeUndefined();
   });
+
+  it.each(['civic', 'department', 'team', 'technician'] as const)(
+    'conserva el rol %s al autorizar el mapa con perfil ciudadano',
+    async (role) => {
+      prisma.user.findUnique.mockResolvedValue({
+        id,
+        role,
+        isActive: true,
+        citizen: { user_id: id },
+        departmentMembership: {
+          departmentId: id,
+          department: { isActive: true },
+        },
+        teamMemberships: [{ teamId: id, isTechnician: true }],
+      });
+      const roles = Reflect.getMetadata(
+        'rolesIncidencias',
+        Object.getOwnPropertyDescriptor(
+          MapaIncidenciasController.prototype,
+          'consultar',
+        )?.value,
+      ) as readonly profile_role[];
+      const { context, request } = contexto(roles);
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+      expect(request.usuarioIncidencias).toMatchObject({
+        role,
+        ciudadanoId: id,
+      });
+    },
+  );
 
   it('propaga el fallo de DB sin publicar una identidad', async () => {
     const error = new Error('DB no disponible');
