@@ -20,6 +20,7 @@ function resolvePort(): number {
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule);
+  app.enableShutdownHooks();
 
   const openApiConfig = new DocumentBuilder()
     .setTitle('Urban Pulse Context Service API')
@@ -27,6 +28,14 @@ async function bootstrap(): Promise<void> {
       'Microservicio de contexto urbano y meteorologico de Malaga (datos abiertos de Malaga y AEMET OpenData).',
     )
     .setVersion('1.0')
+    .addTag(
+      'Salud',
+      'Comprobacion de estado del servicio y conectividad con context-db (PostGIS).',
+    )
+    .addTag(
+      'Contexto',
+      'Consulta geoespacial de contexto urbano, poblacion, trafico, meteorologia y frescura de fuentes.',
+    )
     .build();
 
   const documentFactory = () => SwaggerModule.createDocument(app, openApiConfig);
