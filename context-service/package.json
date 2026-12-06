@@ -18,6 +18,8 @@
     "start:dev": "prisma generate --config prisma7.config.ts && nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "ingest:source": "node dist/cli/ingest.js",
+    "perf:baseline": "k6 run perf/baseline.js",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest",
