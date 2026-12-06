@@ -11,6 +11,7 @@ import {
   AlmacenamientoFotosS3Service,
   S3_CLIENT,
 } from './services/almacenamiento-fotos-s3.service.js';
+import { ContextoUrbanoService } from './services/contexto-urbano.service.js';
 import { FotosIncidenciaService } from './services/fotos-incidencia.service.js';
 import { MapaIncidenciasController } from './controllers/mapa-incidencias.controller.js';
 import { MapaIncidenciasService } from './services/mapa-incidencias.service.js';
@@ -27,6 +28,7 @@ import { MapaIncidenciasService } from './services/mapa-incidencias.service.js';
     CategoriesService,
     IncidentsService,
     AccesoIncidenciasGuard,
+    ContextoUrbanoService,
     FotosIncidenciaService,
     AlmacenamientoFotosS3Service,
     {
