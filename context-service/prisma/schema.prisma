@@ -7,3 +7,184 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model DataSource {
+  sourceKey              String         @id @map("source_key")
+  provider               String
+  name                   String
+  datasetUrl             String         @map("dataset_url")
+  attribution            String
+  license                String
+  refreshIntervalSeconds Int?           @map("refresh_interval_seconds")
+  enabled                Boolean        @default(true)
+  lastStatus             String?        @map("last_status")
+  lastSuccessAt          DateTime?      @map("last_success_at") @db.Timestamptz(3)
+  lastDataAsOf           DateTime?      @map("last_data_as_of") @db.Timestamptz(3)
+  lastContentHash        String?        @map("last_content_hash")
+  lastError              String?        @map("last_error")
+  createdAt              DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  runs                   IngestionRun[]
+
+  @@map("data_source")
+}
+
+model IngestionRun {
+  id             String     @id @default(uuid()) @db.Uuid
+  sourceKey      String     @map("source_key")
+  source         DataSource @relation(fields: [sourceKey], references: [sourceKey], onDelete: Cascade)
+  trigger        String
+  status         String
+  startedAt      DateTime   @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt     DateTime?  @map("finished_at") @db.Timestamptz(3)
+  durationMs     Int?       @map("duration_ms")
+  httpStatus     Int?       @map("http_status")
+  attempts       Int        @default(1)
+  contentHash    String?    @map("content_hash")
+  recordsRead    Int        @default(0) @map("records_read")
+  recordsWritten Int        @default(0) @map("records_written")
+  dataAsOf       DateTime?  @map("data_as_of") @db.Timestamptz(3)
+  errorMessage   String?    @map("error_message")
+
+  @@index([sourceKey, startedAt(sort: Desc)])
+  @@index([startedAt(sort: Desc)])
+  @@map("ingestion_run")
+}
+
+model Neighbourhood {
+  code         String                                  @id
+  name         String
+  districtCode String?                                 @map("district_code")
+  districtName String?                                 @map("district_name")
+  geom         Unsupported("geometry(MultiPolygon, 4326)")
+  dataAsOf     DateTime                                @map("data_as_of") @db.Timestamptz(3)
+  updatedAt    DateTime                                @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@map("neighbourhood")
+}
+
+model PopulationStat {
+  id                String   @id @default(uuid()) @db.Uuid
+  neighbourhoodCode String   @map("neighbourhood_code")
+  year              Int
+  totalPopulation   Int      @map("total_population")
+  menPopulation     Int?     @map("men_population")
+  womenPopulation   Int?     @map("women_population")
+  dataAsOf          DateTime @map("data_as_of") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([neighbourhoodCode, year])
+  @@index([neighbourhoodCode, year(sort: Desc)])
+  @@map("population_stat")
+}
+
+model UrbanFeature {
+  id          String                           @id @default(uuid()) @db.Uuid
+  sourceKey   String                           @map("source_key")
+  externalId  String                           @map("external_id")
+  featureType String                           @map("feature_type")
+  category    String
+  name        String?
+  address     String?
+  properties  Json?
+  geom        Unsupported("geometry(Point, 4326)")
+  dataAsOf    DateTime                         @map("data_as_of") @db.Timestamptz(3)
+  updatedAt   DateTime                         @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([sourceKey, externalId])
+  @@index([sourceKey])
+  @@index([featureType])
+  @@map("urban_feature")
+}
+
+model TrafficRestriction {
+  id              String                              @id @default(uuid()) @db.Uuid
+  externalId      String                              @unique @map("external_id")
+  title           String?
+  restrictionType String?                             @map("restriction_type")
+  affectation     String?
+  street          String?
+  schedule        String?
+  startsAt        DateTime?                           @map("starts_at") @db.Timestamptz(3)
+  endsAt          DateTime?                           @map("ends_at") @db.Timestamptz(3)
+  geom            Unsupported("geometry(Geometry, 4326)")
+  properties      Json?
+  dataAsOf        DateTime                            @map("data_as_of") @db.Timestamptz(3)
+  updatedAt       DateTime                            @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@index([startsAt, endsAt])
+  @@map("traffic_restriction")
+}
+
+model WeatherObservation {
+  id               String   @id @default(uuid()) @db.Uuid
+  stationId        String   @map("station_id")
+  stationName      String?  @map("station_name")
+  observedAt       DateTime @map("observed_at") @db.Timestamptz(3)
+  temperatureC     Float?   @map("temperature_c")
+  minTemperatureC  Float?   @map("min_temperature_c")
+  maxTemperatureC  Float?   @map("max_temperature_c")
+  humidityPct      Float?   @map("humidity_pct")
+  precipitationMm  Float?   @map("precipitation_mm")
+  windSpeedKmh     Float?   @map("wind_speed_kmh")
+  windGustKmh      Float?   @map("wind_gust_kmh")
+  windDirectionDeg Float?   @map("wind_direction_deg")
+  pressureHpa      Float?   @map("pressure_hpa")
+  rawPayload       Json?    @map("raw_payload")
+  ingestedAt       DateTime @default(now()) @map("ingested_at") @db.Timestamptz(3)
+
+  @@unique([stationId, observedAt])
+  @@index([stationId, observedAt(sort: Desc)])
+  @@map("weather_observation")
+}
+
+model WeatherForecast {
+  id                   String   @id @default(uuid()) @db.Uuid
+  municipalityCode     String   @map("municipality_code")
+  municipalityName     String?  @map("municipality_name")
+  issuedAt             DateTime @map("issued_at") @db.Timestamptz(3)
+  validFrom            DateTime @map("valid_from") @db.Timestamptz(3)
+  validTo              DateTime @map("valid_to") @db.Timestamptz(3)
+  temperatureC         Float?   @map("temperature_c")
+  feelsLikeC           Float?   @map("feels_like_c")
+  humidityPct          Float?   @map("humidity_pct")
+  precipitationMm      Float?   @map("precipitation_mm")
+  precipitationProbPct Float?   @map("precipitation_prob_pct")
+  windSpeedKmh         Float?   @map("wind_speed_kmh")
+  windDirection        String?  @map("wind_direction")
+  skyStateCode         String?  @map("sky_state_code")
+  skyStateDescription  String?  @map("sky_state_description")
+  rawPayload           Json?    @map("raw_payload")
+  ingestedAt           DateTime @default(now()) @map("ingested_at") @db.Timestamptz(3)
+
+  @@unique([municipalityCode, issuedAt, validFrom])
+  @@index([municipalityCode, validFrom, validTo])
+  @@index([issuedAt(sort: Desc)])
+  @@map("weather_forecast")
+}
+
+model WeatherWarning {
+  id            String                                   @id @default(uuid()) @db.Uuid
+  capIdentifier String                                   @map("cap_identifier")
+  areaCode      String                                   @map("area_code")
+  areaName      String?                                  @map("area_name")
+  event         String
+  severity      String
+  urgency       String?
+  certainty     String?
+  level         String?
+  headline      String?
+  description   String?
+  sentAt        DateTime                                 @map("sent_at") @db.Timestamptz(3)
+  effectiveAt   DateTime?                                @map("effective_at") @db.Timestamptz(3)
+  onsetAt       DateTime?                                @map("onset_at") @db.Timestamptz(3)
+  expiresAt     DateTime                                 @map("expires_at") @db.Timestamptz(3)
+  geom          Unsupported("geometry(MultiPolygon, 4326)")?
+  rawPayload    Json?                                    @map("raw_payload")
+  ingestedAt    DateTime                                 @default(now()) @map("ingested_at") @db.Timestamptz(3)
+
+  @@unique([capIdentifier, areaCode])
+  @@index([onsetAt, expiresAt])
+  @@index([expiresAt(sort: Desc)])
+  @@map("weather_warning")
+}
