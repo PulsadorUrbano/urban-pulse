@@ -11,6 +11,8 @@ La aplicación móvil incluye acceso, registro y pantallas para crear y consulta
 
 Consulta los README de [backend](backend/README.md), [web](frontend-web/README.md) y [móvil](frontend-mobile/README.md) para conocer el alcance y las instrucciones de cada módulo.
 
+El [microservicio de auditoría](audit-service/README.md) dispone de estructura NestJS, base PostgreSQL independiente, migraciones y comprobaciones de salud. Su infraestructura con RabbitMQ se activa mediante el perfil Compose `audit`; la producción/recepción de eventos y el dashboard se implementarán en las siguientes issues.
+
 ## Tecnologías
 
 | Tecnología | Uso |
@@ -22,6 +24,7 @@ Consulta los README de [backend](backend/README.md), [web](frontend-web/README.m
 | PostgreSQL y PostGIS | Base de datos relacional y geográfica definida en Compose. |
 | Prisma | Modelado de datos y acceso a PostgreSQL para autenticación. |
 | Docker Compose | Orquestación de base de datos, backend y panel web. |
+| RabbitMQ | Broker preparado para el futuro flujo de auditoría, dentro del perfil `audit`. |
 | Vitest y Jest | Pruebas de backend y web con Vitest; móvil con Jest. |
 
 ## Cómo ejecutar el proyecto
@@ -38,6 +41,10 @@ Con Docker y Docker Compose instalados, abre una terminal en la raíz del reposi
 
 Con el backend de Compose en marcha, sigue el [README de la aplicación móvil](frontend-mobile/README.md) para configurar la conexión e iniciar Expo. Si usas un teléfono, conéctalo a la misma red Wi-Fi que el ordenador y escanea el código QR con Expo Go.
 
+### Infraestructura de auditoría
+
+Completa las variables de auditoría de `.env.example` en tu `.env` local y sigue el [arranque de auditoría](docs/deployment.md#auditoría-opcional). Desde la raíz, `docker compose --profile audit up -d --build --wait audit-service` construye el servicio, inicia su base y RabbitMQ y aplica la migración antes de servir. No necesita iniciar el backend ni modificar su base.
+
 ## Repositorio y guías
 
 | Ruta | Contenido |
@@ -47,6 +54,7 @@ Con el backend de Compose en marcha, sigue el [README de la aplicación móvil](
 | [docs/development.md](docs/development.md) | Preparación del entorno y flujos locales. |
 | [docs/deployment.md](docs/deployment.md) | Infraestructura y operación con Compose. |
 | [backend/](backend/README.md) | API, configuración, contratos y comprobaciones. |
+| [audit-service/](audit-service/README.md) | Servicio independiente de auditoría, migraciones y salud. |
 | [frontend-web/](frontend-web/README.md) | Instalación, scripts y estado del panel web. |
 | [frontend-mobile/](frontend-mobile/README.md) | Expo, dispositivos, navegación y limitaciones. |
 | [database/diagram.dbml](database/diagram.dbml) | Modelo de datos de referencia. |

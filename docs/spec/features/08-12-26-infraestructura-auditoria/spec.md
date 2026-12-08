@@ -5,7 +5,7 @@
 - Modelo de IA que creó la especificación: GPT-6; identificador exacto de la variante no disponible.
 
 - Última actualización: 2026-12-08.
-- Estado: aprobado por Artina el 2026-12-08. #247 y #248 guardadas; #249 implementada con esquema, cliente, compilación, tipos, lint y 39 pruebas correctos. Migración real e infraestructura pendientes de Compose; el motor Docker devuelve acceso denegado desde el entorno del asistente.
+- Estado: implementado y verificado para el alcance de #246. Spec y plan aprobados por Artina; 39 pruebas, tipos, lint, compilación y esquema correctos. Verificación real de infraestructura ejecutada por Artina el 2026-12-08: construcción, migraciones, unicidad, solo adición, salud, recuperación y persistencia correctas.
 - Rama: `feature/infraestructura-auditoria`, creada desde `dev` en `9fbbc59`.
 - Issue: [#246](https://github.com/PulsadorUrbano/urban-pulse/issues/246).
 - Plan: [Plan de implementación](plan.md).
@@ -97,11 +97,14 @@ El error de preparación usa `ServiceUnavailableException` y el mensaje `La base
 ### Infraestructura y arranque (#250)
 
 - Añadir `audit-service`, `audit-db` y `rabbitmq` a Compose, conservando el arranque existente.
+- Se utiliza el perfil opcional `audit`: el arranque existente no requiere las nuevas variables. Una tarea `audit-migrate` aplica las migraciones antes de iniciar la API; utiliza el target `migrator`, separado del target `runtime` de producción. Ambos ejecutan con usuario `node`.
 - Base y broker con credenciales explícitas y volúmenes propios. Auditoría utilizará su propia URL de base; no compartirá las credenciales de la base principal.
 - PostgreSQL y RabbitMQ accesibles por la red de Compose; publicar puertos locales solo cuando sean necesarios y enlazarlos a `127.0.0.1`. El puerto del servicio será configurable para evitar colisiones.
 - Dockerfile de varias etapas, instalación reproducible desde lockfile y ejecución del código compilado. Incluir todos los archivos necesarios para Prisma y las migraciones.
 - Definir healthchecks reales y orden de arranque; comprobar la preparación de la base antes de aplicar migraciones. Documentar un procedimiento explícito y repetible.
 - Actualizar `.env.example`, README y guía de desarrollo/despliegue solo donde cambie el procedimiento. No incluir secretos ni sustituir `.env` del usuario.
+- Puertos locales predeterminados: auditoría 3010 (interno 3001), PostgreSQL 5433, AMQP 5672 y administración del broker 15672, todos enlazados a `127.0.0.1`. Volúmenes `audit_pgdata` y `rabbitmq_data`; hostname estable del broker. URL de auditoría explícita, coherente con sus credenciales y con caracteres reservados codificados.
+- `npm run verify:infra` ejecuta la verificación en el proyecto separado `urbanpulse-audit-verificacion`, con credenciales, puertos y volúmenes de prueba propios. Comprueba migraciones, unicidad, solo adición, caída/recuperación y persistencia sin tocar la base principal ni borrar volúmenes.
 
 ## Criterios de aceptación
 

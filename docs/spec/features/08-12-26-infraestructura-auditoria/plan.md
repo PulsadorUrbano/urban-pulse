@@ -9,7 +9,7 @@
 - Especificación: [Contrato y criterios](spec.md).
 - Issue: [#246](https://github.com/PulsadorUrbano/urban-pulse/issues/246).
 - Rama: `feature/infraestructura-auditoria`.
-- Estado: spec y plan aprobados por Artina el 2026-12-08. #247 en `622988e`, #248 en `3b63d1b`; #249 implementada y preparada para commit. Tarea 4 pendiente.
+- Estado: implementado y verificado para #246. #247 en `622988e`, #248 en `3b63d1b`, #249 en `cf5094f`; #250 incluida en el commit de esta entrega. Rama preparada para PR hacia `dev`.
 
 ## Restricciones generales
 
@@ -44,6 +44,7 @@ Rutas relativas a la raíz del repositorio. Los nombres internos del modelo y m�
 | Crear | audit-service/prisma/schema.prisma, prisma/migrations/ y prisma7.config.ts | Modelo y migraciones de la base independiente. |
 | Crear | audit-service/src/ y pruebas de persistencia/salud | Conexión, cierre ordenado y preparación de la base. |
 | Crear | audit-service/Dockerfile y .dockerignore | Construcción y ejecución del contenedor. |
+| Crear | audit-service/scripts/verificar-infraestructura.mjs | Verificación real en proyecto Compose de prueba separado. |
 | Crear | audit-service/.gitignore, .env.example y README.md | Exclusiones, configuración y uso del servicio. |
 | Modificar | docker-compose.yml y .env.example | Servicios, volúmenes, red y variables de infraestructura. |
 | Modificar según proceda | README.md, docs/development.md y docs/deployment.md | Arranque y migraciones locales. |
@@ -105,27 +106,28 @@ Rutas relativas a la raíz del repositorio. Los nombres internos del modelo y m�
 - [x] Preparar generación de cliente y comando de migración, conexión diferida y desconexión al cerrar.
 - [x] Añadir salud de preparación que consulte la base con un tiempo de espera de dos segundos y responda `503` ante fallo.
 - [x] Validar esquema y generación, ejecutar pruebas pertinentes, lint y build. 39 pruebas correctas en cinco suites, tipos y lint correctos, build correcto. SQL estructural contrastado con `prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script`.
-- [ ] Verificar migración inicial y repetida, persistencia de datos representativos y rechazo de UUID de evento duplicado sobre una base aislada. Si depende de Compose de #250, registrar expresamente esa verificación pendiente antes del commit.
-- [x] Registrar evidencias y preparar commit del asistente. Pruebas sobre PostgreSQL real diferidas a #250 por acceso denegado al motor Docker; no se consideran superadas.
+- [x] Verificar migración inicial y repetida, persistencia de datos representativos y rechazo de UUID de evento duplicado sobre una base aislada. Completado en la verificación real de #250 ejecutada por Artina; también rechaza versión repetida e impide UPDATE/DELETE/TRUNCATE.
+- [x] Registrar evidencias y realizar commit del asistente `cf5094f`. Pruebas sobre PostgreSQL real inicialmente diferidas a #250 y después superadas desde la terminal de Artina.
 
 **Commit propuesto:** `feat: añadir el modelo y las migraciones de auditoría (#249)`.
 
 ## Tarea 4: infraestructura en Docker Compose (#250)
 
-**Archivos:** `audit-service/Dockerfile`, `.dockerignore`, `docker-compose.yml`, `.env.example`, README raíz y del servicio, `docs/development.md` y `docs/deployment.md` según lo necesario.
+**Archivos:** `audit-service/Dockerfile`, `.dockerignore`, `scripts/verificar-infraestructura.mjs`, script `verify:infra`, `docker-compose.yml`, `.env.example`, README raíz y del servicio, `docs/development.md` y `docs/deployment.md`.
 
 **Interfaces:** servicios `audit-service`, `audit-db` y `rabbitmq`, variables de entorno y procedimiento de migración/arranque.
 
 **Criterios cubiertos:** 3, 5, 6 y 7.
 
-- [ ] Construir imagen reproducible con archivos de ejecución, cliente Prisma y migraciones.
-- [ ] Añadir base, broker y servicio; credenciales independientes, red, volúmenes y healthchecks.
-- [ ] Documentar configuración y secuencia de arranque/migración, incluyendo ejecución fuera de Docker cuando proceda.
-- [ ] Validar Compose sin mostrar valores de secretos y construir el servicio.
-- [ ] Arrancar infraestructura de auditoría y aplicar migraciones; completar las comprobaciones pendientes de #249.
-- [ ] Comprobar salud, indisponibilidad de base y recuperación; verificar persistencia tras reiniciar sin borrar volúmenes.
-- [ ] Confirmar que no se han modificado datos ni requisitos de arranque de los servicios existentes.
-- [ ] Registrar evidencias, revisar diff y parar para el commit de Artina.
+- [x] Definir Dockerfile reproducible con cliente Prisma compilado, dependencias de producción y target de migración separado. Ambas imágenes construidas correctamente en la primera ejecución real de Artina.
+- [x] Añadir base, broker y servicio; credenciales independientes, red, volúmenes y healthchecks. Perfil `audit` para preservar el arranque existente.
+- [x] Documentar configuración y secuencia de arranque/migración, incluyendo ejecución fuera de Docker cuando proceda.
+- [x] Validar Compose sin mostrar valores de secretos: `docker compose config --quiet` y `docker compose --profile audit config --quiet` correctos. Script de infraestructura válido según `node --check`.
+- [x] Construir las imágenes mediante la prueba real de infraestructura. Salida de Artina: targets `runtime` y `migrator` construidos, base y broker saludables, migrador finaliza correctamente y API saludable.
+- [x] Arrancar infraestructura de auditoría y aplicar migraciones; completar las comprobaciones pendientes de #249. Ejecución completa de Artina tras añadir `-T`: migración ya aplicada sin pendientes, duplicados y solo adición correctos.
+- [x] Comprobar salud, indisponibilidad de base y recuperación; verificar persistencia tras reiniciar sin borrar volúmenes. Salud/preparación correctas; base detenida produce readiness 503 con proceso vivo, recupera sin reiniciar API y conserva el evento. Vhost de prueba del broker conservado tras reinicio.
+- [x] Confirmar que no se han modificado datos ni requisitos de arranque de los servicios existentes. Comparados los objetos Compose normalizados de `database`, `backend` y `frontend-web` contra `3b63d1b`: idénticos. No se han ejecutado operaciones sobre sus bases.
+- [x] Registrar evidencias, revisar diff y preparar el commit autorizado de #250, incluyendo la corrección TTY y este cierre.
 
 **Commit propuesto:** `build: integrar la infraestructura de auditoría en compose (#250)`.
 
@@ -136,39 +138,40 @@ Ejecutar los comandos del servicio desde `audit-service/` y los de Git/Compose d
 | Comprobación | Comando o procedimiento previsto | Resultado real |
 | --- | --- | --- |
 | Contratos | Revisión de ejemplos, campos, operaciones y enlaces | Correcto para #247: tres bloques JSON válidos, enlaces locales existentes y revisión frente a código/fichas en `9fbbc59` |
-| Unitarias | `pnpm test` | #248: 25 pruebas correctas en tres suites, ejecutadas mediante `npm run test` sobre dependencias instaladas con pnpm |
-| Tipos | `pnpm run typecheck` | #248: correcto mediante `npm run typecheck` |
-| Lint | `pnpm run lint` | #248: sin errores ni avisos mediante `npm run lint` |
-| Build | `pnpm run build` | #248: correcto mediante `npm run build`; genera `dist/main.js` |
-| Arranque compilado | `node dist/main.js`, `PORT=43198`, `NODE_ENV=test` | Nest inicializa módulos, registra GET /health y confirma arranque. Proceso detenido al terminar; petición HTTP desde el entorno bloqueada por permisos de socket |
-| Esquema | `pnpm exec prisma validate --config prisma7.config.ts` | Pendiente |
-| Migraciones | Despliegue inicial y repetido sobre base aislada | Pendiente |
-| Unicidad | Intento de insertar dos eventos con el mismo `eventId` | Pendiente |
-| Compose | `docker compose config --quiet` y construcción del servicio | Pendiente |
-| Salud y persistencia | Arranque, fallo/recuperación de base y reinicio sin borrar volúmenes | Pendiente |
-| Diff | `git diff --check` | Sin errores en #247; archivos nuevos revisados además directamente para comprobar enlaces y espacios finales |
+| Unitarias | `pnpm test` | #249: 39 pruebas correctas en cinco suites, ejecutadas mediante `npm run test` sobre dependencias instaladas con pnpm |
+| Tipos | `pnpm run typecheck` | #249: correcto mediante `npm run typecheck` |
+| Lint | `pnpm run lint` | #249: sin errores ni avisos mediante `npm run lint` |
+| Build | `pnpm run build` | #249: correcto mediante `npm run build`; cliente compilado importado, construido y cerrado correctamente sin conexión |
+| Arranque compilado | #248: `node dist/main.js`; #249: contexto Nest compilado con URL de prueba y conexión diferida | #248: servidor arranca. #249: módulos e inyección de persistencia/preparación correctos, salud devuelve ok y contexto cierra sin conexión. HTTP del anfitrión bloqueado por permisos de socket |
+| Esquema | `pnpm exec prisma validate --config prisma7.config.ts` | Correcto en #249, generación correcta y estructura SQL contrastada con migrate diff |
+| Migraciones | Despliegue inicial y repetido sobre base aislada | Correcto en las salidas de Artina: inicial aplicada y segunda ejecución con `No pending migrations to apply` |
+| Unicidad y solo adición | Inserciones duplicadas y UPDATE/DELETE/TRUNCATE | Correcto: UUID repetido y pareja incidencia/versión repetida rechazados; modificación, borrado y truncado impedidos |
+| Compose | `docker compose config --quiet` con y sin perfil `audit` | Correcto; Artina confirma construcción y arranque real de las imágenes, base, broker y API saludables |
+| Script de verificación | `node --check audit-service/scripts/verificar-infraestructura.mjs` y `npm run verify:infra` | Sintaxis correcta; recorrido completo superado por Artina el 2026-12-08. Primera ejecución detectó TTY; corregido con `-T`. Contenedores/red retirados al finalizar, volúmenes conservados |
+| Salud y persistencia | Arranque, fallo/recuperación de base y reinicio sin borrar volúmenes | Correcto: HTTP 200/503 según disponibilidad, recuperación sin reiniciar API, evento conservado y vhost del broker conservado tras reinicio |
+| Diff y documentación | `git diff --check`, comprobación de enlaces y comparación de Compose | Sin errores; enlaces locales correctos en seis documentos y tres servicios existentes idénticos al baseline |
 
-- [ ] Comprobar los siete criterios del spec y registrar limitaciones pendientes.
-- [ ] Ejecutar las comprobaciones finales pertinentes del servicio y `git diff --check`.
-- [ ] Confirmar los commits realizados por Artina y que el árbol de trabajo está limpio.
-- [ ] Indicar a Artina que ya puede subir la rama y abrir una única PR hacia `dev`.
-- [ ] Entregar título y descripción detallada con alcance final, referencia a #246 y sus cuatro subissues, validación ejecutada y pendientes reales.
+- [x] Comprobar los siete criterios del spec y registrar límites del alcance.
+- [x] Ejecutar las comprobaciones pertinentes del servicio y `git diff --check`; no repetir suites tras cambios exclusivamente documentales.
+- [x] Confirmar commits previos y preparar únicamente archivos de #250 para el commit final; comprobar árbol limpio después de guardarlo.
+- [x] Preparar para Artina el comando para subir la rama y abrir una única PR hacia `dev`.
+- [x] Preparar título y descripción detallada con alcance final, referencia a #246 y sus cuatro subissues, validación ejecutada y límites reales.
 
 ## Confirmación de implementación
 
-- Estado final: implementación parcial de #246; contrato #247 y estructura #248 completados, persistencia e infraestructura pendientes. Verificación HTTP real pendiente por permisos de red del entorno.
+- Estado final: implementado y verificado para el alcance de #246; cuatro subissues completadas.
 - Fecha de revisión: 2026-12-08.
-- Resultado entregado: contratos, estructura del servicio y persistencia independiente con migración versionada, configuración validada, salud/preparación, cierre ordenado, documentación y pruebas unitarias. Compose y validación real de PostgreSQL pendientes.
+- Resultado entregado: contratos, estructura, modelo y migración, salud/preparación, Dockerfile, Compose opcional, script de verificación y documentación. Prueba real completa superada desde la terminal de Artina según su salida adjunta; no quedan verificaciones pendientes dentro de esta issue.
 
 | Criterio de aceptación | Evidencia concreta | Resultado |
 | --- | --- | --- |
 | 1. Contratos completos y coherentes | `docs/auditoria/contratos.md`: inventario, evento v1, ejemplos y consultas futuras; enlaces y JSON comprobados | Cumplido en documentación; comportamiento pendiente de implementar |
-| 2. Arranque, configuración y salud | 25 pruebas correctas, tipos/lint/build correctos y arranque del código compilado confirmado | Implementado; respuesta HTTP en vivo pendiente por bloqueo de sockets |
-| 3. Migraciones reproducibles y unicidad | Base aislada y reejecución de migraciones | Pendiente |
-| 4. Modelo independiente y consultable | Esquema, restricciones e índices | Pendiente |
-| 5. Infraestructura con salud y persistencia | Recorrido local con Compose | Pendiente |
-| 6. Procedimiento reproducible documentado | README y guías actualizadas | Pendiente |
-| 7. Alcance conservado | Revisión del diff | Pendiente |
+| 2. Arranque, configuración y salud | 39 pruebas, tipos/lint/build y contexto Nest correctos; salud real y caída/recuperación correctas | Cumplido |
+| 3. Migraciones reproducibles y unicidad | Base aislada, reaplicación sin pendientes y rechazos de duplicados | Cumplido |
+| 4. Modelo independiente y consultable | Esquema, restricciones e índices validados; SQL real de unicidad y solo adición correcto, sin relaciones externas | Cumplido |
+| 5. Infraestructura con salud y persistencia | Recorrido completo con Compose, base/broker saludables y datos conservados | Cumplido |
+| 6. Procedimiento reproducible documentado | README, guías y script utilizados durante el recorrido real | Cumplido |
+| 7. Alcance conservado | Diff y comparación normalizada de los servicios Compose existentes | Cumplido; sin cambios de lógica de negocio, frontends o datos principales |
 
 | Preparación | Resultado |
 | --- | --- |
@@ -179,5 +182,7 @@ Ejecutar los comandos del servicio desde `audit-service/` y los de Git/Compose d
 - Decisiones y desviaciones: se seguirá inicialmente un commit por subissue; se propondrá dividirlo si aparece trabajo independiente o demasiado amplio.
 - Decisiones de #247: un evento por operación confirmada; asignación incluye su efecto de estado; fotos forman parte del inventario; operaciones aceptadas sin diferencia de valores se conservan; identidad automática explícita; historial por clave sin prometer instantánea ante entregas tardías; agregados limitados a 366 días.
 - Decisiones de #248: usar validación pura y `dotenv`, sin añadir una biblioteca de configuración para dos variables; puerto 3001; salud sin dependencias externas. Consultadas las referencias oficiales de [arranque Nest](https://docs.nestjs.com/first-steps), [ciclo de vida](https://docs.nestjs.com/fundamentals/lifecycle-events) y [configuración Vitest](https://vitest.dev/config/); no hay herramienta Context7 disponible en esta sesión.
-- Limitaciones y pendientes: instalación inicial resuelta por Artina mediante npx. Los scripts se ejecutaron con `npm run`, sin instalar con npm ni crear package-lock.json. Un intento adicional de instalación congelada/offline quedó bloqueado por permisos al enlazar el proyecto al store de pnpm del entorno; no se acredita reinstalación congelada. El arranque compilado funciona, pero la petición HTTP de verificación falla con acceso al socket no permitido; la respuesta se comprueba unitariamente. Esperar al commit de #248 antes de #249. Productor, consumidor, rol auditor y autenticación interna siguen pendientes de sus issues.
-- Commits del asistente: autorizados para #249 y #250; push pendiente de indicación de Artina.
+- Decisiones de #249: URL independiente obligatoria, conexión diferida, readiness con consulta acotada y trigger de solo adición. Prisma CLI permanece como dependencia de desarrollo y se ejecuta en una imagen de migración separada. Referencias: [generador Prisma 7](https://www.prisma.io/docs/orm/v7/prisma-schema/overview/generators), [configuración](https://www.prisma.io/docs/orm/v7/reference/prisma-config-reference) y [pool](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/databases-connections/connection-pool).
+- Decisiones de #250: perfil opcional `audit`, migración antes de servir, puertos solo locales y proyecto de prueba aislado. Consultados los contratos oficiales de [orden de arranque](https://docs.docker.com/compose/how-tos/startup-order/), [perfiles](https://docs.docker.com/compose/how-tos/profiles/) e [imagen RabbitMQ](https://hub.docker.com/_/rabbitmq).
+- Limitaciones y pendientes: instalaciones realizadas por Artina mediante npx; scripts ejecutados con `npm run`, sin instalar con npm ni crear package-lock.json. Docker sigue restringido desde el asistente, por lo que la evidencia real procede de la ejecución y salida aportadas por Artina. La verificación cubre infraestructura y persistencia, no entrega de eventos: productor, consumidor, rol auditor, consultas, autenticación interna y dashboard corresponden a las siguientes issues. No se demuestra persistencia de mensajes ni rendimiento productivo.
+- Commits del asistente: #249 en `cf5094f`; #250 en el commit que incluye este cierre. No se ha hecho push.

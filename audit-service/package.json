@@ -21,7 +21,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "verify:infra": "node scripts/verificar-infraestructura.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

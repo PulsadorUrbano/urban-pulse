@@ -66,4 +66,12 @@ La migración impone identidad única de evento y de pareja incidencia/versión,
 | `pnpm run lint` | Analizar código y pruebas con Oxlint |
 | `pnpm test` | Pruebas unitarias sin servicios externos |
 
-Las pruebas viven en `test/`, separadas por funcionalidad. Verifican configuración, salud, tiempos de espera, conexión y cierre con dobles; no abren puertos ni requieren Docker. Genera el cliente con `pnpm run prisma:generate` antes de pruebas o tipos tras una instalación limpia. Dockerfile y Compose corresponden a #250.
+Las pruebas viven en `test/`, separadas por funcionalidad. Verifican configuración, salud, tiempos de espera, conexión y cierre con dobles; no abren puertos ni requieren Docker. Genera el cliente con `pnpm run prisma:generate` antes de pruebas o tipos tras una instalación limpia.
+
+## Docker Compose
+
+La [guía de despliegue](../docs/deployment.md#auditoría-opcional) describe las variables y el perfil `audit`. El Dockerfile separa la imagen de migración (con Prisma CLI) de la imagen de ejecución (solo producción). No copia `.env`, dependencias del host ni clientes generados locales a la construcción.
+
+Desde la raíz, `docker compose --profile audit up -d --build --wait audit-service` prepara base y broker, aplica las migraciones y arranca la API. La URL de ejemplo local pasa a `http://127.0.0.1:3010/health`; el puerto publicado es configurable con `AUDIT_PORT`.
+
+Desde esta carpeta, `npm run verify:infra` comprueba la infraestructura real en el proyecto separado `urbanpulse-audit-verificacion`, con sus propios datos y credenciales de prueba. Verifica reaplicación de migraciones, eventos duplicados, inmutabilidad, salud, caída/recuperación y persistencia. Retira sus contenedores al terminar y conserva los volúmenes. Requiere Docker accesible y los puertos 43190, 54330, 56730 y 15673 disponibles; no escribe en la base principal ni modifica `.env`.
