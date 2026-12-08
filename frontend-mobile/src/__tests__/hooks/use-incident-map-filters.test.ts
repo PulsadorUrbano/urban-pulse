@@ -232,6 +232,50 @@ describe('useIncidentMapFilters', () => {
     ]);
   });
 
+  it('selectSingleCategory sustituye la selección por una sola categoría', async () => {
+    const { result } = await renderHook(() => useIncidentMapFilters(incidentsFixture, REFERENCE_NOW));
+
+    await act(() => {
+      result.current.toggleCategory('cat-road');
+      result.current.toggleCategory('cat-light');
+    });
+    await act(() => {
+      result.current.selectSingleCategory('cat-light');
+    });
+
+    expect(result.current.categoryIds).toEqual(['cat-light']);
+    expect(idsOf(result.current.filteredIncidents)).toEqual(['recent-light']);
+  });
+
+  it('selectSingleCategory(null) deja sin categorías', async () => {
+    const { result } = await renderHook(() => useIncidentMapFilters(incidentsFixture, REFERENCE_NOW));
+
+    await act(() => {
+      result.current.selectSingleCategory('cat-road');
+    });
+    await act(() => {
+      result.current.selectSingleCategory(null);
+    });
+
+    expect(result.current.categoryIds).toEqual([]);
+  });
+
+  it('clearFilters quita la antigüedad y las categorías', async () => {
+    const { result } = await renderHook(() => useIncidentMapFilters(incidentsFixture, REFERENCE_NOW));
+
+    await act(() => {
+      result.current.setAge('7d');
+      result.current.toggleCategory('cat-road');
+    });
+    await act(() => {
+      result.current.clearFilters();
+    });
+
+    expect(result.current.age).toBe('all');
+    expect(result.current.categoryIds).toEqual([]);
+    expect(idsOf(result.current.filteredIncidents)).toEqual(unresolvedIncidentIds);
+  });
+
   it('con una categoría seleccionada excluye las incidencias sin categoryId', async () => {
     const { result } = await renderHook(() => useIncidentMapFilters(incidentsFixture, REFERENCE_NOW));
 
