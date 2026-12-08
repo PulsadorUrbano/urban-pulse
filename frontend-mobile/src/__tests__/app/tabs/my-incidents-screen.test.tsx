@@ -231,6 +231,11 @@ describe('MyIncidentsScreen (tab Mis incidencias)', () => {
     await renderMyIncidentsScreen();
 
     expect(screen.getByText(EMPTY_STATE_TEXT)).toBeOnTheScreen();
+    // El estado vacío va dentro de una tarjeta del tema
+    expect(screen.getByTestId('my-incidents-empty-state')).toHaveProp(
+      'className',
+      expect.stringContaining('bg-surface'),
+    );
   });
 
   it('al pulsar un item navega con router.push una vez al detalle de esa incidencia', async () => {
