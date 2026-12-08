@@ -9,7 +9,7 @@
 - Especificación: [Contrato y criterios](spec.md).
 - Issue: [#246](https://github.com/PulsadorUrbano/urban-pulse/issues/246).
 - Rama: `feature/infraestructura-auditoria`.
-- Estado: spec y plan aprobados por Artina el 2026-12-08. #247 guardada en `622988e`; #248 implementada y pendiente del commit de Artina. Tareas 3 y 4 no iniciadas.
+- Estado: spec y plan aprobados por Artina el 2026-12-08. #247 en `622988e`, #248 en `3b63d1b`; #249 implementada y preparada para commit. Tarea 4 pendiente.
 
 ## Restricciones generales
 
@@ -17,7 +17,7 @@
 - Código propio y documentación en español, sin emojis. Conservar identificadores de contratos públicos y dependencias; TypeScript estricto, ESM e imports relativos con `.js`.
 - No modificar datos ni migraciones de la base principal. Utilizar una base de prueba independiente para verificar persistencia.
 - Mantener credenciales fuera de Git y de las salidas de comprobación; no sustituir el `.env` del usuario.
-- Artina realizará los commits y el push. Parar al terminar cada subissue; proponer varios commits si el tamaño o la independencia de los cambios lo justifican.
+- Artina realizó los commits de #247 y #248 y autoriza al asistente a realizar los restantes commits de esta PR. Mantener un commit por subissue y no hacer push sin indicación.
 - Registrar comprobaciones reales y pendientes en este documento, sin presentar infraestructura preparada como auditoría funcional.
 
 ## Focos de revisión
@@ -88,7 +88,7 @@ Rutas relativas a la raíz del repositorio. Los nombres internos del modelo y m�
 - [x] Implementar salud del proceso y cierre ordenado; dejar la preparación de base para #249. Pruebas de `/health`, hooks de cierre y limpieza si falla `listen` correctas. El código compilado arranca y registra la ruta `/health`.
 - [x] Probar configuración válida/inválida y salud; ejecutar lint y compilación. 25 pruebas en tres suites, tipos y build correctos; lint sin errores ni avisos después de corregir dos referencias a métodos en el doble de arranque.
 - [x] Registrar resultados, revisar diff y parar para el commit de Artina.
-- [ ] Recibir confirmación del commit de #248 antes de empezar #249.
+- [x] Confirmar commit de #248: `3b63d1b`. Artina autoriza al asistente a realizar los commits de #249 y #250.
 
 **Commit propuesto:** `feat: crear la base del microservicio de auditoría (#248)`.
 
@@ -100,13 +100,13 @@ Rutas relativas a la raíz del repositorio. Los nombres internos del modelo y m�
 
 **Criterios cubiertos:** 3, 4, 6 y 7.
 
-- [ ] Traducir #247 al modelo persistente: tipos, UUID, actor, fechas, versiones y JSONB sin relaciones externas.
-- [ ] Añadir unicidad por evento y por pareja incidencia/versión e índices compatibles con filtros y orden de paginación.
-- [ ] Preparar generación de cliente y comando de migración, conexión y desconexión.
-- [ ] Añadir salud de preparación que consulte la base con un tiempo de espera acotado y responda `503` ante fallo.
-- [ ] Validar esquema y generación, ejecutar pruebas pertinentes, lint y build.
+- [x] Traducir #247 al modelo persistente: tipos, UUID, actor, fechas, versiones y JSONB sin relaciones externas.
+- [x] Añadir unicidad por evento y por pareja incidencia/versión e índices compatibles con filtros y orden de paginación.
+- [x] Preparar generación de cliente y comando de migración, conexión diferida y desconexión al cerrar.
+- [x] Añadir salud de preparación que consulte la base con un tiempo de espera de dos segundos y responda `503` ante fallo.
+- [x] Validar esquema y generación, ejecutar pruebas pertinentes, lint y build. 39 pruebas correctas en cinco suites, tipos y lint correctos, build correcto. SQL estructural contrastado con `prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script`.
 - [ ] Verificar migración inicial y repetida, persistencia de datos representativos y rechazo de UUID de evento duplicado sobre una base aislada. Si depende de Compose de #250, registrar expresamente esa verificación pendiente antes del commit.
-- [ ] Registrar evidencias, revisar diff y parar para el commit de Artina.
+- [x] Registrar evidencias y preparar commit del asistente. Pruebas sobre PostgreSQL real diferidas a #250 por acceso denegado al motor Docker; no se consideran superadas.
 
 **Commit propuesto:** `feat: añadir el modelo y las migraciones de auditoría (#249)`.
 
@@ -158,7 +158,7 @@ Ejecutar los comandos del servicio desde `audit-service/` y los de Git/Compose d
 
 - Estado final: implementación parcial de #246; contrato #247 y estructura #248 completados, persistencia e infraestructura pendientes. Verificación HTTP real pendiente por permisos de red del entorno.
 - Fecha de revisión: 2026-12-08.
-- Resultado entregado: contrato #247 guardado por Artina; proyecto `audit-service/` con dependencias y lockfile propios, configuración, salud, cierre ordenado, scripts, documentación y pruebas unitarias.
+- Resultado entregado: contratos, estructura del servicio y persistencia independiente con migración versionada, configuración validada, salud/preparación, cierre ordenado, documentación y pruebas unitarias. Compose y validación real de PostgreSQL pendientes.
 
 | Criterio de aceptación | Evidencia concreta | Resultado |
 | --- | --- | --- |
@@ -180,4 +180,4 @@ Ejecutar los comandos del servicio desde `audit-service/` y los de Git/Compose d
 - Decisiones de #247: un evento por operación confirmada; asignación incluye su efecto de estado; fotos forman parte del inventario; operaciones aceptadas sin diferencia de valores se conservan; identidad automática explícita; historial por clave sin prometer instantánea ante entregas tardías; agregados limitados a 366 días.
 - Decisiones de #248: usar validación pura y `dotenv`, sin añadir una biblioteca de configuración para dos variables; puerto 3001; salud sin dependencias externas. Consultadas las referencias oficiales de [arranque Nest](https://docs.nestjs.com/first-steps), [ciclo de vida](https://docs.nestjs.com/fundamentals/lifecycle-events) y [configuración Vitest](https://vitest.dev/config/); no hay herramienta Context7 disponible en esta sesión.
 - Limitaciones y pendientes: instalación inicial resuelta por Artina mediante npx. Los scripts se ejecutaron con `npm run`, sin instalar con npm ni crear package-lock.json. Un intento adicional de instalación congelada/offline quedó bloqueado por permisos al enlazar el proyecto al store de pnpm del entorno; no se acredita reinstalación congelada. El arranque compilado funciona, pero la petición HTTP de verificación falla con acceso al socket no permitido; la respuesta se comprueba unitariamente. Esperar al commit de #248 antes de #249. Productor, consumidor, rol auditor y autenticación interna siguen pendientes de sus issues.
-- Commits y push del asistente: ninguno; los realizará Artina.
+- Commits del asistente: autorizados para #249 y #250; push pendiente de indicación de Artina.

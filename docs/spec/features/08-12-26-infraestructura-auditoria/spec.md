@@ -5,7 +5,7 @@
 - Modelo de IA que creó la especificación: GPT-6; identificador exacto de la variante no disponible.
 
 - Última actualización: 2026-12-08.
-- Estado: aprobado por Artina el 2026-12-08. #247 guardada en `622988e`; #248 implementada con 25 pruebas, tipos, lint y compilación correctos. Arranque compilado confirmado; petición HTTP local bloqueada por permisos del entorno. Persistencia e infraestructura pendientes.
+- Estado: aprobado por Artina el 2026-12-08. #247 y #248 guardadas; #249 implementada con esquema, cliente, compilación, tipos, lint y 39 pruebas correctos. Migración real e infraestructura pendientes de Compose; el motor Docker devuelve acceso denegado desde el entorno del asistente.
 - Rama: `feature/infraestructura-auditoria`, creada desde `dev` en `9fbbc59`.
 - Issue: [#246](https://github.com/PulsadorUrbano/urban-pulse/issues/246).
 - Plan: [Plan de implementación](plan.md).
@@ -57,15 +57,15 @@ Los nombres definitivos de acciones, formas JSON, límites y ejemplos están def
 | Método y ruta | Entrada | Respuesta prevista | Entrega |
 | --- | --- | --- | --- |
 | `GET /health` | Sin cuerpo | `200`, JSON `{ "status": "ok" }`, si el proceso responde | #248 |
-| `GET /health/ready` | Sin cuerpo | `200` si la base está preparada; `503` si no lo está | #249 |
+| `GET /health/ready` | Sin cuerpo | `200`, JSON `{ "status": "ok" }`, si la base y la tabla están preparadas; `503` si no lo están, espera máxima de dos segundos | #249 |
 
-El cuerpo de respuesta de preparación se concretará en #249. Estos endpoints no expondrán credenciales ni datos de auditoría.
+El error de preparación usa `ServiceUnavailableException` y el mensaje `La base de auditoría no está preparada.`. Estos endpoints no exponen credenciales ni datos de auditoría.
 
 ## Modelos y objetos Prisma
 
 | Modelo nuevo | Datos persistidos | Relaciones y restricciones |
 | --- | --- | --- |
-| Evento de auditoría (nombre definitivo en #249) | UUID de evento e incidencia, acción, actor, versiones, fechas, correlación, motivo y cambios JSONB | UUID de evento único; índices de consulta; sin claves foráneas a la base principal |
+| `EventoAuditoria` (`audit_events`) | UUID de evento e incidencia, acción, actor, versiones, fechas, correlación, motivo y cambios JSONB | UUID de evento y pareja incidencia/versión únicos; índices de consulta; sin claves foráneas a la base principal |
 
 - Almacenamiento de esta fase: PostgreSQL independiente (`audit-db`).
 - Ciclo de vida: historial conservado, sin endpoints de edición o borrado ni eliminación automática de registros.
@@ -79,6 +79,8 @@ El cuerpo de respuesta de preparación se concretará en #249. Estos endpoints n
 - Los UUID de incidencia y usuario serán referencias históricas, sin claves foráneas a tablas externas.
 - Migración versionada y reproducible sobre una base vacía, sin `db push` ni cambios en la base principal. La aplicación no expondrá edición o borrado del historial.
 - Preparar generación del cliente, despliegue de migraciones y cierre ordenado de la conexión.
+- Implementado en `audit-service/prisma/schema.prisma` y la migración `20261208000000_crear_eventos_auditoria`: `incidentVersion` es BigInt acotado al entero seguro del contrato, actor y motivo se guardan en columnas, y cambios en JSONB. El SQL añade comprobaciones básicas y un trigger que impide UPDATE/DELETE/TRUNCATE. La validación completa del evento corresponde al futuro consumidor.
+- `AUDIT_DATABASE_URL` es obligatoria y distinta de `DATABASE_URL`; el servicio no usa la URL principal como fallback. La conexión es diferida para conservar `/health` ante una caída. El pool limita conexiones a cinco y conexión/consulta a un segundo; preparación limita la respuesta a dos segundos.
 
 ## Diseño mínimo
 
@@ -127,4 +129,4 @@ Los resultados reales se registran en [el plan](plan.md#confirmación-de-impleme
 
 ## Forma de entrega
 
-Artina revisará este spec y el plan antes de comenzar la implementación. Se trabajará una subissue cada vez y se pausará después de verificarla para que Artina realice su commit. Estos documentos y el contrato formarán parte del commit #247; no se necesita un commit adicional de planificación. Si una subissue crece o contiene cambios independientes, se propondrá dividir su commit. Al terminar las cuatro subissues se preparará una PR hacia `dev`, con descripción detallada y evidencias reales.
+Spec y plan aprobados por Artina. Se trabaja por subissue. Artina realizó los commits de #247 y #248 y autorizó al asistente a realizar los siguientes commits de esta PR el 2026-12-08. Si una subissue crece o contiene cambios independientes, se propondrá dividir su commit. Al terminar las cuatro subissues se preparará una PR hacia `dev`, con descripción detallada y evidencias reales.

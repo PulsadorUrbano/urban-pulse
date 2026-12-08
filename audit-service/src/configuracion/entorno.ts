@@ -1,6 +1,7 @@
 export interface ConfiguracionEntorno {
   readonly puerto: number;
   readonly modo: 'development' | 'test' | 'production';
+  readonly databaseUrl: string;
 }
 
 export class ErrorConfiguracion extends Error {}
@@ -26,5 +27,20 @@ export function validarEntorno(
     );
   }
 
-  return Object.freeze({ puerto, modo });
+  const databaseUrl = entorno.AUDIT_DATABASE_URL;
+  try {
+    if (!databaseUrl || databaseUrl.trim() !== databaseUrl) throw new Error();
+    const url = new URL(databaseUrl);
+    if (
+      !['postgres:', 'postgresql:'].includes(url.protocol) ||
+      !url.hostname || !url.username || !url.password ||
+      url.pathname.length < 2 || url.hash
+    ) throw new Error();
+  } catch {
+    throw new ErrorConfiguracion(
+      'AUDIT_DATABASE_URL debe ser una URL PostgreSQL con host, usuario, contraseña y base.',
+    );
+  }
+
+  return Object.freeze({ puerto, modo, databaseUrl });
 }

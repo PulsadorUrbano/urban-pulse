@@ -7,7 +7,10 @@ export async function arrancar(
   entorno: Readonly<Record<string, string | undefined>>,
 ): Promise<void> {
   const configuracion = validarEntorno(entorno);
-  const aplicacion = await NestFactory.create(AppModule, { abortOnError: false });
+  const aplicacion = await NestFactory.create(
+    AppModule.configurar(configuracion.databaseUrl),
+    { abortOnError: false },
+  );
   aplicacion.enableShutdownHooks();
   try {
     await aplicacion.listen(configuracion.puerto, '0.0.0.0');
