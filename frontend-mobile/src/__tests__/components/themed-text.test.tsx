@@ -3,157 +3,90 @@ import { StyleSheet } from 'react-native';
 
 import { render, screen } from '@testing-library/react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Colors } from '@/constants/theme';
-
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-// Se mockea el hook de esquema de color para controlar modo claro/oscuro de forma determinista.
-jest.mock('@/hooks/use-color-scheme', () => ({
-  useColorScheme: jest.fn(),
-}));
-
-const mockedUseColorScheme = jest.mocked(useColorScheme);
+import { TEXT_COLOR_CLASSES, TEXT_TYPE_CLASSES, ThemedText } from '@/components/themed-text';
+import { Fonts } from '@/constants/theme';
 
 const TEST_ID = 'themed-text';
 
-// Devuelve el estilo final aplanado del Text renderizado.
+// En Jest NativeWind no resuelve las clases: el `className` llega tal cual al Text nativo.
+function getClassName(): string {
+  return screen.getByTestId(TEST_ID).props.className as string;
+}
+
 function getFlattenedStyle() {
-  return StyleSheet.flatten(screen.getByTestId(TEST_ID).props.style);
+  return StyleSheet.flatten(screen.getByTestId(TEST_ID).props.style) ?? {};
 }
 
 describe('ThemedText', () => {
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
   it('renderiza el texto pasado como children', async () => {
-    mockedUseColorScheme.mockReturnValue('light');
-
     await render(<ThemedText>Hola mundo</ThemedText>);
 
     expect(screen.getByText('Hola mundo')).toBeOnTheScreen();
   });
 
-  it('en modo claro usa el color de texto del tema claro por defecto', async () => {
-    mockedUseColorScheme.mockReturnValue('light');
-
+  it('por defecto usa la tipografía "default" y el color de texto principal', async () => {
     await render(<ThemedText testID={TEST_ID}>Hola</ThemedText>);
 
-    expect(getFlattenedStyle().color).toBe(Colors.light.text);
-  });
-
-  it('en modo oscuro usa el color de texto del tema oscuro por defecto', async () => {
-    mockedUseColorScheme.mockReturnValue('dark');
-
-    await render(<ThemedText testID={TEST_ID}>Hola</ThemedText>);
-
-    expect(getFlattenedStyle().color).toBe(Colors.dark.text);
-  });
-
-  it('con themeColor="textSecondary" resuelve el color secundario en modo claro', async () => {
-    mockedUseColorScheme.mockReturnValue('light');
-
-    await render(
-      <ThemedText testID={TEST_ID} themeColor="textSecondary">
-        Hola
-      </ThemedText>,
-    );
-
-    expect(getFlattenedStyle().color).toBe(Colors.light.textSecondary);
-  });
-
-  it('con themeColor="textSecondary" resuelve el color secundario en modo oscuro', async () => {
-    mockedUseColorScheme.mockReturnValue('dark');
-
-    await render(
-      <ThemedText testID={TEST_ID} themeColor="textSecondary">
-        Hola
-      </ThemedText>,
-    );
-
-    expect(getFlattenedStyle().color).toBe(Colors.dark.textSecondary);
-  });
-
-  it('con themeColor="error" usa el mismo color fijo en ambos modos', async () => {
-    mockedUseColorScheme.mockReturnValue('light');
-    const { rerender } = await render(
-      <ThemedText testID={TEST_ID} themeColor="error">
-        Hola
-      </ThemedText>,
-    );
-    expect(getFlattenedStyle().color).toBe(Colors.light.error);
-
-    mockedUseColorScheme.mockReturnValue('dark');
-    await rerender(
-      <ThemedText testID={TEST_ID} themeColor="error">
-        Hola
-      </ThemedText>,
-    );
-    expect(getFlattenedStyle().color).toBe(Colors.dark.error);
-  });
-
-  it('aplica un style adicional sin perder el estilo base del type', async () => {
-    mockedUseColorScheme.mockReturnValue('light');
-
-    await render(
-      <ThemedText testID={TEST_ID} style={{ marginTop: 10 }}>
-        Hola
-      </ThemedText>,
-    );
-
-    const flattenedStyle = getFlattenedStyle();
-    // El estilo base del type "default" debe seguir presente.
-    expect(flattenedStyle.fontSize).toBe(16);
-    expect(flattenedStyle.lineHeight).toBe(24);
-    // El style adicional se mezcla sin sobrescribir lo anterior.
-    expect(flattenedStyle.marginTop).toBe(10);
+    expect(getClassName()).toContain(TEXT_TYPE_CLASSES.default);
+    expect(getClassName()).toContain('text-foreground');
   });
 
   it.each([
-    ['default', { fontSize: 16, lineHeight: 24, fontWeight: 500 }],
-    ['title', { fontSize: 48, fontWeight: 600, lineHeight: 52 }],
-    ['small', { fontSize: 14, lineHeight: 20, fontWeight: 500 }],
-    ['smallBold', { fontSize: 14, lineHeight: 20, fontWeight: 700 }],
-    ['subtitle', { fontSize: 32, lineHeight: 44, fontWeight: 600 }],
-    ['link', { lineHeight: 30, fontSize: 14 }],
-  ] as const)('con type="%s" aplica los estilos esperados', async (type, expectedStyle) => {
-    mockedUseColorScheme.mockReturnValue('light');
-
+    ['textSecondary', 'text-muted'],
+    ['error', 'text-danger'],
+    ['brand', 'text-brand'],
+    ['brandForeground', 'text-brand-foreground'],
+  ] as const)('con themeColor="%s" aplica la clase %s', async (themeColor, expectedClass) => {
     await render(
-      <ThemedText testID={TEST_ID} type={type}>
+      <ThemedText testID={TEST_ID} themeColor={themeColor}>
         Hola
       </ThemedText>,
     );
 
-    const flattenedStyle = getFlattenedStyle();
-    for (const [property, value] of Object.entries(expectedStyle)) {
-      expect(flattenedStyle[property as keyof typeof flattenedStyle]).toBe(value);
-    }
+    expect(getClassName()).toContain(expectedClass);
+    expect(TEXT_COLOR_CLASSES[themeColor]).toBe(expectedClass);
   });
 
-  it('con type="serifTitle" aplica la fuente serif y el tamaño de título grande', async () => {
-    mockedUseColorScheme.mockReturnValue('light');
+  it.each(Object.keys(TEXT_TYPE_CLASSES) as (keyof typeof TEXT_TYPE_CLASSES)[])(
+    'con type="%s" aplica sus clases de tipografía',
+    async (type) => {
+      await render(
+        <ThemedText testID={TEST_ID} type={type}>
+          Hola
+        </ThemedText>,
+      );
 
+      expect(getClassName()).toContain(TEXT_TYPE_CLASSES[type]);
+    },
+  );
+
+  it('con type="serifTitle" mantiene la fuente serif del saludo', async () => {
     await render(
       <ThemedText testID={TEST_ID} type="serifTitle">
         Hola
       </ThemedText>,
     );
 
-    const flattenedStyle = getFlattenedStyle();
-    expect(flattenedStyle.fontSize).toBe(40);
-    expect(flattenedStyle.lineHeight).toBe(60);
-    expect(flattenedStyle.fontFamily).toBeDefined();
+    expect(getFlattenedStyle().fontFamily).toBe(Fonts.serif);
   });
 
-  it('usa el type "default" cuando no se especifica ninguno', async () => {
-    mockedUseColorScheme.mockReturnValue('light');
+  it('añade el className del consumidor tras las clases propias', async () => {
+    await render(
+      <ThemedText testID={TEST_ID} className="text-center">
+        Hola
+      </ThemedText>,
+    );
 
-    await render(<ThemedText testID={TEST_ID}>Hola</ThemedText>);
+    expect(getClassName().endsWith(' text-center')).toBe(true);
+  });
 
-    const flattenedStyle = getFlattenedStyle();
-    expect(flattenedStyle.fontSize).toBe(16);
-    expect(flattenedStyle.lineHeight).toBe(24);
+  it('respeta el style del consumidor', async () => {
+    await render(
+      <ThemedText testID={TEST_ID} style={{ marginTop: 10 }}>
+        Hola
+      </ThemedText>,
+    );
+
+    expect(getFlattenedStyle().marginTop).toBe(10);
   });
 });

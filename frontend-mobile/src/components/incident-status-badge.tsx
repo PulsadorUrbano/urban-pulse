@@ -24,9 +24,24 @@ export interface IncidentStatusBadgeProps {
 export function IncidentStatusBadge({ status }: IncidentStatusBadgeProps) {
   return (
     <View
-      className="self-start rounded-full px-3 py-1"
+      className="self-start rounded-full px-2.5 py-1"
+      // El color depende del estado (dato dinámico), por eso va en `style`
       style={{ backgroundColor: IncidentStatusColors[status] }}>
-      <Text className="text-xs font-semibold text-white">{STATUS_LABELS[status]}</Text>
+      <Text className="text-xs font-bold tracking-wide text-white">{STATUS_LABELS[status]}</Text>
     </View>
+  );
+}
+
+// Estado como texto, sin pastilla: solo la etiqueta en el color del estado. Para
+// sitios donde la pastilla recarga demasiado (fichas del mapa).
+export function IncidentStatusText({ status }: IncidentStatusBadgeProps) {
+  return (
+    <Text
+      testID="incident-status-text"
+      className="text-sm font-bold"
+      // El color depende del estado (dato dinámico), por eso va en `style`
+      style={{ color: IncidentStatusColors[status] }}>
+      {STATUS_LABELS[status]}
+    </Text>
   );
 }
