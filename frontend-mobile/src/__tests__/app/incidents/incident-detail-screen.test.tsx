@@ -357,4 +357,20 @@ describe('IncidentDetailScreen', () => {
       screen.getByText('No se pudo identificar tu sesión. Vuelve a iniciar sesión.'),
     ).toBeOnTheScreen();
   });
+
+  it('con isNotFound muestra el aviso dentro de una tarjeta', async () => {
+    await renderDetailScreenWithHookState(buildHookState({ isNotFound: true }));
+
+    expect(screen.getByTestId('incident-detail-not-found')).toHaveProp(
+      'className',
+      expect.stringContaining('bg-surface'),
+    );
+  });
+
+  it('muestra la categoría como chip con su color', async () => {
+    await renderDetailScreenWithHookState(buildHookState({ incident: fullIncident }));
+
+    expect(screen.getByTestId('category-chip')).toBeOnTheScreen();
+    expect(screen.getByText(FULL_CATEGORY)).toBeOnTheScreen();
+  });
 });
