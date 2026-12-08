@@ -19,6 +19,23 @@ import type { Response } from 'express';
 import type { UsuarioIncidencias } from '../../../src/incidents/types/usuario-incidencias.js';
 
 describe('IncidentsController autenticado', () => {
+  it.each([
+    'create',
+    'cambiarEstado',
+    'cambiarPrioridad',
+    'asignar',
+    'subirFotos',
+  ] as const)(
+    'marca %s para exigir autenticación real incluso en desarrollo',
+    (metodo) => {
+      expect(
+        Reflect.getMetadata(
+          'autenticacionReal',
+          IncidentsController.prototype[metodo],
+        ),
+      ).toBe(true);
+    },
+  );
   const civic: UsuarioIncidencias = {
     id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     role: 'civic',
@@ -315,7 +332,7 @@ describe('IncidentsController autenticado', () => {
 
     expect(fotos.subir).toHaveBeenCalledWith(
       incidencia.id,
-      civic.ciudadanoId,
+      civic,
       [{ contenido: archivo.buffer, mimeType: 'image/jpeg', extension: 'jpg' }],
       clave,
     );

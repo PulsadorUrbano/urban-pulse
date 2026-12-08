@@ -458,6 +458,7 @@ export class IncidentsService {
     let resultado: IncidenciaConAgregado | null;
     try {
       resultado = await this.prisma.$transaction(async (tx) => {
+        await this.auditoria.bloquear(tx, id);
         const actual = await tx.incident.findUnique({
           where: { id },
           select: {
@@ -585,6 +586,34 @@ export class IncidentsService {
               motivo: comentarios ?? 'Asignación de incidencia',
             },
           });
+        await this.auditoria.registrar(
+          tx,
+          id,
+          this.auditoria.actorUsuario(usuario),
+          {
+            action: 'incident.assignment_changed',
+            changes: {
+              departmentId: {
+                before: actual.departmentId,
+                after: departmentId,
+              },
+              teamId: { before: actual.teamId, after: teamId },
+              technicianId: {
+                before: actual.technicianId,
+                after: technicianId,
+              },
+              ...(actual.status !== 'assigned'
+                ? {
+                    status: {
+                      before: actual.status,
+                      after: 'assigned' as const,
+                    },
+                  }
+                : {}),
+            },
+          },
+          comentarios,
+        );
         return tx.incident.findUnique({
           where: { id },
           include: incluirAgregado,

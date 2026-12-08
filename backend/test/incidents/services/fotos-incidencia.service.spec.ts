@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { OutboxAuditoriaService } from '../../../src/auditoria/services/outbox-auditoria.service.js';
 import { describe, expect, it, vi } from 'vitest';
 import { FotosIncidenciaService } from '../../../src/incidents/services/fotos-incidencia.service.js';
 import type { AlmacenamientoFotosS3Service } from '../../../src/incidents/services/almacenamiento-fotos-s3.service.js';
@@ -11,6 +12,7 @@ import type { PrismaService } from '../../../src/prisma/prisma.service.js';
 
 const id = randomUUID();
 const ciudadanoId = randomUUID();
+const usuario = { id: ciudadanoId, role: 'civic', ciudadanoId } as const;
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0x00]);
 const foto = {
   contenido: jpeg,
@@ -26,6 +28,7 @@ function preparar(
     falloSubir?: boolean;
     perderRespuestaCommit?: boolean;
     loteConfirmadoConcurrentemente?: string;
+    falloEvento?: boolean;
   } = {},
 ) {
   const filas: Array<{
@@ -41,6 +44,8 @@ function preparar(
       ? { id, civicId: randomUUID() }
       : { id, civicId: ciudadanoId };
   let enTransaccion = false;
+  let versionAuditoria = 0n;
+  const eventos: unknown[] = [];
   const findUnique = vi.fn().mockResolvedValue(incidencia);
   const count = vi
     .fn()
@@ -91,16 +96,36 @@ function preparar(
     );
   const queryRaw = vi.fn().mockResolvedValue([{ id }]);
   const prisma = {
-    incident: { findUnique },
+    incident: {
+      findUnique,
+      update: vi.fn(async () => ({ versionAuditoria: ++versionAuditoria })),
+    },
+    eventoOutboxAuditoria: {
+      create: vi.fn(async ({ data }: { data: object }) => {
+        if (opciones.falloEvento) throw new Error('Fallo al guardar evento');
+        eventos.push(data);
+        return data;
+      }),
+    },
     incidentImage: { count, createMany, findFirst, findMany },
     $queryRaw: queryRaw,
     $transaction: async (callback: (tx: unknown) => Promise<unknown>) => {
       enTransaccion = true;
+      const anteriores = [...filas];
+      const versionAnterior = versionAuditoria;
+      const cantidadEventos = eventos.length;
       try {
         const resultado = await callback(prisma);
         if (opciones.perderRespuestaCommit)
           throw new Error('Respuesta de commit perdida');
         return resultado;
+      } catch (error) {
+        if (!opciones.perderRespuestaCommit) {
+          filas.splice(0, filas.length, ...anteriores);
+          versionAuditoria = versionAnterior;
+          eventos.splice(cantidadEventos);
+        }
+        throw error;
       } finally {
         enTransaccion = false;
       }
@@ -118,7 +143,13 @@ function preparar(
     firmarLectura,
   } as unknown as AlmacenamientoFotosS3Service;
   return {
-    servicio: new FotosIncidenciaService(prisma, s3),
+    servicio: new FotosIncidenciaService(
+      prisma,
+      s3,
+      new OutboxAuditoriaService(),
+    ),
+    eventos,
+    versionActual: () => versionAuditoria,
     filas,
     comprobarConfiguracion,
     subir,
@@ -129,20 +160,77 @@ function preparar(
 }
 
 describe('FotosIncidenciaService', () => {
+  it('audita una tanda con UUID ordenados y no añade eventos al reintentar', async () => {
+    const p = preparar();
+    const clave = randomUUID();
+    await p.servicio.subir(id, usuario, [foto, foto], clave);
+    const primeros = p.filas.map((fila) => fila.id).sort();
+    expect(p.eventos).toHaveLength(1);
+    expect(p.eventos[0]).toMatchObject({
+      evento: {
+        action: 'incident.images_added',
+        actor: { type: 'user', id: ciudadanoId, role: 'civic' },
+        reason: null,
+        changes: { imageIds: { before: [], after: primeros } },
+      },
+    });
+    await p.servicio.subir(id, usuario, [foto, foto], clave);
+    expect(p.eventos).toHaveLength(1);
+    expect(p.versionActual()).toBe(1n);
+    await p.servicio.subir(id, usuario, [foto]);
+    expect(p.eventos[1]).toMatchObject({
+      evento: {
+        incidentVersion: 2,
+        changes: {
+          imageIds: {
+            before: primeros,
+            after: p.filas.map((fila) => fila.id).sort(),
+          },
+        },
+      },
+    });
+    const cuerpo = JSON.stringify(p.eventos, (_clave, valor: unknown) =>
+      typeof valor === 'bigint' ? String(valor) : valor,
+    );
+    expect(cuerpo).not.toContain('objectKey');
+    expect(cuerpo).not.toContain('image/jpeg');
+    expect(cuerpo).not.toContain('https://');
+  });
+
+  it('revierte las fotos y versión si falla la outbox y limpia S3 provisional', async () => {
+    const p = preparar({ falloEvento: true });
+    await expect(p.servicio.subir(id, usuario, [foto])).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+    expect(p.filas).toHaveLength(0);
+    expect(p.eventos).toHaveLength(0);
+    expect(p.versionActual()).toBe(0n);
+    expect(p.borrar).toHaveBeenCalledOnce();
+  });
+
+  it('concilia fotos ya confirmadas sin duplicar el evento ante pérdida de respuesta de commit', async () => {
+    const p = preparar({ perderRespuestaCommit: true });
+    await expect(p.servicio.subir(id, usuario, [foto])).resolves.toHaveLength(
+      1,
+    );
+    expect(p.eventos).toHaveLength(1);
+    expect(p.versionActual()).toBe(1n);
+    expect(p.borrar).not.toHaveBeenCalled();
+  });
   afterEach(() => vi.unstubAllEnvs());
-  it('permite fotos ajenas en DEV_MODE, incluso dentro de la transacción', async () => {
+  it('rechaza fotos ajenas también en DEV_MODE', async () => {
     vi.stubEnv('DEV_MODE', 'true');
     vi.stubEnv('NODE_ENV', 'development');
     const { servicio, filas } = preparar({ propietario: false });
-    await expect(servicio.subir(id, ciudadanoId, [foto])).resolves.toHaveLength(
-      1,
+    await expect(servicio.subir(id, usuario, [foto])).rejects.toBeInstanceOf(
+      NotFoundException,
     );
-    expect(filas).toHaveLength(1);
+    expect(filas).toHaveLength(0);
   });
   it('sube una foto propia y devuelve su URL temporal sin exponer la clave', async () => {
     const { servicio, filas, subir, queryRaw } = preparar();
 
-    const resultado = await servicio.subir(id, ciudadanoId, [foto]);
+    const resultado = await servicio.subir(id, usuario, [foto]);
 
     expect(queryRaw).toHaveBeenCalledOnce();
     expect(subir).toHaveBeenCalledOnce();
@@ -164,10 +252,10 @@ describe('FotosIncidenciaService', () => {
     const { servicio, subir, filas, firmarLectura } = preparar();
     const clave = randomUUID();
     const tanda = Array.from({ length: 8 }, () => foto);
-    const primera = await servicio.subir(id, ciudadanoId, tanda, clave);
+    const primera = await servicio.subir(id, usuario, tanda, clave);
     firmarLectura.mockResolvedValue('https://s3.example/nueva-firma');
 
-    const reintento = await servicio.subir(id, ciudadanoId, tanda, clave);
+    const reintento = await servicio.subir(id, usuario, tanda, clave);
 
     expect(reintento.map((imagen) => imagen.id)).toEqual(
       primera.map((imagen) => imagen.id),
@@ -180,7 +268,7 @@ describe('FotosIncidenciaService', () => {
     expect(subir).toHaveBeenCalledTimes(8);
     expect(filas).toHaveLength(8);
     await expect(
-      servicio.subir(id, ciudadanoId, [foto], randomUUID()),
+      servicio.subir(id, usuario, [foto], randomUUID()),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
@@ -191,7 +279,7 @@ describe('FotosIncidenciaService', () => {
       limiteEnTransaccion: 8,
     });
 
-    const resultado = await servicio.subir(id, ciudadanoId, [foto], clave);
+    const resultado = await servicio.subir(id, usuario, [foto], clave);
 
     expect(subir).toHaveBeenCalledOnce();
     expect(borrar).toHaveBeenCalledWith(subir.mock.calls[0][0]);
@@ -208,40 +296,40 @@ describe('FotosIncidenciaService', () => {
       throw error;
     });
 
-    await expect(servicio.subir(id, ciudadanoId, [foto])).rejects.toBe(error);
+    await expect(servicio.subir(id, usuario, [foto])).rejects.toBe(error);
     expect(subir).not.toHaveBeenCalled();
     expect(borrar).not.toHaveBeenCalled();
   });
 
   it('no sube fotos a una incidencia ajena', async () => {
     const { servicio, subir } = preparar({ propietario: false });
-    await expect(
-      servicio.subir(id, ciudadanoId, [foto]),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(servicio.subir(id, usuario, [foto])).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
     expect(subir).not.toHaveBeenCalled();
   });
 
   it('revalida el límite bajo bloqueo y limpia lo subido si otra solicitud llenó la incidencia', async () => {
     const { servicio, borrar, filas } = preparar({ limiteEnTransaccion: 8 });
-    await expect(
-      servicio.subir(id, ciudadanoId, [foto]),
-    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(servicio.subir(id, usuario, [foto])).rejects.toBeInstanceOf(
+      ConflictException,
+    );
     expect(borrar).toHaveBeenCalledOnce();
     expect(filas).toHaveLength(0);
   });
 
   it('limpia la foto si PostgreSQL rechaza la inserción', async () => {
     const { servicio, borrar, filas } = preparar({ falloGuardar: true });
-    await expect(
-      servicio.subir(id, ciudadanoId, [foto]),
-    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(servicio.subir(id, usuario, [foto])).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
     expect(borrar).toHaveBeenCalledOnce();
     expect(filas).toHaveLength(0);
   });
 
   it('intenta borrar el objeto de una subida cuyo resultado es incierto', async () => {
     const { servicio, borrar, filas } = preparar({ falloSubir: true });
-    await expect(servicio.subir(id, ciudadanoId, [foto])).rejects.toThrow(
+    await expect(servicio.subir(id, usuario, [foto])).rejects.toThrow(
       'fallo S3',
     );
     expect(borrar).toHaveBeenCalledOnce();
@@ -252,7 +340,7 @@ describe('FotosIncidenciaService', () => {
     const { servicio, borrar, filas } = preparar({
       perderRespuestaCommit: true,
     });
-    const resultado = await servicio.subir(id, ciudadanoId, [foto]);
+    const resultado = await servicio.subir(id, usuario, [foto]);
     expect(resultado).toHaveLength(1);
     expect(filas).toHaveLength(1);
     expect(borrar).not.toHaveBeenCalled();

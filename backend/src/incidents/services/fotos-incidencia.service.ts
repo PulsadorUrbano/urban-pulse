@@ -1,17 +1,19 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { OutboxAuditoriaService } from '../../auditoria/services/outbox-auditoria.service.js';
+import type { UsuarioIncidencias } from '../types/usuario-incidencias.js';
 import type { IncidentImageModel } from '../../generated/prisma/models.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { ImagenIncidencia, Incident } from '../incident.js';
 import type { FotoValidada } from '../validar-fotos-incidencia.js';
 import { AlmacenamientoFotosS3Service } from './almacenamiento-fotos-s3.service.js';
-import { esModoDesarrollo } from '../../configuracion/modo-desarrollo.js';
 
 const LIMITE_FOTOS = 8;
 
@@ -22,17 +24,23 @@ export class FotosIncidenciaService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly almacenamiento: AlmacenamientoFotosS3Service,
+    private readonly auditoria: OutboxAuditoriaService,
   ) {}
 
   async subir(
     idIncidencia: string,
-    idCiudadano: string,
+    usuario: UsuarioIncidencias,
     fotos: FotoValidada[],
     claveIdempotencia?: string,
   ): Promise<ImagenIncidencia[]> {
     const id = idIncidencia.toLowerCase();
-    const ciudadano = idCiudadano.toLowerCase();
-    const accesoLibre = esModoDesarrollo();
+    if (
+      usuario.role !== 'civic' ||
+      !usuario.ciudadanoId ||
+      usuario.id.toLowerCase() !== usuario.ciudadanoId.toLowerCase()
+    )
+      throw new ForbiddenException('Se requiere el ciudadano autenticado');
+    const ciudadano = usuario.ciudadanoId.toLowerCase();
     let existente: { civicId: string } | null;
     let cantidad: number;
     let repetida = false;
@@ -48,7 +56,7 @@ export class FotosIncidenciaService {
         this.prisma.incidentImage.count({ where: { incidentId: id } }),
       ]);
       // Consultar la clave después del recuento por si otra petición acaba de confirmar el lote.
-      if (existente && (accesoLibre || existente.civicId === ciudadano) && lote) {
+      if (existente && existente.civicId === ciudadano && lote) {
         repetida = Boolean(
           await this.prisma.incidentImage.findFirst({
             where: lote,
@@ -61,7 +69,7 @@ export class FotosIncidenciaService {
         'El almacenamiento de incidencias no está disponible.',
       );
     }
-    if (!existente || (!accesoLibre && existente.civicId !== ciudadano))
+    if (!existente || existente.civicId !== ciudadano)
       throw new NotFoundException('La incidencia no existe');
     if (repetida) return this.listar(id);
     if (cantidad + fotos.length > LIMITE_FOTOS)
@@ -97,16 +105,12 @@ export class FotosIncidenciaService {
 
     try {
       const insertadas = await this.prisma.$transaction(async (tx) => {
-        const bloqueada = await tx.$queryRaw<
-          { id: string }[]
-        >`SELECT "id" FROM "Incident" WHERE "id" = ${id}::uuid FOR UPDATE`;
-        if (bloqueada.length === 0)
-          throw new NotFoundException('La incidencia no existe');
+        await this.auditoria.bloquear(tx, id);
         const actual = await tx.incident.findUnique({
           where: { id },
           select: { civicId: true },
         });
-        if (!actual || (!accesoLibre && actual.civicId !== ciudadano))
+        if (!actual || actual.civicId !== ciudadano)
           throw new NotFoundException('La incidencia no existe');
         if (
           lote &&
@@ -124,7 +128,28 @@ export class FotosIncidenciaService {
           throw new ConflictException(
             'La incidencia ya tiene el máximo de fotos.',
           );
+        const anteriores = await tx.incidentImage.findMany({
+          where: { incidentId: id },
+          select: { id: true },
+        });
         await tx.incidentImage.createMany({ data: filas });
+        await this.auditoria.registrar(
+          tx,
+          id,
+          this.auditoria.actorUsuario(usuario),
+          {
+            action: 'incident.images_added',
+            changes: {
+              imageIds: {
+                before: anteriores.map((fila) => fila.id).sort(),
+                after: [
+                  ...anteriores.map((fila) => fila.id),
+                  ...filas.map((fila) => fila.id),
+                ].sort(),
+              },
+            },
+          },
+        );
         return true;
       });
       if (!insertadas) await this.limpiar(intentadas);

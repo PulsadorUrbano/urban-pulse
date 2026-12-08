@@ -449,6 +449,7 @@ export class IncidentsController {
   }
 
   @Post(':id/images')
+  @SetMetadata(AUTENTICACION_REAL, true)
   @UseGuards(JwtAuthGuard, AccesoIncidenciasGuard)
   @SetMetadata('rolesIncidencias', ['civic'])
   @UseInterceptors(
@@ -515,7 +516,7 @@ export class IncidentsController {
     }
     return this.fotosService.subir(
       id,
-      usuario.ciudadanoId,
+      usuario,
       validarFotosIncidencia(archivos ?? []),
       claveIdempotencia?.toLowerCase(),
     );
@@ -640,6 +641,7 @@ export class IncidentsController {
   }
 
   @Patch(':id/assignment')
+  @SetMetadata(AUTENTICACION_REAL, true)
   @UseGuards(JwtAuthGuard, AccesoIncidenciasGuard)
   @SetMetadata('rolesIncidencias', ['admin', 'administrative', 'department'])
   @ApiBearerAuth()

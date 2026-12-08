@@ -20,4 +20,11 @@ El resultado de la asignación requiere un equipo.
 - [Servicio](../../../../src/incidents/incidents.service.ts).
 - [Validación](../../../../src/incidents/asignar-incidencia.pipe.ts).
 
-> Excepción local: con `DEV_MODE=true` y `NODE_ENV=development` se omiten JWT, rol y propiedad, usando las identidades de desarrollo. Las validaciones y las escrituras reales se mantienen. Véase [especificación de DEV_MODE](../../features/26-11-29-swagger-dev-mode/spec.md).
+> Las escrituras requieren JWT real y rol vigente incluso con DEV_MODE; no utilizan identidades simuladas.
+
+## Outbox transaccional (2026-12-08)
+
+La escritura SQL, sus historiales actuales, la versión por incidencia y un evento pendiente se guardan en la misma transacción; si falla la outbox se revierte todo. La asignación incluye su efecto de estado en el mismo evento. Las fotos producen un evento por tanda nueva con UUID anteriores/nuevos; recuperar una clave ya confirmada o conciliar un commit confirmado no crea otro evento. S3 permanece fuera de la transacción SQL. El evento no contiene archivos ni claves o enlaces de almacenamiento. Esta fase no publica en RabbitMQ.
+
+- [Especificación de outbox](../../features/26-12-08-outbox-auditoria/spec.md).
+- [Plan y comprobaciones](../../features/26-12-08-outbox-auditoria/plan.md).

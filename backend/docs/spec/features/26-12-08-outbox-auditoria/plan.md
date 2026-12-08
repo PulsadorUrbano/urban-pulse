@@ -149,3 +149,11 @@ Registrador común implementado con TransactionClient, bloqueo parametrizado, in
 Alta, estado y prioridad manual/automática guardan eventos en la transacción existente. Estado/prioridad leen valores anteriores bajo bloqueo; alta conserva conciliación sin segunda escritura. Contexto de actor real propagado y metadata de autenticación aplicada a las tres rutas. Dobles adaptados con contador/outbox y rollback, sin presentarlos como concurrencia PostgreSQL. Fichas actualizadas.
 
 Verificación antes de integrar asignación/fotos: 35 archivos y 494 pruebas correctas; build y lint correctos con los mismos dos avisos previos. La prueba heredada que permitía resolver sin permisos en DEV_MODE se cambió al rechazo esperado por el spec aprobado.
+
+### Avance #255
+
+Asignación e imágenes integradas: un evento por operación, efectos secundarios de estado en el mismo evento, destinos anteriores/nuevos y arrays de UUID ordenados. Identidad ciudadana real para fotos y bloqueo común entre escrituras. Reintento por clave y conciliación de commit confirmado sin nuevo evento; fallo de outbox revierte fotos SQL y limpia los objetos provisionales.
+
+Inventario repetido sobre src excluyendo generado: alta, tres updateMany de estado/prioridad/asignación, contador común y createMany de fotos; ninguna otra escritura de negocio sobre incidencias o fotos. Las escrituras de seeds/SQL directo siguen fuera del contrato.
+
+Verificación: 3 suites focalizadas, 45 pruebas correctas; build y lint correctos con dos avisos previos. Fichas y cinco marcas de autenticación real verificadas. No se conectó AWS.

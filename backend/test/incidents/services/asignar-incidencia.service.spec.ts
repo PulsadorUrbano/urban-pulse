@@ -18,6 +18,7 @@ const operador: UsuarioIncidencias = {
 };
 function preparar() {
   const fila = {
+    versionAuditoria: 0n,
     id: tecnico,
     title: 'Farola apagada',
     description: null,
@@ -41,8 +42,19 @@ function preparar() {
   };
   const historial: unknown[] = [];
   const estados: unknown[] = [];
+  const eventos: unknown[] = [];
   const prisma = {
+    $queryRaw: vi.fn(async () => [{ id: tecnico }]),
+    eventoOutboxAuditoria: {
+      create: vi.fn(async ({ data }: { data: object }) => {
+        eventos.push(data);
+        return data;
+      }),
+    },
     incident: {
+      update: vi.fn(async () => ({
+        versionAuditoria: ++fila.versionAuditoria,
+      })),
       findUnique: vi.fn(async () => ({ ...fila })),
       updateMany: vi.fn(async ({ data }: { data: object }) => {
         Object.assign(fila, data);
@@ -72,12 +84,14 @@ function preparar() {
       const anterior = structuredClone(fila);
       const n = historial.length;
       const e = estados.length;
+      const a = eventos.length;
       try {
         return await operacion(prisma);
       } catch (error) {
         Object.assign(fila, anterior);
         historial.splice(n);
         estados.splice(e);
+        eventos.splice(a);
         throw error;
       }
     },
@@ -90,10 +104,53 @@ function preparar() {
     fila,
     historial,
     estados,
+    eventos,
     prisma,
   };
 }
 describe('Asignación auditada', () => {
+  it('audita destinos iguales sin duplicar el efecto de estado y conserva el historial', async () => {
+    const p = preparar();
+    p.fila.status = 'assigned';
+    await p.servicio.asignar(tecnico, { teamId: equipo }, operador);
+    expect(p.eventos).toHaveLength(1);
+    expect(p.eventos[0]).toMatchObject({
+      evento: {
+        action: 'incident.assignment_changed',
+        reason: null,
+        changes: {
+          departmentId: { before: departamento, after: departamento },
+          teamId: { before: equipo, after: equipo },
+          technicianId: { before: null, after: null },
+        },
+      },
+    });
+    expect(
+      JSON.stringify(p.eventos, (_clave, valor: unknown) =>
+        typeof valor === 'bigint' ? String(valor) : valor,
+      ),
+    ).not.toContain('"status"');
+    expect(p.historial).toHaveLength(1);
+    expect(p.estados).toHaveLength(0);
+  });
+
+  it('un fallo de outbox revierte asignación y ambos historiales', async () => {
+    const p = preparar();
+    p.prisma.eventoOutboxAuditoria.create.mockRejectedValueOnce(
+      new Error('Outbox no disponible'),
+    );
+    await expect(
+      p.servicio.asignar(tecnico, { technicianId: tecnico }, operador),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(p.fila).toMatchObject({
+      status: 'validated',
+      technicianId: null,
+      versionAuditoria: 0n,
+    });
+    expect(p.historial).toHaveLength(0);
+    expect(p.estados).toHaveLength(0);
+    expect(p.eventos).toHaveLength(0);
+  });
   it('guarda actor, motivo y valores anteriores y nuevos junto al estado', async () => {
     const p = preparar();
     const respuesta = await p.servicio.asignar(
@@ -117,6 +174,17 @@ describe('Asignación auditada', () => {
     expect(p.estados).toEqual([
       expect.objectContaining({ nuevoEstado: 'assigned' }),
     ]);
+    expect(p.eventos).toHaveLength(1);
+    expect(p.eventos[0]).toMatchObject({
+      evento: {
+        action: 'incident.assignment_changed',
+        incidentVersion: 1,
+        changes: {
+          technicianId: { before: null, after: tecnico },
+          status: { before: 'validated', after: 'assigned' },
+        },
+      },
+    });
   });
   it('audita la asignación sin comentarios adicionales', async () => {
     const p = preparar();
