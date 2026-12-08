@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react-na
 import { useFocusEffect } from 'expo-router';
 import React from 'react';
 import { Text } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import MapScreen from '@/app/(tabs)/map';
 import { useCategories, type UseCategoriesResult } from '@/hooks/use-categories';
@@ -65,6 +66,7 @@ jest.mock('@/components/locate-me-button', () => {
   const { View: MockView } = jest.requireActual<typeof import('react-native')>('react-native');
 
   return {
+    LOCATE_ME_BUTTON_SIZE: 48,
     LocateMeButton: () => mockReact.createElement(MockView, { testID: 'locate-me-button' }),
   };
 });
@@ -88,12 +90,28 @@ jest.mock('react-native-reanimated', () => {
 
   const AnimatedView = (props: Record<string, unknown> & { children?: React.ReactNode }) =>
     mockReact.createElement(MockView, props, props.children);
-  const slideInDownBuilder = { duration: () => slideInDownBuilder };
+  const slideInDownBuilder = {
+    duration: () => slideInDownBuilder,
+    delay: () => slideInDownBuilder,
+  };
 
   return {
     __esModule: true,
-    default: { View: AnimatedView },
+    default: {
+      View: AnimatedView,
+      // gesture-handler envuelve sus detectores con este helper al importarse.
+      createAnimatedComponent: <T,>(Component: T) => Component,
+    },
+    // gesture-handler pregunta si los callbacks son valores compartidos: aquí nunca.
+    isSharedValue: () => false,
     SlideInDown: slideInDownBuilder,
+    // Misma API encadenable para la animación de salida.
+    SlideOutDown: slideInDownBuilder,
+    // Transición de cambio de tamaño, con la misma API encadenable.
+    LinearTransition: slideInDownBuilder,
+    // Fundidos de la rueda y de la pista del modo zen.
+    FadeIn: slideInDownBuilder,
+    FadeOut: slideInDownBuilder,
   };
 });
 
@@ -229,7 +247,9 @@ describe('MapScreen con useMapIncidents real (refresco por foco)', () => {
   });
 
   it('el montaje con su primer foco pide las incidencias exactamente una vez, con civicId y token de la sesión', async () => {
-    await render(<MapScreen />);
+    await render(<GestureHandlerRootView>
+      <MapScreen />
+    </GestureHandlerRootView>);
     await simulateScreenFocus();
 
     await waitFor(() => expect(mockedFetchMyMapIncidents).toHaveBeenCalledTimes(1));
@@ -248,7 +268,9 @@ describe('MapScreen con useMapIncidents real (refresco por foco)', () => {
         source: 'backend',
       });
 
-    await render(<MapScreen />);
+    await render(<GestureHandlerRootView>
+      <MapScreen />
+    </GestureHandlerRootView>);
     await simulateScreenFocus();
     await waitFor(() => expect(screen.getByText(existingIncident.title)).toBeOnTheScreen());
     expect(screen.queryByText(newlyCreatedIncident.title)).not.toBeOnTheScreen();
@@ -261,7 +283,9 @@ describe('MapScreen con useMapIncidents real (refresco por foco)', () => {
   });
 
   it('cada reenfoque posterior al primero genera una petición nueva (montaje + foco inicial = 1, más 1 por reenfoque)', async () => {
-    await render(<MapScreen />);
+    await render(<GestureHandlerRootView>
+      <MapScreen />
+    </GestureHandlerRootView>);
     await simulateScreenFocus();
     await waitFor(() => expect(mockedFetchMyMapIncidents).toHaveBeenCalledTimes(1));
 
@@ -275,7 +299,9 @@ describe('MapScreen con useMapIncidents real (refresco por foco)', () => {
   it('sin token en la sesión, ni el montaje ni los reenfoques llaman al servicio', async () => {
     mockedUseSession.mockReturnValue(buildSessionValue({ token: null }));
 
-    await render(<MapScreen />);
+    await render(<GestureHandlerRootView>
+      <MapScreen />
+    </GestureHandlerRootView>);
     await simulateScreenFocus();
     await simulateScreenFocus();
 

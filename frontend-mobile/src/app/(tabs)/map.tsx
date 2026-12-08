@@ -1,15 +1,21 @@
 import { Redirect, useFocusEffect } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Card } from '@/components/card';
 import { IncidentMap } from '@/components/incident-map';
 import { IncidentMapFilterBar } from '@/components/incident-map-filter-bar';
-import { IncidentMapGroupSheet } from '@/components/incident-map-group-sheet';
+import {
+  GROUP_SHEET_EXIT_DURATION_MS,
+  IncidentMapGroupSheet,
+} from '@/components/incident-map-group-sheet';
 import { IncidentMapSheet } from '@/components/incident-map-sheet';
+import { InlineNotice } from '@/components/inline-notice';
 import { LocateMeButton } from '@/components/locate-me-button';
+import { PrimaryButton } from '@/components/primary-button';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset } from '@/constants/theme';
 import { useCategories } from '@/hooks/use-categories';
 import { useIncidentGroupThumbnails } from '@/hooks/use-incident-group-thumbnails';
@@ -17,6 +23,7 @@ import { useIncidentMapDetail } from '@/hooks/use-incident-map-detail';
 import { useIncidentMapFilters } from '@/hooks/use-incident-map-filters';
 import { useMapIncidents } from '@/hooks/use-map-incidents';
 import { useSession } from '@/hooks/use-session';
+import { useTheme } from '@/hooks/use-theme';
 import type { MapIncident } from '@/types/incident-map';
 import type { LocationCoordinates } from '@/types/location';
 
@@ -26,6 +33,8 @@ const FLOATING_MARGIN = 16;
 export default function MapScreen() {
   // Los hooks se llaman siempre antes de cualquier return condicional.
   const { user, token, isRestoringSession } = useSession();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { incidents, isLoading, errorMessage, backendFallbackNotice, reload } = useMapIncidents(
     user?.civicId ?? null,
     token,
@@ -33,7 +42,6 @@ export default function MapScreen() {
   const { categories } = useCategories();
   const { age, categoryIds, setAge, toggleCategory, clearCategories, filteredIncidents } =
     useIncidentMapFilters(incidents);
-
   // Las tabs no desmontan esta pantalla: tras crear una incidencia y volver, el
   // mapa quedaba obsoleto porque `useMapIncidents` solo carga al montar. El
   // primer foco se ignora (la carga inicial ya la hace el `useEffect` del hook)
@@ -52,6 +60,8 @@ export default function MapScreen() {
   const [selectedIncident, setSelectedIncident] = useState<MapIncident | null>(null);
   // Incidencias superpuestas del cluster pulsado que el zoom no puede separar.
   const [selectedIncidentGroup, setSelectedIncidentGroup] = useState<MapIncident[] | null>(null);
+  // La ficha abierta desde la lista del grupo entra cuando la lista ya ha bajado.
+  const [isIncidentFromGroup, setIsIncidentFromGroup] = useState(false);
   const [focusCoordinates, setFocusCoordinates] = useState<LocationCoordinates | null>(null);
 
   const detail = useIncidentMapDetail(selectedIncident?.id ?? null, user?.civicId ?? null, token);
@@ -83,13 +93,26 @@ export default function MapScreen() {
 
   // Al pulsar una incidencia suelta se cierra la lista del grupo, y viceversa.
   const handleSelectIncident = (incident: MapIncident) => {
+    setIsIncidentFromGroup(false);
     setSelectedIncidentGroup(null);
     setSelectedIncident(incident);
+  };
+
+  // Desde la lista: la ficha retrasa su entrada para no cruzarse con la salida de la lista.
+  const handleSelectIncidentFromGroup = (incident: MapIncident) => {
+    handleSelectIncident(incident);
+    setIsIncidentFromGroup(true);
   };
 
   const handleSelectIncidentGroup = (incidentGroup: MapIncident[]) => {
     setSelectedIncident(null);
     setSelectedIncidentGroup(incidentGroup);
+  };
+
+  // Cierra la ficha o la lista abierta (al tocar fuera de ellas).
+  const closeSheets = () => {
+    setSelectedIncident(null);
+    setSelectedIncidentGroup(null);
   };
 
   // Mismo guard de sesión que HomeScreen y MyIncidentsScreen.
@@ -98,6 +121,10 @@ export default function MapScreen() {
   }
 
   const isMapEmpty = !isLoading && !errorMessage && filteredIncidents.length === 0;
+  // Las fichas flotan justo encima de la tab bar, que en iOS es translúcida y se
+  // suma a la zona segura inferior; así no queda mapa «colándose» por debajo.
+  const sheetBottomOffset = BottomTabInset + insets.bottom + FLOATING_MARGIN;
+  const isAnySheetOpen = selectedIncident !== null || selectedIncidentGroup !== null;
 
   return (
     <View className="flex-1">
@@ -121,33 +148,26 @@ export default function MapScreen() {
           />
 
           {backendFallbackNotice ? (
-            <ThemedView type="backgroundElement" className="mx-4 rounded-2xl px-4 py-2">
-              <ThemedText type="small" themeColor="error" className="text-center">
-                {backendFallbackNotice}
-              </ThemedText>
-            </ThemedView>
+            // Base opaca con sombra: el fondo rojizo translúcido del aviso no se leería sobre el mapa
+            <View className="mx-4 rounded-control bg-surface shadow-md">
+              <InlineNotice message={backendFallbackNotice} />
+            </View>
           ) : null}
 
           {errorMessage ? (
-            <ThemedView type="backgroundElement" className="mx-4 gap-2 rounded-2xl px-4 py-3">
-              <ThemedText type="small" themeColor="error" className="text-center">
-                {errorMessage}
-              </ThemedText>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Reintentar"
-                onPress={reload}
-                className="items-center rounded-full py-2 active:opacity-70">
-                <ThemedText type="smallBold">Reintentar</ThemedText>
-              </Pressable>
-            </ThemedView>
+            <View className="mx-4 rounded-control bg-surface shadow-md">
+              <InlineNotice message={errorMessage}>
+                <PrimaryButton label="Reintentar" variant="secondary" onPress={reload} />
+              </InlineNotice>
+            </View>
           ) : null}
 
           {isLoading ? (
             <View pointerEvents="none" className="items-center" testID="map-loading">
-              <ThemedView type="backgroundElement" className="rounded-full p-2">
-                <ActivityIndicator />
-              </ThemedView>
+              <View className="rounded-full bg-surface p-2 shadow-md">
+                {/* `ActivityIndicator` no admite `className` para el color: se lee del tema */}
+                <ActivityIndicator color={theme.brand} />
+              </View>
             </View>
           ) : null}
         </View>
@@ -158,37 +178,61 @@ export default function MapScreen() {
           pointerEvents="none"
           className="absolute inset-x-0 top-1/2 items-center px-6"
           testID="map-empty-state">
-          <ThemedView type="backgroundElement" className="rounded-2xl px-4 py-3">
+          <Card className="flex-row items-center gap-2 px-4 py-3">
+            {/* Icono decorativo: el texto ya explica el estado vacío */}
+            <MaterialIcons
+              name="map"
+              size={20}
+              color={theme.textSecondary}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
             <ThemedText type="small" themeColor="textSecondary" className="text-center">
               No tienes incidencias activas en el mapa
             </ThemedText>
-          </ThemedView>
+          </Card>
         </View>
       ) : null}
 
-      {/* Con una hoja abierta el botón quedaría tapado, así que se oculta. */}
-      {selectedIncident === null && selectedIncidentGroup === null ? (
+      {/* Botón de mi ubicación sobre la tab bar. Con una hoja abierta quedaría
+          tapado, así que se oculta. */}
+      {!isAnySheetOpen ? (
         <View
+          testID="map-floating-controls"
+          pointerEvents="box-none"
           className="absolute right-4"
           style={{ bottom: BottomTabInset + FLOATING_MARGIN }}>
           <LocateMeButton onLocate={setFocusCoordinates} />
         </View>
       ) : null}
 
+      {/* Con una ficha abierta, tocar fuera de ella la cierra. Capa transparente
+          por encima del mapa y de los filtros, y por debajo de las fichas. */}
+      {isAnySheetOpen ? (
+        <Pressable
+          testID="map-sheet-backdrop"
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar ficha"
+          onPress={closeSheets}
+          className="absolute inset-0"
+        />
+      ) : null}
+
       <IncidentMapGroupSheet
         incidents={selectedIncidentGroup}
         thumbnailUrlById={groupThumbnails.thumbnailUrlById}
         isLoadingThumbnails={groupThumbnails.isLoading}
-        onSelectIncident={handleSelectIncident}
+        onSelectIncident={handleSelectIncidentFromGroup}
         onClose={() => setSelectedIncidentGroup(null)}
-        bottomOffset={BottomTabInset}
+        bottomOffset={sheetBottomOffset}
       />
 
       <IncidentMapSheet
         incident={selectedIncident}
         detail={detail}
         onClose={() => setSelectedIncident(null)}
-        bottomOffset={BottomTabInset}
+        bottomOffset={sheetBottomOffset}
+        enterDelayMs={isIncidentFromGroup ? GROUP_SHEET_EXIT_DURATION_MS : 0}
       />
     </View>
   );

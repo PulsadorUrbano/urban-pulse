@@ -1,9 +1,11 @@
 /// <reference types="jest" />
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 
 import { IncidentMapGroupSheet } from '@/components/incident-map-group-sheet';
 import type { MapIncident } from '@/types/incident-map';
+import { getCategoryColor } from '@/utils/map/category-colors';
 
 // `Animated.View` de reanimated arrastra un módulo nativo que no existe en Jest:
 // se sustituye por un `View` que reenvía props (mismo mock que incident-map-sheet.test.tsx).
@@ -13,12 +15,19 @@ jest.mock('react-native-reanimated', () => {
 
   const AnimatedView = (props: Record<string, unknown> & { children?: React.ReactNode }) =>
     mockReact.createElement(MockView, props, props.children);
-  const slideInDownBuilder = { duration: () => slideInDownBuilder };
+  const slideInDownBuilder = {
+    duration: () => slideInDownBuilder,
+    delay: () => slideInDownBuilder,
+  };
 
   return {
     __esModule: true,
     default: { View: AnimatedView },
     SlideInDown: slideInDownBuilder,
+    // Misma API encadenable para la animación de salida.
+    SlideOutDown: slideInDownBuilder,
+    // Transición de cambio de tamaño, con la misma API encadenable.
+    LinearTransition: slideInDownBuilder,
   };
 });
 
@@ -122,5 +131,24 @@ describe('IncidentMapGroupSheet', () => {
     fireEvent.press(screen.getByLabelText('Cerrar'));
 
     expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('cada fila lleva el borde de su categoría con el nombre cortando el borde', async () => {
+    await renderGroupSheet();
+
+    const rows = screen.getAllByTestId('incident-map-group-row');
+    expect(rows).toHaveLength(incidentGroup.length);
+    rows.forEach((row, index) => {
+      expect(StyleSheet.flatten(row.props.style).borderColor).toBe(
+        getCategoryColor(incidentGroup[index].category),
+      );
+    });
+    expect(screen.getAllByTestId('category-frame-legend')).toHaveLength(incidentGroup.length);
+  });
+
+  it('sin miniatura muestra el icono de la categoría en su color clarito', async () => {
+    await renderGroupSheet({ thumbnailUrlById: {} });
+
+    expect(screen.getAllByTestId('incident-map-group-row-icon')).toHaveLength(incidentGroup.length);
   });
 });

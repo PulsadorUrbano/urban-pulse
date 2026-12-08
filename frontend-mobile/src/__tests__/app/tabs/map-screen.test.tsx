@@ -1,9 +1,19 @@
 /// <reference types="jest" />
-import { cleanup, render, screen, userEvent, within } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import MapScreen from '@/app/(tabs)/map';
+import { GROUP_SHEET_EXIT_DURATION_MS } from '@/components/incident-map-group-sheet';
 import { BottomTabInset } from '@/constants/theme';
 import { useCategories, type UseCategoriesResult } from '@/hooks/use-categories';
 import { useIncidentMapDetail } from '@/hooks/use-incident-map-detail';
@@ -99,6 +109,7 @@ jest.mock('@/components/locate-me-button', () => {
   >('react-native');
 
   return {
+    LOCATE_ME_BUTTON_SIZE: 48,
     LocateMeButton: (props: {
       onLocate: (coords: { latitude: number; longitude: number; accuracy: number | null }) => void;
     }) =>
@@ -125,6 +136,9 @@ jest.mock('@/components/incident-photo-viewer', () => {
   };
 });
 
+// Registra el retraso de entrada de las fichas para comprobar que no se solapan.
+const mockSlideDelay = jest.fn();
+
 // `react-native-reanimated` arrastra `react-native-worklets`, sin módulo nativo en Jest.
 // Mismo mock que `incident-map-sheet.test.tsx`: `Animated.View` reenvía props.
 jest.mock('react-native-reanimated', () => {
@@ -133,12 +147,31 @@ jest.mock('react-native-reanimated', () => {
 
   const AnimatedView = (props: Record<string, unknown> & { children?: React.ReactNode }) =>
     mockReact.createElement(MockView, props, props.children);
-  const slideInDownBuilder = { duration: () => slideInDownBuilder };
+  const slideInDownBuilder = {
+    duration: () => slideInDownBuilder,
+    delay: (delayMs: number) => {
+      mockSlideDelay(delayMs);
+      return slideInDownBuilder;
+    },
+  };
 
   return {
     __esModule: true,
-    default: { View: AnimatedView },
+    default: {
+      View: AnimatedView,
+      // gesture-handler envuelve sus detectores con este helper al importarse.
+      createAnimatedComponent: <T,>(Component: T) => Component,
+    },
+    // gesture-handler pregunta si los callbacks son valores compartidos: aquí nunca.
+    isSharedValue: () => false,
     SlideInDown: slideInDownBuilder,
+    // Misma API encadenable para la animación de salida.
+    SlideOutDown: slideInDownBuilder,
+    // Transición de cambio de tamaño, con la misma API encadenable.
+    LinearTransition: slideInDownBuilder,
+    // Fundidos de la rueda y de la pista del modo zen.
+    FadeIn: slideInDownBuilder,
+    FadeOut: slideInDownBuilder,
   };
 });
 
@@ -180,7 +213,6 @@ const mockedUseSession = jest.mocked(useSession);
 const mockedUseMapIncidents = jest.mocked(useMapIncidents);
 const mockedUseCategories = jest.mocked(useCategories);
 const mockedUseIncidentMapDetail = jest.mocked(useIncidentMapDetail);
-
 function buildIdleIncidentMapDetail(): MapIncidentDetailState {
   return {
     isLoading: false,
@@ -276,7 +308,9 @@ function givenMapIncidents(overrides: Partial<UseMapIncidentsResult> = {}) {
 }
 
 async function renderMapScreen() {
-  return await render(<MapScreen />);
+  return await render(<GestureHandlerRootView>
+      <MapScreen />
+    </GestureHandlerRootView>);
 }
 
 // Pulsa un elemento con `userEvent` (asíncrono) para que las actualizaciones de estado
@@ -424,14 +458,15 @@ describe('MapScreen (tab Mapa)', () => {
     );
   });
 
-  it('el sheet recibe bottomOffset igual a BottomTabInset', async () => {
+  it('la ficha flota encima de la tab bar (BottomTabInset + zona segura + margen)', async () => {
     givenMapIncidents({ incidents: [recentIncident] });
 
     await renderMapScreen();
     await pressByName(`Seleccionar ${recentIncident.id}`);
 
     const sheetStyle = StyleSheet.flatten(screen.getByTestId(SHEET_TEST_ID).props.style);
-    expect(sheetStyle.bottom).toBe(BottomTabInset);
+    // La zona segura está simulada a 0; el margen flotante es de 16.
+    expect(sheetStyle.bottom).toBe(BottomTabInset + 16);
   });
 
   it('al aplicar un filtro que excluye la incidencia seleccionada el sheet se cierra', async () => {
@@ -468,6 +503,25 @@ describe('MapScreen (tab Mapa)', () => {
     await pressByName('Cerrar');
 
     expect(screen.queryByTestId(SHEET_TEST_ID)).not.toBeOnTheScreen();
+  });
+
+  it('tocar fuera de la ficha la cierra', async () => {
+    givenMapIncidents({ incidents: [recentIncident] });
+
+    await renderMapScreen();
+    await pressByName(`Seleccionar ${recentIncident.id}`);
+    await pressByName('Cerrar ficha');
+
+    expect(screen.queryByTestId(SHEET_TEST_ID)).not.toBeOnTheScreen();
+    expect(screen.queryByTestId('map-sheet-backdrop')).not.toBeOnTheScreen();
+  });
+
+  it('sin ficha abierta no hay capa para cerrar al tocar fuera', async () => {
+    givenMapIncidents({ incidents: [recentIncident] });
+
+    await renderMapScreen();
+
+    expect(screen.queryByTestId('map-sheet-backdrop')).not.toBeOnTheScreen();
   });
 
   it('el mapa arranca sin coordenadas de foco', async () => {
@@ -527,6 +581,35 @@ describe('MapScreen (tab Mapa)', () => {
       );
     });
 
+    it('la ficha abierta desde la lista espera a que la lista termine de bajar', async () => {
+      givenMapIncidents({ incidents: [recentIncident, oldIncident] });
+
+      await renderMapScreen();
+      await pressByName('Seleccionar grupo');
+      await pressByName(`Abrir ${oldIncident.title}`);
+
+      expect(mockSlideDelay).toHaveBeenLastCalledWith(GROUP_SHEET_EXIT_DURATION_MS);
+    });
+
+    it('la ficha abierta desde un marcador entra sin esperar', async () => {
+      givenMapIncidents({ incidents: [recentIncident, oldIncident] });
+
+      await renderMapScreen();
+      await pressByName(`Seleccionar ${recentIncident.id}`);
+
+      expect(mockSlideDelay).toHaveBeenLastCalledWith(0);
+    });
+
+    it('tocar fuera de la lista la cierra', async () => {
+      givenMapIncidents({ incidents: [recentIncident, oldIncident] });
+
+      await renderMapScreen();
+      await pressByName('Seleccionar grupo');
+      await pressByName('Cerrar ficha');
+
+      expect(screen.queryByTestId(GROUP_SHEET_TEST_ID)).not.toBeOnTheScreen();
+    });
+
     it('si un filtro deja fuera alguna incidencia del grupo, la lista se cierra', async () => {
       givenMapIncidents({ incidents: [recentIncident, oldIncident] });
 
@@ -541,3 +624,4 @@ describe('MapScreen (tab Mapa)', () => {
     });
   });
 });
+

@@ -1,11 +1,13 @@
 /// <reference types="jest" />
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import {
   IncidentMapFilterBar,
   type IncidentMapFilterBarProps,
 } from '@/components/incident-map-filter-bar';
 import type { Category } from '@/types/category';
+import { getCategoryColor, getCategoryTintColor } from '@/utils/map/category-colors';
 
 const categories: Category[] = [
   { id: 'cat-1', name: 'Transporte' },
@@ -166,4 +168,46 @@ describe('IncidentMapFilterBar', () => {
       expect(getCategoryAllChip()).toBeSelected();
     });
   });
+
+  describe('aspecto', () => {
+    it('la antigüedad es un control segmentado y la opción elegida usa el color de marca', async () => {
+      await renderFilterBar({ age: '7d' });
+
+      expect(screen.getByTestId('map-age-filter')).toHaveProp(
+        'className',
+        expect.stringContaining('bg-surface'),
+      );
+      expect(screen.getByRole('button', { name: '7 días' })).toHaveProp(
+        'className',
+        expect.stringContaining('bg-brand'),
+      );
+      expect(screen.getByRole('button', { name: '30 días' }).props.className).not.toContain(
+        'bg-brand',
+      );
+    });
+
+    it('una categoría seleccionada se rellena con su color clarito y el borde de su color', async () => {
+      await renderFilterBar({ selectedCategoryIds: ['cat-2'] });
+
+      const chipStyle = StyleSheet.flatten(
+        screen.getByTestId('map-filter-chip-Alumbrado público').props.style,
+      );
+      expect(chipStyle.backgroundColor).toBe(getCategoryTintColor('Alumbrado público'));
+      expect(chipStyle.borderColor).toBe(getCategoryColor('Alumbrado público'));
+      expect(screen.getByTestId('map-filter-chip-Transporte')).toHaveProp(
+        'className',
+        expect.stringContaining('border-transparent'),
+      );
+    });
+
+    it('sin categorías seleccionadas el chip «Todas» usa el color de marca', async () => {
+      await renderFilterBar();
+
+      expect(screen.getByTestId('map-filter-chip-all')).toHaveProp(
+        'className',
+        expect.stringContaining('bg-brand'),
+      );
+    });
+  });
 });
+

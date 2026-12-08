@@ -1,10 +1,12 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { FlatList, Pressable, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import type { Category } from '@/types/category';
 import type { IncidentAgeFilter } from '@/types/incident-map';
-import { getCategoryColor } from '@/utils/map/category-colors';
+import { getCategoryIcon } from '@/utils/category-icons';
+import { getCategoryColor, getCategoryTintColor } from '@/utils/map/category-colors';
 
 export interface IncidentMapFilterBarProps {
   age: IncidentAgeFilter;
@@ -22,28 +24,81 @@ const AGE_OPTIONS: readonly { value: IncidentAgeFilter; label: string }[] = [
   { value: '90d', label: '90 días' },
 ];
 
-interface FilterChipProps {
+interface AgeSegmentProps {
   label: string;
   selected: boolean;
   onPress: () => void;
-  dotColor?: string;
 }
 
-// Chip flotante reutilizable: resalta el seleccionado y admite un punto de color.
-function FilterChip({ label, selected, onPress, dotColor }: FilterChipProps) {
+// Segmento del control de antigüedad: el elegido se rellena con el color de marca.
+function AgeSegment({ label, selected, onPress }: AgeSegmentProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      className={`rounded-full px-3 py-1.5 active:opacity-70${selected ? ' bg-brand' : ''}`}>
+      <ThemedText
+        type={selected ? 'smallBold' : 'small'}
+        themeColor={selected ? 'brandForeground' : 'textSecondary'}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+interface CategoryFilterChipProps {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  // Nombre de la categoría para su icono y color; null = chip «Todas».
+  categoryName: string | null;
+}
+
+// Chip flotante de categoría. Lleva siempre fondo opaco (`bg-surface`) para
+// leerse sobre el mapa; al seleccionarse se tiñe con el color clarito de su
+// categoría y el borde en el color completo (como la cuadrícula del formulario).
+// El chip «Todas» seleccionado usa el color de marca.
+function CategoryFilterChip({ label, selected, onPress, categoryName }: CategoryFilterChipProps) {
   const theme = useTheme();
+  const isAllChip = categoryName === null;
+  const categoryColor = isAllChip ? theme.brand : getCategoryColor(categoryName);
+  const selectedFillClass = selected && isAllChip ? ' bg-brand' : '';
+  const iconColor = selected && isAllChip ? theme.brandForeground : categoryColor;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
-      className="flex-row items-center gap-2 rounded-full px-3 py-2 active:opacity-70"
-      style={{ backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement }}>
-      {dotColor !== undefined ? (
-        <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: dotColor }} />
-      ) : null}
-      <ThemedText type={selected ? 'smallBold' : 'small'}>{label}</ThemedText>
+      className="rounded-full bg-surface shadow-sm active:opacity-70">
+      <View
+        testID={`map-filter-chip-${categoryName ?? 'all'}`}
+        className={`flex-row items-center gap-1.5 rounded-full border px-3 py-2${
+          selected ? '' : ' border-transparent'
+        }${selectedFillClass}`}
+        // Relleno y borde dependen del color de la categoría: van en `style`.
+        style={
+          selected && !isAllChip
+            ? { backgroundColor: getCategoryTintColor(categoryName), borderColor: categoryColor }
+            : selected
+              ? { borderColor: categoryColor }
+              : undefined
+        }>
+        {/* Icono decorativo: el texto ya identifica el filtro. Su color es una prop */}
+        <MaterialIcons
+          name={isAllChip ? 'apps' : getCategoryIcon(categoryName)}
+          size={16}
+          color={iconColor}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
+        <ThemedText
+          type={selected ? 'smallBold' : 'small'}
+          themeColor={selected && isAllChip ? 'brandForeground' : 'text'}>
+          {label}
+        </ThemedText>
+      </View>
     </Pressable>
   );
 }
@@ -61,35 +116,42 @@ export function IncidentMapFilterBar({
 
   return (
     <View className="gap-2" testID="incident-map-filter-bar">
-      <View className="flex-row flex-wrap gap-2 px-4">
-        {AGE_OPTIONS.map((option) => (
-          <FilterChip
-            key={option.value}
-            label={option.label}
-            selected={age === option.value}
-            onPress={() => onAgeChange(option.value)}
-          />
-        ))}
+      <View className="mx-4 flex-row items-center gap-2">
+        {/* Control segmentado de antigüedad: una sola píldora flotante */}
+        <View
+          testID="map-age-filter"
+          className="flex-row self-start rounded-full bg-surface p-1 shadow-md">
+          {AGE_OPTIONS.map((option) => (
+            <AgeSegment
+              key={option.value}
+              label={option.label}
+              selected={age === option.value}
+              onPress={() => onAgeChange(option.value)}
+            />
+          ))}
+        </View>
       </View>
       <FlatList
         horizontal
         showsHorizontalScrollIndicator={false}
         data={categoryChips}
         keyExtractor={(item) => item?.id ?? 'all-categories'}
-        contentContainerClassName="gap-2 px-4"
+        // Margen vertical para que no se recorte la sombra de los chips
+        contentContainerClassName="gap-2 px-4 py-1"
         renderItem={({ item }) =>
           item === null ? (
-            <FilterChip
+            <CategoryFilterChip
               label="Todas"
               selected={selectedCategoryIds.length === 0}
               onPress={onClearCategories}
+              categoryName={null}
             />
           ) : (
-            <FilterChip
+            <CategoryFilterChip
               label={item.name}
               selected={selectedCategoryIds.includes(item.id)}
               onPress={() => onToggleCategory(item.id)}
-              dotColor={getCategoryColor(item.name)}
+              categoryName={item.name}
             />
           )
         }
