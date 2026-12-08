@@ -132,4 +132,17 @@ describe('TypewriterText', () => {
 
     expect(screen.getByTestId(TEST_ID)).toBeOnTheScreen();
   });
+
+  it('llama a onTypingComplete una sola vez cuando el texto está escrito entero', async () => {
+    const onTypingComplete = jest.fn();
+    await render(
+      <TypewriterText testID={TEST_ID} text="Hola" speedMs={50} onTypingComplete={onTypingComplete} />,
+    );
+
+    await advanceTimersBy(150);
+    expect(onTypingComplete).not.toHaveBeenCalled();
+
+    await advanceTimersBy(100);
+    expect(onTypingComplete).toHaveBeenCalledTimes(1);
+  });
 });

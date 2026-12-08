@@ -5,18 +5,19 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Card } from '@/components/card';
 import { FallbackNoticeCard } from '@/components/fallback-notice-card';
 import { PasswordInput } from '@/components/password-input';
 import { PrimaryButton } from '@/components/primary-button';
+import { ShineTypewriterText } from '@/components/shine-typewriter-text';
+import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MOCK_FALLBACK_NOTICE } from '@/constants/messages';
-import { MaxContentWidth } from '@/constants/theme';
 import { type LoginSuccess, useLogin } from '@/hooks/use-login';
 import { useSession } from '@/hooks/use-session';
 import { useTheme } from '@/hooks/use-theme';
@@ -38,7 +39,7 @@ export default function LoginScreen() {
   if (isRestoringSession) {
     return (
       <ThemedView className="flex-1 flex-row justify-center">
-        <ActivityIndicator testID="session-restoring-indicator" />
+        <ActivityIndicator testID="session-restoring-indicator" color={theme.brand} />
       </ThemedView>
     );
   }
@@ -87,7 +88,7 @@ export default function LoginScreen() {
   if (pendingFallbackLogin) {
     return (
       <ThemedView className="flex-1 flex-row justify-center">
-        <SafeAreaView className="flex-1 px-6" style={{ maxWidth: MaxContentWidth }}>
+        <SafeAreaView className="max-w-[800px] flex-1 px-6">
           <FallbackNoticeCard
             message={MOCK_FALLBACK_NOTICE}
             buttonLabel="Continuar"
@@ -100,35 +101,31 @@ export default function LoginScreen() {
 
   return (
     <ThemedView className="flex-1 flex-row justify-center">
-      <SafeAreaView className="flex-1 px-6" style={{ maxWidth: MaxContentWidth }}>
+      <SafeAreaView className="max-w-[800px] flex-1 px-6">
         <KeyboardAvoidingView
           className="flex-1 justify-center gap-6"
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <ThemedView className="items-center justify-center px-6 gap-4">
-            <ThemedText type="title" className="text-center">
-              UrbanPulse
-            </ThemedText>
+          <View className="items-center justify-center gap-4 px-6">
+            <ShineTypewriterText
+              text="UrbanPulse"
+              type="title"
+              themeColor="brand"
+              className="text-center"
+            />
             <ThemedText className="text-center" themeColor="textSecondary">
               Reporta incidencias en tu ciudad y colabora en mantenerla en buen estado.
             </ThemedText>
-          </ThemedView>
+          </View>
 
-          <View className="gap-3 self-stretch">
-            <TextInput
+          <Card className="gap-3 self-stretch">
+            <TextField
               value={usernameOrEmail}
               onChangeText={setUsernameOrEmail}
               placeholder="Usuario o correo"
-              placeholderTextColor={theme.textSecondary}
               autoCapitalize="none"
               autoCorrect={false}
               editable={areInputsEditable}
               accessibilityLabel="Usuario o correo"
-              className="rounded-2xl border px-4 py-2 text-[16px]"
-              style={{
-                color: theme.text,
-                borderColor: theme.backgroundSelected,
-                opacity: areInputsEditable ? 1 : 0.5,
-              }}
             />
 
             <PasswordInput
@@ -149,7 +146,7 @@ export default function LoginScreen() {
               accessibilityState={{ disabled: true }}
               disabled
               className="self-start opacity-50">
-              <ThemedText type="link">¿Has olvidado tu contraseña? (Próximamente)</ThemedText>
+              <ThemedText type="link" themeColor="brand">¿Has olvidado tu contraseña? (Próximamente)</ThemedText>
             </Pressable>
 
             <Pressable
@@ -157,7 +154,7 @@ export default function LoginScreen() {
               accessibilityLabel="No tienes cuenta, créate una"
               onPress={() => router.push('/register')}
               className="self-start active:opacity-70">
-              <ThemedText type="link">¿No tienes cuenta? Créate una</ThemedText>
+              <ThemedText type="link" themeColor="brand">¿No tienes cuenta? Créate una</ThemedText>
             </Pressable>
 
             {visibleErrorMessage ? (
@@ -173,7 +170,7 @@ export default function LoginScreen() {
               isLoading={isSubmitting}
               onPress={handleSubmit}
             />
-          </View>
+          </Card>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </ThemedView>

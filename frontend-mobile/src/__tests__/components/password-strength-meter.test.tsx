@@ -1,7 +1,11 @@
 /// <reference types="jest" />
 import { render, screen } from '@testing-library/react-native';
 
-import { PasswordStrengthMeter, STRENGTH_LABELS } from '@/components/password-strength-meter';
+import {
+  PasswordStrengthMeter,
+  STRENGTH_FILL_CLASSES,
+  STRENGTH_LABELS,
+} from '@/components/password-strength-meter';
 import { getPasswordStrengthLevel, type PasswordStrengthLevel } from '@/utils/password-strength';
 
 // Contraseñas de ejemplo para cada nivel. Su nivel se verifica con
@@ -44,5 +48,19 @@ describe('PasswordStrengthMeter', () => {
 
     expect(screen.getByText(STRENGTH_LABELS.strong)).toBeOnTheScreen();
     expect(screen.queryByText(STRENGTH_LABELS.invalid)).not.toBeOnTheScreen();
+  });
+
+  it.each([
+    ['invalid', 'w-1/3'],
+    ['acceptable', 'w-2/3'],
+    ['strong', 'w-full'],
+  ] as const)('con el nivel "%s" rellena la barra con %s', async (level, expectedWidthClass) => {
+    await render(<PasswordStrengthMeter password={EXAMPLE_PASSWORD_BY_LEVEL[level]} />);
+
+    expect(STRENGTH_FILL_CLASSES[level]).toBe(expectedWidthClass);
+    expect(screen.getByTestId('password-strength-fill')).toHaveProp(
+      'className',
+      expect.stringContaining(expectedWidthClass),
+    );
   });
 });

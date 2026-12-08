@@ -5,9 +5,11 @@ import { ThemedText } from '@/components/themed-text';
 export type TypewriterTextProps = {
   text: string;
   speedMs?: number;
+  // Se llama una vez cuando el texto ya está escrito entero.
+  onTypingComplete?: () => void;
 } & Omit<ComponentProps<typeof ThemedText>, 'children'>;
 
-export function TypewriterText({ text, speedMs = 35, ...rest }: TypewriterTextProps) {
+export function TypewriterText({ text, speedMs = 35, onTypingComplete, ...rest }: TypewriterTextProps) {
   const [visibleCharacterCount, setVisibleCharacterCount] = useState(0);
 
   const [previousText, setPreviousText] = useState(text);
@@ -34,6 +36,13 @@ export function TypewriterText({ text, speedMs = 35, ...rest }: TypewriterTextPr
     // Cleanup: evita fugas de timers y setState tras desmontar
     return () => clearInterval(intervalId);
   }, [text, speedMs]);
+
+  const isTypingComplete = text.length > 0 && visibleCharacterCount >= text.length;
+
+  // Avisa al terminar de escribir (p. ej. para lanzar el brillo del título).
+  useEffect(() => {
+    if (isTypingComplete) onTypingComplete?.();
+  }, [isTypingComplete, onTypingComplete]);
 
   return <ThemedText {...rest}>{text.slice(0, visibleCharacterCount)}</ThemedText>;
 }

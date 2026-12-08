@@ -1,7 +1,6 @@
 import { View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { PasswordStrengthColors } from '@/constants/theme';
 import { getPasswordStrengthLevel, type PasswordStrengthLevel } from '@/utils/password-strength';
 
@@ -10,6 +9,13 @@ export const STRENGTH_LABELS: Record<PasswordStrengthLevel, string> = {
   invalid: 'Débil: mínimo 8 caracteres, una mayúscula y un número',
   acceptable: 'Aceptable',
   strong: 'Robusta',
+};
+
+// Parte de la barra que se rellena en cada nivel (progreso visual).
+export const STRENGTH_FILL_CLASSES: Record<PasswordStrengthLevel, string> = {
+  invalid: 'w-1/3',
+  acceptable: 'w-2/3',
+  strong: 'w-full',
 };
 
 export interface PasswordStrengthMeterProps {
@@ -25,11 +31,18 @@ export function PasswordStrengthMeter({ password }: PasswordStrengthMeterProps) 
   const strengthColor = PasswordStrengthColors[strengthLevel];
 
   return (
-    <ThemedView className="mt-2 gap-1">
-      <View className="h-1.5 w-full rounded-full" style={{ backgroundColor: strengthColor }} />
+    <View className="mt-2 gap-1">
+      <View className="h-1.5 w-full overflow-hidden rounded-full bg-element">
+        {/* El color depende del nivel (dato dinámico), por eso va en `style` */}
+        <View
+          testID="password-strength-fill"
+          className={`h-full rounded-full ${STRENGTH_FILL_CLASSES[strengthLevel]}`}
+          style={{ backgroundColor: strengthColor }}
+        />
+      </View>
       <ThemedText type="small" style={{ color: strengthColor }}>
         {STRENGTH_LABELS[strengthLevel]}
       </ThemedText>
-    </ThemedView>
+    </View>
   );
 }
