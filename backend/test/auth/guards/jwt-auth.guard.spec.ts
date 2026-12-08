@@ -6,11 +6,14 @@ import type { TokenPayload } from '../../../src/auth/token-payload.js';
 
 const ID_CIUDADANO = '8d2f6a4e-1b3c-4d5e-9f70-a1b2c3d4e5f6';
 
-function contextoCon(headers: Record<string, string>): {
+function contextoCon(headers: Record<string, string | undefined>): {
   context: ExecutionContext;
-  request: { headers: Record<string, string>; user?: TokenPayload };
+  request: { headers: Record<string, string | undefined>; user?: TokenPayload };
 } {
-  const request: { headers: Record<string, string>; user?: TokenPayload } = {
+  const request: {
+    headers: Record<string, string | undefined>;
+    user?: TokenPayload;
+  } = {
     headers,
   };
   const context = {

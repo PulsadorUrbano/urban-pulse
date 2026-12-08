@@ -4,7 +4,7 @@
 - Asistente: Codex, GPT-6; variante exacta no disponible.
 - Especificación: [spec.md](spec.md).
 - Rama: `feature/outbox-auditoria` desde `feature/infraestructura-auditoria` (`0b0a785`).
-- Estado: spec y plan aprobados por Artina el 2026-12-08; implementación en curso.
+- Estado: implementado y verificado para #251; spec y plan aprobados por Artina el 2026-12-08.
 - Objetivo: confirmar cambio, historial, versión y evento pendiente en una sola transacción de la base principal.
 
 ## Restricciones y entrega
@@ -25,8 +25,8 @@
 - [x] Comprobar árbol limpio inicial y commits base; crear rama local desde `0b0a785` sin alterar la rama de infraestructura.
 - [x] Comprobar herramientas y accesos iniciales; registrar restricciones abajo.
 - [x] Recibir visto bueno de Artina al spec y al plan.
-- [ ] Antes de implementar, consultar Context7 sobre APIs que se vayan a usar; si no está disponible, usar documentación oficial y registrar referencias y limitación.
-- [ ] Ejecutar baseline de unitarias/lint/build cuando estén disponibles las dependencias, antes de modificar código, para distinguir fallos previos.
+- [x] Context7 no disponible: consultada documentación oficial de Prisma 7, PostgreSQL 16 y NestJS Swagger; referencias en el avance de #256.
+- [x] Baseline antes de conectar las operaciones: 482 pruebas, build y lint correctos con dos avisos previos.
 
 ## Mapa de archivos previsto
 
@@ -61,43 +61,43 @@ Commit previsto: `feat: añadir outbox y versión de auditoría por incidencia (
 
 Commit previsto: `feat: registrar eventos de auditoría en la transacción de negocio (#253)`.
 
-- [ ] Crear tipos y servicio mínimo que reciba TransactionClient; centralizar bloqueo parametrizado y registro sin transacción anidada.
-- [ ] Generar UUID v4, fecha UTC, correlación y cuerpo v1 exacto; verificar tamaño y entero seguro.
-- [ ] Formar actor usuario a partir de identidad real; servicio automático fijo. Implementar la decisión aprobada de JWT/roles para escrituras, sin suplantación.
-- [ ] Aplicar lista de campos permitidos, trim/recorte Unicode de motivo y exclusiones sin alterar el motivo original.
-- [ ] Unitarias del contrato, datos excluidos, actor, límites y error de escritura; comprobar inyección del módulo.
+- [x] Crear tipos y servicio mínimo que reciba TransactionClient; centralizar bloqueo parametrizado y registro sin transacción anidada.
+- [x] Generar UUID v4, fecha UTC, correlación y cuerpo v1 exacto; verificar tamaño y entero seguro.
+- [x] Formar actor usuario a partir de identidad real; servicio automático fijo. Implementar la decisión aprobada de JWT/roles para escrituras, sin suplantación.
+- [x] Aplicar lista de campos permitidos, trim/recorte Unicode de motivo y exclusiones sin alterar el motivo original.
+- [x] Unitarias del contrato, datos excluidos, actor, límites y error de escritura; comprobar inyección del módulo.
 
 ## #254: creación, estado y prioridad
 
 Commit previsto: `feat: auditar creación estado y prioridad de incidencias (#254)`.
 
-- [ ] Propagar contexto real en controlador/servicios. Alta con un único evento y su historial inicial.
-- [ ] Leer y proteger estado previo antes de validar/modificar; conservar matriz de transiciones y permisos.
-- [ ] Auditar prioridad manual y automática con actor correcto y motivo; igualdad aceptada conserva evento.
-- [ ] Mantener conciliación de creación y respuestas serializadas sin contador.
-- [ ] Ampliar unitarias para contenido exacto, rechazo, historial y fallo de outbox; actualizar fichas de los tres endpoints.
+- [x] Propagar contexto real en controlador/servicios. Alta con un único evento y su historial inicial.
+- [x] Leer y proteger estado previo antes de validar/modificar; conservar matriz de transiciones y permisos.
+- [x] Auditar prioridad manual y automática con actor correcto y motivo; igualdad aceptada conserva evento.
+- [x] Mantener conciliación de creación y respuestas serializadas sin contador.
+- [x] Ampliar unitarias para contenido exacto, rechazo, historial y fallo de outbox; actualizar fichas de los tres endpoints.
 
 ## #255: asignaciones y fotos
 
 Commit previsto: `feat: auditar asignaciones y fotos de incidencias (#255)`.
 
-- [ ] Asignación con destinos anteriores/nuevos, limpieza de técnico y efecto de estado en el mismo evento. Conservar ambos historiales cuando corresponda.
-- [ ] Fotos con UUID completos antes/después; bloqueo compartido con otras escrituras, una tanda/un evento; reintento sin evento/versión nuevos.
-- [ ] Conservar subida/limpieza S3 fuera de SQL y conciliación sin duplicar la escritura ante commit incierto.
-- [ ] Repetir inventario de escrituras de negocio para detectar otras operaciones existentes dentro del contrato; no inventar acciones futuras.
-- [ ] Unitarias de asignación parcial, igualdad, tandas concurrentes simuladas, idempotencia y fallos; actualizar ambas fichas.
+- [x] Asignación con destinos anteriores/nuevos, limpieza de técnico y efecto de estado en el mismo evento. Conservar ambos historiales cuando corresponda.
+- [x] Fotos con UUID completos antes/después; bloqueo compartido con otras escrituras, una tanda/un evento; reintento sin evento/versión nuevos.
+- [x] Conservar subida/limpieza S3 fuera de SQL y conciliación sin duplicar la escritura ante commit incierto.
+- [x] Repetir inventario de escrituras de negocio para detectar otras operaciones existentes dentro del contrato; no inventar acciones futuras.
+- [x] Unitarias de asignación parcial, igualdad, tandas concurrentes simuladas, idempotencia y fallos; actualizar ambas fichas.
 
 ## #256: atomicidad y concurrencia
 
 Commit previsto: `test: verificar atomicidad y concurrencia de la outbox (#256)`.
 
-- [ ] Inyectar fallo al guardar evento y comprobar reversión de negocio, historiales, imágenes SQL y contador.
-- [ ] Comprobar que rechazo y ausencia de autorización no dejan eventos ni versiones confirmadas.
-- [ ] Verificar secuencias sobre una incidencia antigua y nueva, y entre operaciones distintas.
-- [ ] Preparar/ejecutar prueba focalizada con PostgreSQL aislado mediante servicios reales del backend y S3 sustituido por un doble; comprobar versiones únicas/consecutivas y valores anteriores correctos bajo concurrencia real.
-- [ ] Comprobar migración sobre una base de prueba con datos previos y segunda ejecución sin cambios. No actuar sobre la base habitual.
-- [ ] Si el motor continúa inaccesible, proporcionar ejecución reproducible a Artina y mantener verificación PostgreSQL pendiente hasta disponer de su resultado.
-- [ ] Cerrar revisión de contrato/cobertura, ejecutar comprobaciones finales y preparar entrega sin push/PR.
+- [x] Inyectar fallo al guardar evento y comprobar reversión de negocio, historiales, imágenes SQL y contador.
+- [x] Comprobar que rechazo y ausencia de autorización no dejan eventos ni versiones confirmadas.
+- [x] Verificar secuencias sobre una incidencia antigua y nueva, y entre operaciones distintas.
+- [x] Preparar/ejecutar prueba focalizada con PostgreSQL aislado mediante servicios reales del backend y S3 sustituido por un doble; comprobar versiones únicas/consecutivas y valores anteriores correctos bajo concurrencia real.
+- [x] Comprobar migración sobre una base de prueba con datos previos y segunda ejecución sin cambios. No actuar sobre la base habitual.
+- [x] Proporcionar ejecución reproducible a Artina: recorrido PostgreSQL real completado correctamente según su salida del 2026-12-08.
+- [x] Cerrar revisión de contrato/cobertura, ejecutar comprobaciones finales y preparar entrega sin push/PR.
 
 ## Comprobaciones y resultados
 
@@ -107,29 +107,42 @@ Los comandos del backend se ejecutan desde `backend/`. Usar `npx --yes pnpm@10.3
 | --- | --- | --- |
 | Estado/base | `git status --porcelain=v1`, log y ramas | Árbol inicialmente limpio; base `0b0a785`, cuatro commits indicados presentes; rama local creada |
 | Entorno | `node --version`, `npm --version`, búsqueda de ejecutables | Node 24.14.0, npm 11.9.0; pnpm no está en PATH; npx y Docker CLI disponibles |
-| pnpm alternativo | `npx --yes pnpm@10.34.8 --version` | Bloqueado: `ENOTFOUND registry.npmjs.org`; no se ha podido obtener pnpm ni restaurar dependencias del backend |
+| pnpm alternativo | `npx --yes pnpm@10.34.8 --version` | Primera llamada bloqueada por ENOTFOUND; pnpm 10.34.8 localizado después en caché, instalación offline bloqueada por EPERM. Artina completó frozen-lockfile; scripts ejecutados con npm sin instalar ni generar otro lockfile |
 | Acceso Git remoto | `git ls-remote origin refs/heads/dev refs/heads/feature/infraestructura-auditoria` | Bloqueado: `getaddrinfo() thread failed to start`; no se ha actualizado dev ni confirmado su punta remota desde terminal |
 | Issues remotas | Conector GitHub | #251–#256 leídas correctamente; las seis están abiertas |
 | Motor Docker | `docker version --format '{{.Client.Version}} / {{.Server.Version}}'` | CLI 28.4.0; motor bloqueado por `Access is denied` en dockerDesktopLinuxEngine |
-| Context7 | Inventario de herramientas | No disponible en esta sesión; consulta de documentación oficial pendiente para implementación |
-| Baseline unitarias/lint/build | Herramientas del backend | Pendiente; no se heredan las 39 pruebas del servicio independiente como evidencia del backend |
-| Esquema | `npx --yes pnpm@10.34.8 exec prisma validate --config prisma7.config.ts` | Pendiente de implementación |
-| Tipos | `npx --yes pnpm@10.34.8 exec tsc --noEmit` | Pendiente de implementación |
-| Unitarias | `npx --yes pnpm@10.34.8 test` | Pendiente de implementación |
-| Lint | `npx --yes pnpm@10.34.8 run lint` | Pendiente de implementación |
-| Compilación | `npx --yes pnpm@10.34.8 run build` | Pendiente de implementación |
-| PostgreSQL aislado | Migración, rollback y concurrencia real de #256 | Pendiente; motor actualmente inaccesible |
+| Context7 | Inventario de herramientas | No disponible; utilizadas referencias oficiales enlazadas al final |
+| Baseline unitarias/lint/build | Herramientas del backend | 34 suites y 482 pruebas correctas antes de conectar outbox; build y lint correctos con dos avisos heredados |
+| Esquema | `npx --yes pnpm@10.34.8 exec prisma validate --config prisma7.config.ts` | Correcto; ver resultados finales de #256 |
+| Tipos | `npx --yes pnpm@10.34.8 exec tsc --noEmit` | Correcto; ver resultados finales de #256 |
+| Unitarias | `npx --yes pnpm@10.34.8 test` | Correcto; ver resultados finales de #256 |
+| Lint | `npx --yes pnpm@10.34.8 run lint` | Correcto; ver resultados finales de #256 |
+| Compilación | `npx --yes pnpm@10.34.8 run build` | Correcto; ver resultados finales de #256 |
+| PostgreSQL aislado | Migración, rollback y concurrencia real de #256 | Correcto en la ejecución de Artina: migración, reaplicación, concurrencia, idempotencia, rollback y unicidad |
 | Documentación/diff | Enlaces locales de ambos borradores, `git diff --check` y revisión de espacios de archivos nuevos | Enlaces existentes y sin errores de espacios; únicamente aviso de conversión LF/CRLF de Git |
 
 ## Confirmación de implementación
 
-- Estado final: pendiente de aprobación e implementación.
-- Fecha de revisión: 2026-12-08.
-- Resultado entregado hasta ahora: rama local y borradores spec/plan; sin código de negocio, migraciones ni commits nuevos.
-- Criterios de aceptación 1–7: pendientes; ninguna prueba de comportamiento de #251 ejecutada todavía.
-- Decisión confirmada por Artina el 2026-12-08: autenticación real en las escrituras incluso con DEV_MODE. El spec mantiene rol civic en alta/fotos conforme al contrato v1. Spec y plan aprobados por Artina el 2026-12-08.
-- Limitaciones: red Git desde terminal y motor Docker bloqueados. No confundir unitarias con pruebas reales de atomicidad/concurrencia PostgreSQL. Completar resultados y limitaciones tras cada subissue sin crear informes separados.
+- Estado final: implementado y verificado para el alcance de #251 y #252–#256.
+- Fecha: 2026-12-08.
+- Entrega: outbox y migración aditiva, productor transaccional en todas las escrituras existentes, identidad real incluso en DEV_MODE, historiales conservados, verificador reproducible y documentación.
 
+| Criterio del spec | Evidencia | Resultado |
+| --- | --- | --- |
+| 1. Migración y compatibilidad | Datos previos conservados; contador inicial 0; despliegue y reaplicación reales; respuesta pública sin contador | Cumplido |
+| 2. Cobertura de operaciones | Alta, estado, prioridad manual/automática, asignaciones y fotos; inventario estático y suites por operación | Cumplido |
+| 3. Atomicidad y rechazos | Fallo SQL real mediante trigger revierte negocio/historiales/fotos/versión; errores 403/409 sin eventos | Cumplido |
+| 4. Concurrencia y before | Operaciones simultáneas reales con versiones únicas/consecutivas y reconstrucción del estado anterior por evento | Cumplido |
+| 5. Contrato e identidad | Unitarias de evento, motivo Unicode, actores, exclusiones y guards; cinco rutas con JWT real; Swagger conserva Authorize | Cumplido |
+| 6. Idempotencia y conciliación | Dos tandas concurrentes producen una sola escritura/evento; unitarias de conciliación de commit y efectos de asignación | Cumplido |
+| 7. Independencia y evidencias | Verificación sin RabbitMQ/audit-service/AWS real; todos los eventos quedan pendientes; resultados distinguidos por origen | Cumplido |
+
+- Comprobaciones finales: 36 suites y 511 pruebas correctas; build, lint, tipos completos y esquema correctos. Lint conserva dos avisos heredados (dev-seed y spread de instancia en AuthService). Validación Compose, sintaxis/importación del verificador, configuración Prisma temporal, enlaces y git diff --check correctos.
+- Evidencia real de PostgreSQL: ejecución completa de Artina, base aislada outbox_c439b5a6ad4449c3a6bef97a42d12ffd. Migración/reaplicación, historial previo, concurrencia entre operaciones, versiones, idempotencia, rollback, unicidad y rechazo de identidad JSON null correctos. Contenedores/red retirados, volumen/base de pruebas conservados.
+- Restricciones del asistente: Git remoto desde terminal y motor Docker siguen bloqueados; se utilizan la salida real de Artina y las pruebas locales del asistente como evidencias diferenciadas.
+- Límites del alcance: sin publicación/consumo, recuperación de mensajería, consultas de auditoría, dashboard, AWS real, carga de producción ni pruebas HTTP e2e. No quedan verificaciones pendientes dentro del alcance acordado. La prueba de pérdida de respuesta de commit usa dobles; no simula una caída real de red.
+- Commits locales: #252 eebe7f4, #253 33410dc, #254 bb85075, #255 8c08937 y #256 en el commit que incluye este cierre. No se ha hecho push ni abierto PR.
+- Antes de integrar #251 en dev, debe integrarse #246. La rama parte de su commit 0b0a785; revisar actualización de la base si la PR previa se integra con squash.
 ### Avance #252
 
 Esquema validado y cliente Prisma 7.10.1 generado correctamente. SQL aditivo revisado; migración real pendiente por motor Docker inaccesible. Artina ha instalado las dependencias del backend; baseline pendiente de recoger. Sin conexiones a bases ni cambios en audit-service.
@@ -157,3 +170,25 @@ Asignación e imágenes integradas: un evento por operación, efectos secundario
 Inventario repetido sobre src excluyendo generado: alta, tres updateMany de estado/prioridad/asignación, contador común y createMany de fotos; ninguna otra escritura de negocio sobre incidencias o fotos. Las escrituras de seeds/SQL directo siguen fuera del contrato.
 
 Verificación: 3 suites focalizadas, 45 pruebas correctas; build y lint correctos con dos avisos previos. Fichas y cinco marcas de autenticación real verificadas. No se conectó AWS.
+
+### Avance #256 (preparación y primer intento)
+
+- 36 suites y 511 pruebas correctas; build correcto. Lint y tipos completos correctos después de adaptar los dobles heredados afectados. Dos avisos anteriores permanecen en dev-seed y AuthService.
+- Revisada la migración: se envuelve en transacción y su CHECK exige resultado IS TRUE para rechazar identidades JSON null, que de otro modo podrían superar un CHECK SQL nullable. No se ha aplicado esta migración a una base habitual.
+- Durante la revisión se detectó que Swagger eliminaba Authorize en DEV_MODE. Se conservan el esquema Bearer y los requisitos de las cinco escrituras mediante una extensión OpenAPI; unitarias correctas y README/ejemplo de entorno actualizados.
+- Verificador real preparado con los servicios compilados y S3 sustituido: base nueva por ejecución, migraciones anteriores y datos previos, despliegue/reaplicación, versiones concurrentes y before/after, idempotencia, fallo real de INSERT mediante trigger, rollback y unicidad. No utiliza datos habituales ni borra volúmenes.
+- Sintaxis del script, importación de servicios compilados, validación de configuración Prisma temporal y configuración Compose correctas. Intento del asistente bloqueado al acceder al motor Docker.
+- Primer recorrido ejecutado por Artina: arranque de base correcto, migraciones anteriores hasta mapa; falló antes de aplicar outbox porque la imagen postgres:16-alpine no incluye PostGIS. Corregido el Compose de pruebas a imresamu/postgis:16-3.5-bookworm, la misma imagen del proyecto. La segunda ejecución posterior completó toda la verificación; resultado registrado abajo.
+- Los únicos cambios auxiliares en pruebas son ajustes de tipos de cabeceras, doble ConfigService de S3, llamada con usuario y accesos nullable del fake, sin alterar comprobaciones de negocio.
+
+Referencias oficiales consultadas al no disponer de Context7:
+
+- [Transacciones Prisma 7](https://www.prisma.io/docs/orm/v7/prisma-client/queries/transactions).
+- [Consultas SQL parametrizadas Prisma 7](https://www.prisma.io/docs/orm/v7/prisma-client/using-raw-sql/raw-queries).
+- [Bloqueos PostgreSQL 16](https://www.postgresql.org/docs/16/explicit-locking.html).
+- [Extensiones de OpenAPI en NestJS](https://docs.nestjs.com/openapi/operations).
+### Resultado real de #256
+
+Artina repitió npm run verify:outbox después de corregir la imagen de prueba. Las once migraciones anteriores se aplicaron correctamente, se insertaron datos previos, se aplicó la migración de outbox y la siguiente ejecución indicó No pending migrations to apply. Todas las aserciones posteriores pasaron, incluidas las operaciones simultáneas, rollback SQL y restricciones de identidad/versiones. Los mensajes ERROR de Nest durante la inyección de fallos son esperados y fueron seguidos por la comprobación satisfactoria de reversión. Base conservada: outbox_c439b5a6ad4449c3a6bef97a42d12ffd.
+
+El primer intento fallido no se considera prueba de outbox: solo identificó que el entorno de verificación debía incluir PostGIS para reproducir las migraciones existentes. No se modificaron migraciones históricas, ni la infraestructura habitual, ni datos del proyecto.

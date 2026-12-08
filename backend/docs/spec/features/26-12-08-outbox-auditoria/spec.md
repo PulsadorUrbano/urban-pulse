@@ -3,7 +3,7 @@
 - Desarrolladora responsable: Artina (`artina09`).
 - Asistente de IA: Codex.
 - Modelo de IA: GPT-6; variante exacta no disponible.
-- Estado: spec y plan aprobados por Artina el 2026-12-08; implementación en curso.
+- Estado: implementado y verificado el 2026-12-08; spec y plan aprobados por Artina. Resultados y limitaciones en plan.md.
 - Última actualización: 2026-12-08.
 - Rama: `feature/outbox-auditoria`, desde `feature/infraestructura-auditoria` en `0b0a785`.
 - Issue: [#251](https://github.com/PulsadorUrbano/urban-pulse/issues/251), dependiente de [#246](https://github.com/PulsadorUrbano/urban-pulse/issues/246).

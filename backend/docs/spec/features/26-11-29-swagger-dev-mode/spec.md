@@ -1,5 +1,7 @@
 # 2026-11-29 — Especificación: acceso libre durante el desarrollo
 
+> Actualización 2026-12-08: el bypass descrito aquí queda limitado a consultas. Las escrituras de incidencias y fotos requieren identidad y permisos reales también con DEV_MODE, según la [especificación de outbox](../26-12-08-outbox-auditoria/spec.md). Se conserva debajo el alcance original como referencia histórica.
+
 - Responsable humano: pendiente de asignación. Asistente: Codex; modelo GPT-6.1-sol.
 - Rama: `feat/swagger-dev-mode`. Plan: [plan.md](plan.md).
 - Estado: implementado localmente y verificado con unitarias; alcance confirmado en el chat.

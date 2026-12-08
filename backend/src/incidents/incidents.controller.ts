@@ -27,6 +27,7 @@ import {
   ApiConsumes,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiExtension,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -368,6 +369,7 @@ export class IncidentsController {
   }
 
   @Post()
+  @ApiExtension('x-autenticacion-real', true)
   @SetMetadata(AUTENTICACION_REAL, true)
   @ApiBearerAuth()
   @ApiUnauthorizedResponse({
@@ -449,6 +451,7 @@ export class IncidentsController {
   }
 
   @Post(':id/images')
+  @ApiExtension('x-autenticacion-real', true)
   @SetMetadata(AUTENTICACION_REAL, true)
   @UseGuards(JwtAuthGuard, AccesoIncidenciasGuard)
   @SetMetadata('rolesIncidencias', ['civic'])
@@ -523,6 +526,7 @@ export class IncidentsController {
   }
 
   @Patch(':id/status')
+  @ApiExtension('x-autenticacion-real', true)
   @SetMetadata(AUTENTICACION_REAL, true)
   @ApiBearerAuth()
   @ApiUnauthorizedResponse({
@@ -590,6 +594,7 @@ export class IncidentsController {
   }
 
   @Patch(':id/priority')
+  @ApiExtension('x-autenticacion-real', true)
   @SetMetadata(AUTENTICACION_REAL, true)
   @ApiBearerAuth()
   @ApiUnauthorizedResponse({
@@ -641,6 +646,7 @@ export class IncidentsController {
   }
 
   @Patch(':id/assignment')
+  @ApiExtension('x-autenticacion-real', true)
   @SetMetadata(AUTENTICACION_REAL, true)
   @UseGuards(JwtAuthGuard, AccesoIncidenciasGuard)
   @SetMetadata('rolesIncidencias', ['admin', 'administrative', 'department'])
