@@ -209,5 +209,25 @@ describe('IncidentMapFilterBar', () => {
       );
     });
   });
+
+  describe('modo zen', () => {
+    it('sin onEnableZenMode no muestra el botón de modo zen', async () => {
+      await renderFilterBar();
+
+      expect(screen.queryByRole('switch', { name: 'Modo zen' })).toBeNull();
+    });
+
+    it('con onEnableZenMode muestra el botón apagado y al pulsarlo lo llama', async () => {
+      const onEnableZenMode = jest.fn();
+      await renderFilterBar({ onEnableZenMode });
+
+      const zenToggle = screen.getByRole('switch', { name: 'Modo zen' });
+      expect(zenToggle).toHaveProp('accessibilityState', expect.objectContaining({ checked: false }));
+
+      fireEvent.press(zenToggle);
+
+      expect(onEnableZenMode).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 

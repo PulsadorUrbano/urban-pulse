@@ -2,6 +2,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { FlatList, Pressable, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { ZenModeToggle } from '@/components/zen-mode-toggle';
 import { useTheme } from '@/hooks/use-theme';
 import type { Category } from '@/types/category';
 import type { IncidentAgeFilter } from '@/types/incident-map';
@@ -15,6 +16,8 @@ export interface IncidentMapFilterBarProps {
   selectedCategoryIds: string[];
   onToggleCategory: (categoryId: string) => void;
   onClearCategories: () => void;
+  // Si se pasa, aparece el botón para activar el modo zen junto a la antigüedad.
+  onEnableZenMode?: () => void;
 }
 
 const AGE_OPTIONS: readonly { value: IncidentAgeFilter; label: string }[] = [
@@ -111,6 +114,7 @@ export function IncidentMapFilterBar({
   selectedCategoryIds,
   onToggleCategory,
   onClearCategories,
+  onEnableZenMode,
 }: IncidentMapFilterBarProps) {
   const categoryChips: (Category | null)[] = [null, ...categories];
 
@@ -130,6 +134,9 @@ export function IncidentMapFilterBar({
             />
           ))}
         </View>
+        {onEnableZenMode ? (
+          <ZenModeToggle isZenModeEnabled={false} onToggle={onEnableZenMode} />
+        ) : null}
       </View>
       <FlatList
         horizontal

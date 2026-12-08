@@ -11,13 +11,16 @@ import {
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { createGestureController } from 'react-native-gesture-handler/jest-utils';
 
 import MapScreen from '@/app/(tabs)/map';
+import { ZEN_WHEEL_GESTURE_TEST_ID } from '@/components/zen-filter-trigger';
 import { GROUP_SHEET_EXIT_DURATION_MS } from '@/components/incident-map-group-sheet';
 import { BottomTabInset } from '@/constants/theme';
 import { useCategories, type UseCategoriesResult } from '@/hooks/use-categories';
 import { useIncidentMapDetail } from '@/hooks/use-incident-map-detail';
 import { useMapIncidents, type UseMapIncidentsResult } from '@/hooks/use-map-incidents';
+import { useMapZenMode } from '@/hooks/use-map-zen-mode';
 import { useSession, type SessionContextValue } from '@/hooks/use-session';
 import type { MapIncident, MapIncidentDetailState } from '@/types/incident-map';
 import type { AuthToken } from '@/types/token';
@@ -204,6 +207,11 @@ jest.mock('@/hooks/use-incident-map-detail', () => ({
   useIncidentMapDetail: jest.fn(),
 }));
 
+// Sin almacén nativo: el modo zen se controla desde cada test.
+jest.mock('@/hooks/use-map-zen-mode', () => ({
+  useMapZenMode: jest.fn(),
+}));
+
 // Sin red: las miniaturas del grupo se simulan ya cargadas y sin fotos.
 jest.mock('@/hooks/use-incident-group-thumbnails', () => ({
   useIncidentGroupThumbnails: jest.fn(() => ({ thumbnailUrlById: {}, isLoading: false })),
@@ -213,6 +221,17 @@ const mockedUseSession = jest.mocked(useSession);
 const mockedUseMapIncidents = jest.mocked(useMapIncidents);
 const mockedUseCategories = jest.mocked(useCategories);
 const mockedUseIncidentMapDetail = jest.mocked(useIncidentMapDetail);
+const mockedUseMapZenMode = jest.mocked(useMapZenMode);
+const mockSetZenModeEnabled = jest.fn();
+
+function givenZenMode(isZenModeEnabled: boolean) {
+  mockedUseMapZenMode.mockReturnValue({
+    isZenModeEnabled,
+    toggleZenMode: jest.fn(),
+    setZenModeEnabled: mockSetZenModeEnabled,
+  });
+}
+
 function buildIdleIncidentMapDetail(): MapIncidentDetailState {
   return {
     isLoading: false,
@@ -325,6 +344,7 @@ describe('MapScreen (tab Mapa)', () => {
     mockedUseCategories.mockReturnValue(buildCategoriesResult());
     mockedUseIncidentMapDetail.mockReturnValue(buildIdleIncidentMapDetail());
     givenMapIncidents();
+    givenZenMode(false);
   });
 
   afterEach(() => {
@@ -621,6 +641,254 @@ describe('MapScreen (tab Mapa)', () => {
       await pressByName('7 días');
 
       expect(screen.queryByTestId(GROUP_SHEET_TEST_ID)).not.toBeOnTheScreen();
+    });
+  });
+
+  describe('modo zen', () => {
+    const ZEN_TRIGGER_LABEL = 'Filtros del mapa';
+    const zenCategories = [
+      { id: 'category-lighting', name: 'Alumbrado' },
+      { id: 'category-roads', name: 'Viales' },
+    ];
+
+    // Lanza una acción de accesibilidad del circulito (alternativa a la rueda).
+    function fireZenAction(actionName: string) {
+      fireEvent(screen.getByTestId('zen-filter-trigger'), 'accessibilityAction', {
+        nativeEvent: { actionName },
+      });
+    }
+
+    it('en modo normal hay filtros y botón zen, y pulsarlo activa el modo zen', async () => {
+      await renderMapScreen();
+
+      expect(screen.getByTestId('incident-map-filter-bar')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: ZEN_TRIGGER_LABEL })).toBeNull();
+
+      await userEvent.press(screen.getByRole('switch', { name: 'Modo zen' }));
+
+      expect(mockSetZenModeEnabled).toHaveBeenCalledWith(true);
+    });
+
+    it('en modo zen oculta los filtros y el aviso de fallback, y muestra el circulito', async () => {
+      givenZenMode(true);
+      givenMapIncidents({ backendFallbackNotice: BACKEND_FALLBACK_NOTICE });
+
+      await renderMapScreen();
+
+      expect(screen.queryByTestId('incident-map-filter-bar')).toBeNull();
+      expect(screen.queryByText(BACKEND_FALLBACK_NOTICE)).toBeNull();
+      expect(screen.getByRole('button', { name: ZEN_TRIGGER_LABEL })).toBeOnTheScreen();
+      // El botón de mi ubicación se mantiene
+      expect(screen.getByRole('button', { name: 'Mock localizarme' })).toBeOnTheScreen();
+    });
+
+    it('en modo zen el circulito va justo encima del botón de mi ubicación', async () => {
+      givenZenMode(true);
+      await renderMapScreen();
+
+      const floatingControls = screen.getByTestId('map-floating-controls');
+      expect(floatingControls).toHaveProp('className', expect.stringContaining('right-4'));
+      const trigger = within(floatingControls).getByRole('button', { name: ZEN_TRIGGER_LABEL });
+      const locateButton = within(floatingControls).getByRole('button', { name: 'Mock localizarme' });
+      // El circulito se pinta antes (encima) que el botón de ubicación
+      const controlLabels = within(floatingControls)
+        .getAllByRole('button')
+        .map((button) => button.props.accessibilityLabel);
+      expect(controlLabels.indexOf(trigger.props.accessibilityLabel)).toBeLessThan(
+        controlLabels.indexOf(locateButton.props.accessibilityLabel),
+      );
+    });
+
+    it('en modo zen el error con «Reintentar» sigue visible', async () => {
+      givenZenMode(true);
+      givenMapIncidents({ errorMessage: 'No se pudieron cargar las incidencias' });
+
+      await renderMapScreen();
+
+      expect(screen.getByText('No se pudieron cargar las incidencias')).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: RETRY_BUTTON_LABEL })).toBeOnTheScreen();
+    });
+
+    it('mantener pulsado el circulito abre la rueda alrededor de él y al soltar hacia la izquierda sale del modo zen', async () => {
+      givenZenMode(true);
+      await renderMapScreen();
+      const wheelGesture = createGestureController(ZEN_WHEEL_GESTURE_TEST_ID);
+      expect(screen.queryByTestId('zen-filter-wheel', { includeHiddenElements: true })).toBeNull();
+
+      await act(async () => {
+        wheelGesture.begin();
+        wheelGesture.activate();
+        wheelGesture.update({ translationX: -80, translationY: 0 });
+      });
+
+      expect(
+        screen.getByTestId('zen-filter-wheel', { includeHiddenElements: true }),
+      ).toBeOnTheScreen();
+      // Anclada en el centro del circulito: columna derecha (16 + 24) y encima del
+      // botón de ubicación (tab bar + 16 + 48 + 12 + 24)
+      expect(
+        StyleSheet.flatten(
+          screen.getByTestId('zen-filter-wheel-anchor', { includeHiddenElements: true }).props.style,
+        ),
+      ).toEqual(expect.objectContaining({ right: 40, bottom: BottomTabInset + 100 }));
+
+      await act(async () => {
+        wheelGesture.end({ translationX: -80, translationY: 0 });
+      });
+
+      expect(screen.queryByTestId('zen-filter-wheel', { includeHiddenElements: true })).toBeNull();
+      expect(mockSetZenModeEnabled).toHaveBeenCalledWith(false);
+    });
+
+    it('«Salir del modo zen» desactiva el modo zen', async () => {
+      givenZenMode(true);
+      await renderMapScreen();
+
+      fireZenAction('exit');
+
+      expect(mockSetZenModeEnabled).toHaveBeenCalledWith(false);
+    });
+
+    it('con una ficha abierta el circulito se oculta', async () => {
+      givenZenMode(true);
+      givenMapIncidents({ incidents: [recentIncident] });
+      await renderMapScreen();
+
+      await pressByName(`Seleccionar ${recentIncident.id}`);
+
+      expect(screen.queryByRole('button', { name: ZEN_TRIGGER_LABEL })).toBeNull();
+    });
+
+    it('al entrar en modo zen con varias categorías se conserva solo la primera', async () => {
+      mockedUseCategories.mockReturnValue({ ...buildCategoriesResult(), categories: zenCategories });
+      givenMapIncidents({ incidents: [recentIncident, oldIncident] });
+      const { rerender } = await renderMapScreen();
+      await pressByName('Alumbrado');
+      await pressByName('Viales');
+
+      givenZenMode(true);
+      await rerender(<GestureHandlerRootView>
+      <MapScreen />
+    </GestureHandlerRootView>);
+      givenZenMode(false);
+      await rerender(<GestureHandlerRootView>
+      <MapScreen />
+    </GestureHandlerRootView>);
+
+      expect(screen.getByRole('button', { name: 'Alumbrado' })).toHaveProp(
+        'accessibilityState',
+        expect.objectContaining({ selected: true }),
+      );
+      expect(screen.getByRole('button', { name: 'Viales' })).toHaveProp(
+        'accessibilityState',
+        expect.objectContaining({ selected: false }),
+      );
+    });
+
+    it('«Categoría» de la rueda abre la barra lateral y en ella solo se elige una categoría', async () => {
+      mockedUseCategories.mockReturnValue({ ...buildCategoriesResult(), categories: zenCategories });
+      givenZenMode(true);
+      givenMapIncidents({ incidents: [recentIncident, oldIncident] });
+      await renderMapScreen();
+      expect(screen.queryByTestId('map-zen-filter-bar')).toBeNull();
+
+      await act(async () => {
+        fireZenAction('category');
+      });
+
+      const zenBar = screen.getByTestId('map-zen-filter-bar');
+      // Encima del circulito: tab bar + 16 + 48 (ubicación) + 12 + 48 (circulito) + 12
+      expect(zenBar).toHaveProp('className', expect.stringContaining('right-3'));
+      expect(StyleSheet.flatten(zenBar.props.style)).toEqual(
+        expect.objectContaining({ bottom: BottomTabInset + 136 }),
+      );
+
+      await pressByName('Viales');
+      expect(screen.queryByRole('button', { name: `Seleccionar ${recentIncident.id}` })).toBeNull();
+      expect(screen.getByRole('button', { name: `Seleccionar ${oldIncident.id}` })).toBeOnTheScreen();
+
+      // Elegir otra la sustituye
+      await pressByName('Alumbrado');
+      expect(screen.getByRole('button', { name: `Seleccionar ${recentIncident.id}` })).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: `Seleccionar ${oldIncident.id}` })).toBeNull();
+
+      await pressByName('Todas las categorías');
+      expect(screen.getByRole('button', { name: `Seleccionar ${oldIncident.id}` })).toBeOnTheScreen();
+    });
+
+    it('«Antigüedad» de la rueda abre la barra de antigüedad, que filtra por fecha', async () => {
+      givenZenMode(true);
+      givenMapIncidents({ incidents: [recentIncident, oldIncident] });
+      await renderMapScreen();
+
+      await act(async () => {
+        fireZenAction('age');
+      });
+      await pressByName('Últimos 7 días');
+
+      expect(screen.getByRole('button', { name: `Seleccionar ${recentIncident.id}` })).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: `Seleccionar ${oldIncident.id}` })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Últimos 7 días' })).toHaveProp(
+        'accessibilityState',
+        expect.objectContaining({ selected: true }),
+      );
+    });
+
+    it('«Limpiar filtros» de la rueda quita la barra lateral', async () => {
+      givenZenMode(true);
+      await renderMapScreen();
+      await act(async () => {
+        fireZenAction('age');
+      });
+      expect(screen.getByTestId('map-zen-filter-bar')).toBeOnTheScreen();
+
+      await act(async () => {
+        fireZenAction('clear');
+      });
+
+      expect(screen.queryByTestId('map-zen-filter-bar')).toBeNull();
+    });
+
+    it('con una ficha abierta la barra lateral se oculta', async () => {
+      givenZenMode(true);
+      givenMapIncidents({ incidents: [recentIncident] });
+      await renderMapScreen();
+      await act(async () => {
+        fireZenAction('age');
+      });
+
+      await pressByName(`Seleccionar ${recentIncident.id}`);
+
+      expect(screen.queryByTestId('map-zen-filter-bar')).toBeNull();
+    });
+
+    it('«Limpiar filtros» quita la antigüedad y las categorías', async () => {
+      mockedUseCategories.mockReturnValue({ ...buildCategoriesResult(), categories: zenCategories });
+      givenMapIncidents({ incidents: [recentIncident, oldIncident] });
+      const { rerender } = await renderMapScreen();
+      await pressByName('7 días');
+      await pressByName('Alumbrado');
+
+      givenZenMode(true);
+      await rerender(<GestureHandlerRootView>
+      <MapScreen />
+    </GestureHandlerRootView>);
+      await act(async () => {
+        fireZenAction('clear');
+      });
+      givenZenMode(false);
+      await rerender(<GestureHandlerRootView>
+      <MapScreen />
+    </GestureHandlerRootView>);
+
+      expect(screen.getByRole('button', { name: '7 días' })).toHaveProp(
+        'accessibilityState',
+        expect.objectContaining({ selected: false }),
+      );
+      expect(screen.getByRole('button', { name: 'Alumbrado' })).toHaveProp(
+        'accessibilityState',
+        expect.objectContaining({ selected: false }),
+      );
     });
   });
 });
