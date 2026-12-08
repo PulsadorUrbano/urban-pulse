@@ -1,3 +1,4 @@
+import { OutboxAuditoriaService } from '../../../src/auditoria/services/outbox-auditoria.service.js';
 import {
   BadRequestException,
   ConflictException,
@@ -21,6 +22,7 @@ describe('Cambio de estado de incidencias', () => {
     modulo = await Test.createTestingModule({
       providers: [
         IncidentsService,
+        OutboxAuditoriaService,
         { provide: PrismaService, useValue: prisma.prisma },
       ],
     }).compile();
@@ -35,13 +37,16 @@ describe('Cambio de estado de incidencias', () => {
     'cambia a %s y persiste el historial',
     async (status) => {
       await configurar();
-      const creada = await servicio.create({
-        category: 'Iluminación',
-        latitude: 36.72,
-        longitude: -4.42,
-        title: 'Farola apagada',
-        civicId: propietario,
-      });
+      const creada = await servicio.create(
+        {
+          category: 'Iluminación',
+          latitude: 36.72,
+          longitude: -4.42,
+          title: 'Farola apagada',
+          civicId: propietario,
+        },
+        { id: propietario, role: 'civic', ciudadanoId: propietario },
+      );
       const actualizada = await servicio.cambiarEstado(
         creada.id,
         { status, cause: '  Revisada por el equipo  ' },
@@ -68,13 +73,16 @@ describe('Cambio de estado de incidencias', () => {
 
   it('solo permite una de dos transiciones concurrentes desde reported', async () => {
     await configurar();
-    const creada = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Banco roto',
-      civicId: propietario,
-    });
+    const creada = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Banco roto',
+        civicId: propietario,
+      },
+      { id: propietario, role: 'civic', ciudadanoId: propietario },
+    );
     const resultados = await Promise.allSettled(
       (['validated', 'rejected'] as const).map((status) =>
         servicio.cambiarEstado(
@@ -111,13 +119,16 @@ describe('Cambio de estado de incidencias', () => {
 
   it('rechaza motivos vacíos sin cambiar el estado', async () => {
     await configurar();
-    const creada = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Banco roto',
-      civicId: propietario,
-    });
+    const creada = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Banco roto',
+        civicId: propietario,
+      },
+      { id: propietario, role: 'civic', ciudadanoId: propietario },
+    );
     await expect(
       servicio.cambiarEstado(
         creada.id,
@@ -132,13 +143,16 @@ describe('Cambio de estado de incidencias', () => {
 
   it('revierte el cambio de estado si falla el alta de historial', async () => {
     await configurar(new Error('constraint detail must not leak'));
-    const creada = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Banco roto',
-      civicId: propietario,
-    });
+    const creada = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Banco roto',
+        civicId: propietario,
+      },
+      { id: propietario, role: 'civic', ciudadanoId: propietario },
+    );
     await expect(
       servicio.cambiarEstado(
         creada.id,
@@ -160,18 +174,24 @@ describe('Cambio de estado de incidencias', () => {
 
 describe('Matriz de estados y permisos', () => {
   afterEach(() => vi.unstubAllEnvs());
-  it('en DEV_MODE permite resolver sin ser el técnico asignado y conserva la auditoría', async () => {
+  it('en DEV_MODE exige permisos reales y no audita una resolución no autorizada', async () => {
     vi.stubEnv('DEV_MODE', 'true');
     vi.stubEnv('NODE_ENV', 'development');
     const fake = crearPrismaIncidenciasFake();
-    const servicio = new IncidentsService(fake.prisma);
-    const creada = await servicio.create({
-      title: 'Banco roto',
-      civicId: propietario,
-      category: 'Iluminación',
-      latitude: 0,
-      longitude: 0,
-    });
+    const servicio = new IncidentsService(
+      fake.prisma,
+      new OutboxAuditoriaService(),
+    );
+    const creada = await servicio.create(
+      {
+        title: 'Banco roto',
+        civicId: propietario,
+        category: 'Iluminación',
+        latitude: 0,
+        longitude: 0,
+      },
+      { id: propietario, role: 'civic', ciudadanoId: propietario },
+    );
     Object.assign(fake.incidencias[0], {
       status: 'in_progress',
       technicianId: propietario,
@@ -182,11 +202,10 @@ describe('Matriz de estados y permisos', () => {
         { status: 'resolved', cause: 'Reparada' },
         operador,
       ),
-    ).resolves.toMatchObject({ status: 'resolved' });
-    expect(fake.cambiosEstado.at(-1)).toMatchObject({
-      actorId: actor,
-      nuevoEstado: 'resolved',
-    });
+    ).rejects.toMatchObject({ status: 403 });
+    expect(fake.cambiosEstado).toHaveLength(1);
+    expect(fake.eventos).toHaveLength(1);
+    expect(fake.incidencias[0].status).toBe('in_progress');
     await expect(
       servicio.cambiarEstado(
         creada.id,
@@ -212,14 +231,20 @@ describe('Matriz de estados y permisos', () => {
     'autoriza %s a %s con actor válido',
     async (origen, destino, actorActual) => {
       const fake = crearPrismaIncidenciasFake();
-      const servicio = new IncidentsService(fake.prisma);
-      const creada = await servicio.create({
-        title: 'Banco roto',
-        civicId: propietario,
-        category: 'Iluminación',
-        latitude: 0,
-        longitude: 0,
-      });
+      const servicio = new IncidentsService(
+        fake.prisma,
+        new OutboxAuditoriaService(),
+      );
+      const creada = await servicio.create(
+        {
+          title: 'Banco roto',
+          civicId: propietario,
+          category: 'Iluminación',
+          latitude: 0,
+          longitude: 0,
+        },
+        { id: propietario, role: 'civic', ciudadanoId: propietario },
+      );
       Object.assign(fake.incidencias[0], {
         status: origen,
         departmentId: propietario,
@@ -241,14 +266,20 @@ describe('Matriz de estados y permisos', () => {
   );
   it('un técnico distinto no puede resolver y no altera el historial', async () => {
     const fake = crearPrismaIncidenciasFake();
-    const servicio = new IncidentsService(fake.prisma);
-    const creada = await servicio.create({
-      title: 'Banco roto',
-      civicId: propietario,
-      category: 'Iluminación',
-      latitude: 0,
-      longitude: 0,
-    });
+    const servicio = new IncidentsService(
+      fake.prisma,
+      new OutboxAuditoriaService(),
+    );
+    const creada = await servicio.create(
+      {
+        title: 'Banco roto',
+        civicId: propietario,
+        category: 'Iluminación',
+        latitude: 0,
+        longitude: 0,
+      },
+      { id: propietario, role: 'civic', ciudadanoId: propietario },
+    );
     Object.assign(fake.incidencias[0], {
       status: 'in_progress',
       teamId: propietario,

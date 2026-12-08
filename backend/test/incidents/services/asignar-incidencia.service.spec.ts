@@ -1,3 +1,4 @@
+import { OutboxAuditoriaService } from '../../../src/auditoria/services/outbox-auditoria.service.js';
 import {
   ConflictException,
   ForbiddenException,
@@ -82,7 +83,10 @@ function preparar() {
     },
   };
   return {
-    servicio: new IncidentsService(prisma as unknown as PrismaService),
+    servicio: new IncidentsService(
+      prisma as unknown as PrismaService,
+      new OutboxAuditoriaService(),
+    ),
     fila,
     historial,
     estados,

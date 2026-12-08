@@ -143,3 +143,9 @@ Registrador común implementado con TransactionClient, bloqueo parametrizado, in
 - tsc --noEmit detecta cinco errores heredados en pruebas: cabeceras opcionales del guard, llamada a asignar sin usuario, cast ConfigService de S3 y dos accesos nullable del fake. No hay errores en producción ni en la nueva suite de outbox. Se corregirán los afectados al adaptar las pruebas; el cast de S3 queda fuera de alcance.
 - Context7 no disponible; consultadas documentación oficial de Prisma 7 (queries/transactions y using-raw-sql/raw-queries) y PostgreSQL 16 (explicit-locking).
 - pnpm 10.34.8 encontrado en caché; instalación offline falló EPERM al registrar el proyecto en el store. Artina completó instalación frozen-lockfile. Se ejecutan scripts mediante npm run/test, sin instalar con npm ni crear package-lock.json.
+
+### Avance #254
+
+Alta, estado y prioridad manual/automática guardan eventos en la transacción existente. Estado/prioridad leen valores anteriores bajo bloqueo; alta conserva conciliación sin segunda escritura. Contexto de actor real propagado y metadata de autenticación aplicada a las tres rutas. Dobles adaptados con contador/outbox y rollback, sin presentarlos como concurrencia PostgreSQL. Fichas actualizadas.
+
+Verificación antes de integrar asignación/fotos: 35 archivos y 494 pruebas correctas; build y lint correctos con los mismos dos avisos previos. La prueba heredada que permitía resolver sin permisos en DEV_MODE se cambió al rechazo esperado por el spec aprobado.

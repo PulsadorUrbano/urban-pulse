@@ -5,6 +5,7 @@ import { CategoriesController } from './categories.controller.js';
 import { IncidentsController } from './incidents.controller.js';
 import { IncidentsService } from './incidents.service.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { AuditoriaModule } from '../auditoria/auditoria.module.js';
 import { AccesoIncidenciasGuard } from './guards/acceso-incidencias.guard.js';
 import { CategoriesService } from './categories.service.js';
 import {
@@ -16,7 +17,7 @@ import { MapaIncidenciasController } from './controllers/mapa-incidencias.contro
 import { MapaIncidenciasService } from './services/mapa-incidencias.service.js';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, AuditoriaModule],
   controllers: [
     MapaIncidenciasController,
     IncidentsController,

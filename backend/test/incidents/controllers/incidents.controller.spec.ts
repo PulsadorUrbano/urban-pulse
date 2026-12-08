@@ -74,10 +74,13 @@ describe('IncidentsController autenticado', () => {
       operador,
     );
 
-    expect(servicio.create).toHaveBeenCalledWith({
-      title: 'Farola apagada',
-      civicId: civic.ciudadanoId,
-    });
+    expect(servicio.create).toHaveBeenCalledWith(
+      {
+        title: 'Farola apagada',
+        civicId: civic.ciudadanoId,
+      },
+      civic,
+    );
     expect(servicio.cambiarEstado).toHaveBeenCalledWith(
       incidencia.id,
       { status: 'validated', cause: 'Comprobada' },
@@ -86,7 +89,7 @@ describe('IncidentsController autenticado', () => {
     expect(servicio.cambiarPrioridad).toHaveBeenCalledWith(
       incidencia.id,
       { priority: 'high', cause: 'Urgente' },
-      operador.id,
+      operador,
     );
   });
 
@@ -130,9 +133,13 @@ describe('IncidentsController autenticado', () => {
         { priority: 'high', cause: 'Urgente' },
         operador,
       );
-      const asignacion = await controladorConFallo.asignar(incidencia.id, {
-        departmentId: null,
-      });
+      const asignacion = await controladorConFallo.asignar(
+        incidencia.id,
+        {
+          departmentId: null,
+        },
+        operador,
+      );
       expect([estado.images, prioridad.images, asignacion.images]).toEqual([
         [],
         [],

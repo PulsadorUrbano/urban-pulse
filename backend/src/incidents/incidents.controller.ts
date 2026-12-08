@@ -38,6 +38,7 @@ import {
 import type { Response } from 'express';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { AUTENTICACION_REAL } from '../auth/autenticacion-real.js';
 import {
   AddressDistrict,
   IncidentPriority,
@@ -282,7 +283,16 @@ export class IncidentsController {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['id', 'title', 'status', 'createdAt', 'categoryId', 'category', 'urbanAssetId', 'location'],
+        required: [
+          'id',
+          'title',
+          'status',
+          'createdAt',
+          'categoryId',
+          'category',
+          'urbanAssetId',
+          'location',
+        ],
         properties: {
           id: { type: 'string', format: 'uuid' },
           title: { type: 'string' },
@@ -292,9 +302,13 @@ export class IncidentsController {
           category: { type: 'string', nullable: true },
           urbanAssetId: { type: 'string', format: 'uuid', nullable: true },
           location: {
-            type: 'object', nullable: true,
+            type: 'object',
+            nullable: true,
             required: ['latitude', 'longitude'],
-            properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+            properties: {
+              latitude: { type: 'number' },
+              longitude: { type: 'number' },
+            },
           },
         },
       },
@@ -354,6 +368,7 @@ export class IncidentsController {
   }
 
   @Post()
+  @SetMetadata(AUTENTICACION_REAL, true)
   @ApiBearerAuth()
   @ApiUnauthorizedResponse({
     description: 'JWT inválido o usuario inexistente.',
@@ -422,10 +437,13 @@ export class IncidentsController {
     if (!usuario.ciudadanoId) {
       throw new ForbiddenException('Se requiere un ciudadano vinculado');
     }
-    const incident = await this.incidentsService.create({
-      ...input,
-      civicId: usuario.ciudadanoId,
-    });
+    const incident = await this.incidentsService.create(
+      {
+        ...input,
+        civicId: usuario.ciudadanoId,
+      },
+      usuario,
+    );
     response.setHeader('Location', `/incidents/${incident.id}`);
     return incident;
   }
@@ -504,6 +522,7 @@ export class IncidentsController {
   }
 
   @Patch(':id/status')
+  @SetMetadata(AUTENTICACION_REAL, true)
   @ApiBearerAuth()
   @ApiUnauthorizedResponse({
     description: 'JWT inválido o usuario inexistente.',
@@ -570,6 +589,7 @@ export class IncidentsController {
   }
 
   @Patch(':id/priority')
+  @SetMetadata(AUTENTICACION_REAL, true)
   @ApiBearerAuth()
   @ApiUnauthorizedResponse({
     description: 'JWT inválido o usuario inexistente.',
@@ -614,7 +634,7 @@ export class IncidentsController {
     const incidencia = await this.incidentsService.cambiarPrioridad(
       idIncidencia,
       entrada,
-      usuario.id,
+      usuario,
     );
     return this.responderConFotos(incidencia);
   }
