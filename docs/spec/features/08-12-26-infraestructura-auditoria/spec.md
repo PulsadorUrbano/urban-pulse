@@ -5,7 +5,7 @@
 - Modelo de IA que creó la especificación: GPT-6; identificador exacto de la variante no disponible.
 
 - Última actualización: 2026-12-08.
-- Estado: aprobado por Artina el 2026-12-08. Contratos de #247 definidos; estructura, persistencia e infraestructura pendientes.
+- Estado: aprobado por Artina el 2026-12-08. #247 guardada en `622988e`; #248 implementada con 25 pruebas, tipos, lint y compilación correctos. Arranque compilado confirmado; petición HTTP local bloqueada por permisos del entorno. Persistencia e infraestructura pendientes.
 - Rama: `feature/infraestructura-auditoria`, creada desde `dev` en `9fbbc59`.
 - Issue: [#246](https://github.com/PulsadorUrbano/urban-pulse/issues/246).
 - Plan: [Plan de implementación](plan.md).
@@ -56,10 +56,10 @@ Los nombres definitivos de acciones, formas JSON, límites y ejemplos están def
 
 | Método y ruta | Entrada | Respuesta prevista | Entrega |
 | --- | --- | --- | --- |
-| `GET /health` | Sin cuerpo | `200` si el proceso responde | #248 |
+| `GET /health` | Sin cuerpo | `200`, JSON `{ "status": "ok" }`, si el proceso responde | #248 |
 | `GET /health/ready` | Sin cuerpo | `200` si la base está preparada; `503` si no lo está | #249 |
 
-El cuerpo de respuesta se concretará en el contrato de salud del servicio. Estos endpoints no expondrán credenciales ni datos de auditoría.
+El cuerpo de respuesta de preparación se concretará en #249. Estos endpoints no expondrán credenciales ni datos de auditoría.
 
 ## Modelos y objetos Prisma
 
@@ -88,6 +88,7 @@ El cuerpo de respuesta se concretará en el contrato de salud del servicio. Esto
 - Seguir las convenciones del backend: código propio y documentación en español, ESM e imports relativos con extensión `.js`. Conservar los nombres de contratos públicos y dependencias.
 - Añadir comandos de desarrollo, compilación, ejecución de producción, lint y pruebas. Evitar copiar módulos de negocio o dependencias innecesarias del backend.
 - Validar puerto y configuración requerida al arrancar; errores claros sin revelar secretos. Añadir `.env.example` y excluir `.env`, compilación y clientes generados del control de versiones.
+- En #248, `PORT` usa 3001 por defecto y acepta dígitos decimales con valor entero de 1 a 65535; `NODE_ENV` usa `development` por defecto y admite `development`, `test` o `production`. Los valores vacíos son inválidos. Cargar `.env` desde el directorio de trabajo sin sustituir variables del proceso; validar antes de crear Nest. La configuración de base y broker se incorporará cuando se conecten en sus tareas.
 - `GET /health` indicará que el proceso responde. La disponibilidad de PostgreSQL se comprobará por separado con `GET /health/ready` al incorporar #249; devolverá `503` si la base no está preparada.
 - RabbitMQ se comprobará con su propio healthcheck de Compose. Hasta implementar el consumidor, la salud de auditoría no afirmará que consume eventos ni dependerá de una conexión ficticia al broker.
 

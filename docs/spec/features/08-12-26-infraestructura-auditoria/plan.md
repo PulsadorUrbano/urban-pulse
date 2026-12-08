@@ -9,7 +9,7 @@
 - Especificación: [Contrato y criterios](spec.md).
 - Issue: [#246](https://github.com/PulsadorUrbano/urban-pulse/issues/246).
 - Rama: `feature/infraestructura-auditoria`.
-- Estado: spec y plan aprobados por Artina el 2026-12-08. #247 definida y pendiente del commit de Artina; tareas 2 a 4 no iniciadas.
+- Estado: spec y plan aprobados por Artina el 2026-12-08. #247 guardada en `622988e`; #248 implementada y pendiente del commit de Artina. Tareas 3 y 4 no iniciadas.
 
 ## Restricciones generales
 
@@ -55,7 +55,7 @@ Rutas relativas a la raíz del repositorio. Los nombres internos del modelo y m�
 - [x] Confirmar árbol de trabajo inicialmente limpio y rama local `dev`.
 - [x] Recibir el visto bueno de Artina para el spec y el plan (2026-12-08).
 - [x] Actualizar `dev`, comprobar diferencias relevantes y crear la rama de trabajo conservando estos documentos. Artina actualizó la base y creó la rama; comprobado `HEAD=9fbbc59`.
-- [ ] Confirmar herramientas disponibles: Node, pnpm y Docker. Leer instrucciones adicionales de las carpetas que se modifiquen.
+- [x] Comprobar herramientas y leer instrucciones: Node 24.14.0 y ejecutable Docker disponibles. `pnpm` no está en PATH; Corepack no puede descargar pnpm 10.34.8 por `ENOTFOUND registry.npmjs.org`. No se ha comprobado el motor Docker, innecesario para #248.
 
 ## Tarea 1: contratos de eventos y consultas (#247)
 
@@ -71,7 +71,7 @@ Rutas relativas a la raíz del repositorio. Los nombres internos del modelo y m�
 - [x] Definir listado, detalle, filtros, cursor estable, estadísticas, permisos y errores para las siguientes issues.
 - [x] Comprobar enlaces, coherencia con diseño/código y `git diff --check`. Revisados los tres documentos, enlaces relativos existentes y tres bloques JSON válidos mediante `ConvertFrom-Json`; comprobación adicional de espacios finales correcta sobre los archivos nuevos.
 - [x] Actualizar evidencias en este plan y preparar para Artina los archivos y el comando de commit.
-- [ ] Recibir confirmación de Artina de que ha realizado el commit antes del bloque siguiente.
+- [x] Recibir confirmación de Artina y comprobar el commit `622988e` antes de iniciar #248.
 
 **Commit propuesto:** `docs: definir contratos de auditoría (#247)`.
 
@@ -83,11 +83,12 @@ Rutas relativas a la raíz del repositorio. Los nombres internos del modelo y m�
 
 **Criterios cubiertos:** 2, 6 y 7.
 
-- [ ] Crear proyecto mínimo independiente con stack coherente con el backend actualizado y scripts reproducibles.
-- [ ] Validar configuración al arrancar, sin filtrar secretos en errores.
-- [ ] Implementar salud del proceso y cierre ordenado; dejar la preparación de base para #249.
-- [ ] Probar configuración válida/inválida y salud; ejecutar lint y compilación.
-- [ ] Registrar resultados, revisar diff y parar para el commit de Artina.
+- [x] Completar instalación y lockfile del proyecto mínimo independiente. Artina ejecutó `npx --yes pnpm@10.34.8 install`; comprobados dependencias, lockfile y exclusión de archivos generados/secretos. Versiones resueltas: NestJS 12.6.3, TypeScript 6.0.3 y Vitest 4.1.12.
+- [x] Validar configuración al arrancar, sin filtrar secretos en errores. Comprobación directa con Node y suite Vitest correctas.
+- [x] Implementar salud del proceso y cierre ordenado; dejar la preparación de base para #249. Pruebas de `/health`, hooks de cierre y limpieza si falla `listen` correctas. El código compilado arranca y registra la ruta `/health`.
+- [x] Probar configuración válida/inválida y salud; ejecutar lint y compilación. 25 pruebas en tres suites, tipos y build correctos; lint sin errores ni avisos después de corregir dos referencias a métodos en el doble de arranque.
+- [x] Registrar resultados, revisar diff y parar para el commit de Artina.
+- [ ] Recibir confirmación del commit de #248 antes de empezar #249.
 
 **Commit propuesto:** `feat: crear la base del microservicio de auditoría (#248)`.
 
@@ -135,9 +136,11 @@ Ejecutar los comandos del servicio desde `audit-service/` y los de Git/Compose d
 | Comprobación | Comando o procedimiento previsto | Resultado real |
 | --- | --- | --- |
 | Contratos | Revisión de ejemplos, campos, operaciones y enlaces | Correcto para #247: tres bloques JSON válidos, enlaces locales existentes y revisión frente a código/fichas en `9fbbc59` |
-| Unitarias | `pnpm test` | Pendiente |
-| Lint | `pnpm run lint` | Pendiente |
-| Build | `pnpm run build` | Pendiente |
+| Unitarias | `pnpm test` | #248: 25 pruebas correctas en tres suites, ejecutadas mediante `npm run test` sobre dependencias instaladas con pnpm |
+| Tipos | `pnpm run typecheck` | #248: correcto mediante `npm run typecheck` |
+| Lint | `pnpm run lint` | #248: sin errores ni avisos mediante `npm run lint` |
+| Build | `pnpm run build` | #248: correcto mediante `npm run build`; genera `dist/main.js` |
+| Arranque compilado | `node dist/main.js`, `PORT=43198`, `NODE_ENV=test` | Nest inicializa módulos, registra GET /health y confirma arranque. Proceso detenido al terminar; petición HTTP desde el entorno bloqueada por permisos de socket |
 | Esquema | `pnpm exec prisma validate --config prisma7.config.ts` | Pendiente |
 | Migraciones | Despliegue inicial y repetido sobre base aislada | Pendiente |
 | Unicidad | Intento de insertar dos eventos con el mismo `eventId` | Pendiente |
@@ -153,14 +156,14 @@ Ejecutar los comandos del servicio desde `audit-service/` y los de Git/Compose d
 
 ## Confirmación de implementación
 
-- Estado final: implementación parcial; contrato documental #247 definido, servicio e infraestructura pendientes.
+- Estado final: implementación parcial de #246; contrato #247 y estructura #248 completados, persistencia e infraestructura pendientes. Verificación HTTP real pendiente por permisos de red del entorno.
 - Fecha de revisión: 2026-12-08.
-- Resultado entregado: spec y plan aprobados, y `docs/auditoria/contratos.md`. No se ha modificado código, dependencias ni configuración de servicios.
+- Resultado entregado: contrato #247 guardado por Artina; proyecto `audit-service/` con dependencias y lockfile propios, configuración, salud, cierre ordenado, scripts, documentación y pruebas unitarias.
 
 | Criterio de aceptación | Evidencia concreta | Resultado |
 | --- | --- | --- |
 | 1. Contratos completos y coherentes | `docs/auditoria/contratos.md`: inventario, evento v1, ejemplos y consultas futuras; enlaces y JSON comprobados | Cumplido en documentación; comportamiento pendiente de implementar |
-| 2. Arranque, configuración y salud | Pruebas y compilación de #248 | Pendiente |
+| 2. Arranque, configuración y salud | 25 pruebas correctas, tipos/lint/build correctos y arranque del código compilado confirmado | Implementado; respuesta HTTP en vivo pendiente por bloqueo de sockets |
 | 3. Migraciones reproducibles y unicidad | Base aislada y reejecución de migraciones | Pendiente |
 | 4. Modelo independiente y consultable | Esquema, restricciones e índices | Pendiente |
 | 5. Infraestructura con salud y persistencia | Recorrido local con Compose | Pendiente |
@@ -171,9 +174,10 @@ Ejecutar los comandos del servicio desde `audit-service/` y los de Git/Compose d
 | --- | --- |
 | Issues y referencias | Revisadas; #246 comprende #247, #248, #249 y #250. |
 | Base actualizada | Comprobada rama `feature/infraestructura-auditoria` en `9fbbc59`, tras actualización por Artina. |
-| Revisión de documentos y diff | Correcta para #247; solo tres documentos nuevos. No se ejecutan tests ni servicios para esta entrega documental. |
+| Revisión de documentos y diff | #247: revisión documental correcta. #248: código, scripts y README revisados; `git diff --check` correcto. Exclusiones de node_modules, dist, .env y cliente generado verificadas. |
 
 - Decisiones y desviaciones: se seguirá inicialmente un commit por subissue; se propondrá dividirlo si aparece trabajo independiente o demasiado amplio.
 - Decisiones de #247: un evento por operación confirmada; asignación incluye su efecto de estado; fotos forman parte del inventario; operaciones aceptadas sin diferencia de valores se conservan; identidad automática explícita; historial por clave sin prometer instantánea ante entregas tardías; agregados limitados a 366 días.
-- Limitaciones y pendientes: comprobar herramientas al iniciar #248; no se han probado productor, consumidor ni rutas futuras. El rol auditor y la autenticación interna siguen pendientes de sus issues. Esperar al commit de #247 realizado por Artina antes de iniciar #248.
+- Decisiones de #248: usar validación pura y `dotenv`, sin añadir una biblioteca de configuración para dos variables; puerto 3001; salud sin dependencias externas. Consultadas las referencias oficiales de [arranque Nest](https://docs.nestjs.com/first-steps), [ciclo de vida](https://docs.nestjs.com/fundamentals/lifecycle-events) y [configuración Vitest](https://vitest.dev/config/); no hay herramienta Context7 disponible en esta sesión.
+- Limitaciones y pendientes: instalación inicial resuelta por Artina mediante npx. Los scripts se ejecutaron con `npm run`, sin instalar con npm ni crear package-lock.json. Un intento adicional de instalación congelada/offline quedó bloqueado por permisos al enlazar el proyecto al store de pnpm del entorno; no se acredita reinstalación congelada. El arranque compilado funciona, pero la petición HTTP de verificación falla con acceso al socket no permitido; la respuesta se comprueba unitariamente. Esperar al commit de #248 antes de #249. Productor, consumidor, rol auditor y autenticación interna siguen pendientes de sus issues.
 - Commits y push del asistente: ninguno; los realizará Artina.
