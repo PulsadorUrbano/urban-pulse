@@ -8,6 +8,8 @@ import {
   Stack,
   ThemeProvider,
 } from 'expo-router';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { RouteErrorFallback } from '@/components/route-error-fallback';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -32,16 +34,24 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   return (
-    <SessionProvider>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack>
-          <Stack.Screen name="login" options={{ headerShown: false }} />
-          <Stack.Screen name="register" options={{ headerShown: false }} />
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="incidents/new" options={{ title: 'Registrar incidencia' }} />
-          <Stack.Screen name="incidents/[id]" options={{ title: 'Detalle de la incidencia' }} />
-        </Stack>
-      </ThemeProvider>
-    </SessionProvider>
+    // Raíz de gestos de gesture-handler: la necesitan los gestos del modo zen del mapa.
+    // No está registrada en css-interop, por eso ocupa la pantalla con StyleSheet.
+    <GestureHandlerRootView style={styles.root}>
+      <SessionProvider>
+        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+          <Stack>
+            <Stack.Screen name="login" options={{ headerShown: false }} />
+            <Stack.Screen name="register" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="incidents/new" options={{ title: 'Registrar incidencia' }} />
+            <Stack.Screen name="incidents/[id]" options={{ title: 'Detalle de la incidencia' }} />
+          </Stack>
+        </ThemeProvider>
+      </SessionProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});
