@@ -133,3 +133,13 @@ Los comandos del backend se ejecutan desde `backend/`. Usar `npx --yes pnpm@10.3
 ### Avance #252
 
 Esquema validado y cliente Prisma 7.10.1 generado correctamente. SQL aditivo revisado; migración real pendiente por motor Docker inaccesible. Artina ha instalado las dependencias del backend; baseline pendiente de recoger. Sin conexiones a bases ni cambios en audit-service.
+
+### Avance #253
+
+Registrador común implementado con TransactionClient, bloqueo parametrizado, incremento y límites, actor y motivo acotados, UUID y JSON. Módulo Nest verificado. Guards preparados para exigir autenticación real mediante metadata en escrituras y mantener el bypass en consultas; conexión de rutas en #254/#255.
+
+- Baseline: 34 archivos y 482 pruebas correctas; build correcto; lint sin errores con dos avisos previos (dev-seed y spread de AuthService).
+- Nuevas suites focalizadas: 3 archivos y 54 pruebas correctas (registrador y guards); build y lint correctos.
+- tsc --noEmit detecta cinco errores heredados en pruebas: cabeceras opcionales del guard, llamada a asignar sin usuario, cast ConfigService de S3 y dos accesos nullable del fake. No hay errores en producción ni en la nueva suite de outbox. Se corregirán los afectados al adaptar las pruebas; el cast de S3 queda fuera de alcance.
+- Context7 no disponible; consultadas documentación oficial de Prisma 7 (queries/transactions y using-raw-sql/raw-queries) y PostgreSQL 16 (explicit-locking).
+- pnpm 10.34.8 encontrado en caché; instalación offline falló EPERM al registrar el proyecto en el store. Artina completó instalación frozen-lockfile. Se ejecutan scripts mediante npm run/test, sin instalar con npm ni crear package-lock.json.

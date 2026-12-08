@@ -49,6 +49,33 @@ describe('Acceso a incidencias con identidad actual', () => {
 
   beforeEach(() => vi.resetAllMocks());
 
+  it('consulta identidad vigente y rechaza rol no ciudadano en escrituras reales con DEV_MODE', async () => {
+    vi.stubEnv('DEV_MODE', 'true');
+    vi.stubEnv('NODE_ENV', 'development');
+    const { context, request } = contexto(['civic']);
+    Reflect.defineMetadata('autenticacionReal', true, context.getHandler());
+    prisma.user.findUnique.mockResolvedValue({
+      id,
+      role: 'admin',
+      isActive: true,
+      citizen: { user_id: id },
+      teamMemberships: [],
+    });
+    await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(request.usuarioIncidencias).toBeUndefined();
+    prisma.user.findUnique.mockResolvedValue({
+      id,
+      role: 'civic',
+      isActive: true,
+      citizen: { user_id: id },
+      teamMemberships: [],
+    });
+    await guard.canActivate(context);
+    expect(request.usuarioIncidencias).toMatchObject({ id, role: 'civic' });
+  });
+
   it('omite restricciones de rol en DEV_MODE y aporta identidades persistibles', async () => {
     vi.stubEnv('DEV_MODE', 'true');
     vi.stubEnv('NODE_ENV', 'development');
