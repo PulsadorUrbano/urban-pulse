@@ -92,13 +92,13 @@ Commit previsto: `feat: recuperar publicaciones pendientes con espera creciente 
 
 **Criterios:** 1, 4, 5, 6 y 8 del spec.
 
-- [ ] Persistir intento/fecha antes de publicar; espera exponencial acotada con variación y contador saturado, sin máximo de entregas.
-- [ ] Ante fallo, liberar solo reserva propia y conservar pendiente; error SQL deja recuperación por caducidad.
-- [ ] Reconectar/redeclarar topología, sin errores no controlados ni bucle en caliente; tratar credenciales/topología incompatibles como indisponibilidad recuperable.
-- [ ] Recuperar pendientes/reservas caducadas tras reinicio; evitar que una fila fallida bloquee otras.
-- [ ] Cerrar temporizadores y recursos con espera acotada; ignorar callbacks tardíos de intentos invalidados.
-- [ ] Probar reloj, espera creciente/tope, reinicio, confirmación perdida, marcado SQL fallido y cierre durante envío.
-- [ ] Registrar comprobaciones y revisar diff antes del commit.
+- [x] Persistir intento/fecha antes de publicar; espera exponencial acotada con variación y contador saturado, sin máximo de entregas.
+- [x] Ante fallo, liberar solo reserva propia y conservar pendiente; error SQL deja recuperación por caducidad.
+- [x] Reconectar/redeclarar topología, sin errores no controlados ni bucle en caliente; tratar credenciales/topología incompatibles como indisponibilidad recuperable.
+- [x] Recuperar pendientes/reservas caducadas tras reinicio; evitar que una fila fallida bloquee otras.
+- [x] Cerrar temporizadores y recursos con espera acotada; ignorar callbacks tardíos de intentos invalidados.
+- [x] Probar reloj, espera creciente/tope, reinicio, confirmación perdida, marcado SQL fallido y cierre durante envío.
+- [x] Registrar comprobaciones y revisar diff antes del commit.
 
 ## #261: fallos reales de publicación
 
@@ -150,6 +150,10 @@ El asistente ejecutó dos suites focalizadas: 29 pruebas correctas (incluyen reg
 ### Avance #259
 
 Migración aditiva y campos de reserva/reintento implementados; selección con un statement SQL parametrizado y SKIP LOCKED, publicación fuera de SQL y marcado protegido por token y caducidad. Trabajador opcional en segundo plano, sin modificar negocio ni evento. Cuatro suites focalizadas y 49 pruebas correctas; build, lint, tipos y esquema correctos. Dos avisos previos de lint. La primera prueba de inyección detectó que el módulo de Prisma necesitaba sustituir también DbSyncService en el doble; corregido sin conectar una base. Migración real pendiente del verificador aislado.
+
+### Avance #260
+
+Espera exponencial de 1–60 segundos con variación acotada; contador saturado y próxima fecha persistidos al reservar, con margen de reserva más espera para recuperación tras caída. Fallo confirmado aplaza desde el reloj SQL y solo libera su propio token vigente. Reconexión con espera creciente, avance entre filas y cierre acotado, incluido SQL bloqueado. Cuatro suites/54 pruebas correctas; build y lint correctos con dos avisos heredados. Recuperación real y duplicados pendientes del verificador de #261.
 
 ## Confirmación de implementación
 

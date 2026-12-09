@@ -6,6 +6,7 @@ import {
   type ReservaPublicacion,
 } from '../../../src/auditoria/services/publicador-outbox.service.js';
 import { ErrorPublicacion } from '../../../src/auditoria/configuracion/publicador-auditoria.js';
+import { esperaPublicacion } from '../../../src/auditoria/configuracion/publicador-auditoria.js';
 
 const reserva: ReservaPublicacion = {
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -139,7 +140,9 @@ describe('Publicador coordinado de outbox', () => {
       const p = preparar();
       p.transporte.publicar.mockRejectedValueOnce(new ErrorPublicacion(codigo));
       expect(await p.servicio.procesarSiguiente()).toBe(true);
-      const [sql, fallo, id, token] = p.actualizar.mock.calls[0];
+      const [sql, espera, fallo, id, token] = p.actualizar.mock.calls[0];
+      expect(espera).toBeGreaterThanOrEqual(1000);
+      expect(espera).toBeLessThanOrEqual(1200);
       expect(sql.join('')).not.toContain('"fechaPublicacion" =');
       expect(sql.join('')).not.toContain('"evento" =');
       expect([fallo, id, token]).toEqual([
@@ -179,7 +182,7 @@ describe('Publicador coordinado de outbox', () => {
     p.actualizar.mockRejectedValueOnce(new Error('SQL caído'));
     await expect(p.servicio.procesarSiguiente()).rejects.toThrow('SQL caído');
     expect(p.actualizar).toHaveBeenCalledTimes(1);
-    expect(p.actualizar.mock.calls[0][1]).toBe('CONEXION');
+    expect(p.actualizar.mock.calls[0][2]).toBe('CONEXION');
     await p.servicio.onModuleDestroy();
   });
 
@@ -198,5 +201,86 @@ describe('Publicador coordinado de outbox', () => {
     await cierre;
     expect(p.transporte.publicar).not.toHaveBeenCalled();
     expect(p.consultar).not.toHaveBeenCalled();
+  });
+
+  it('espera creciente con variación acotada y tope, sin límite de intentos', () => {
+    expect(
+      [1, 2, 3, 4, 5, 6, 7, 2147483647].map((n) => esperaPublicacion(n, 0)),
+    ).toEqual([1000, 2000, 4000, 8000, 16000, 32000, 60000, 60000]);
+    expect(esperaPublicacion(1, 0.5)).toBe(1100);
+    expect(esperaPublicacion(7, 0.99)).toBe(60000);
+  });
+
+  it('un trabajador nuevo usa el número de intentos persistido para aplazar', async () => {
+    const p = preparar();
+    p.consultar.mockResolvedValue([{ ...reserva, intentosPublicacion: 7 }]);
+    p.transporte.publicar.mockRejectedValueOnce(
+      new ErrorPublicacion('SIN_DESTINO'),
+    );
+    await p.servicio.procesarSiguiente();
+    expect(p.actualizar.mock.calls[0][1]).toBe(60000);
+    expect(p.actualizar.mock.calls[0][0].join('')).toContain(
+      '"proximoIntentoPublicacion" = clock_timestamp()',
+    );
+    await p.servicio.onModuleDestroy();
+  });
+
+  it('reconexión aplica espera creciente y cierre cancela el sondeo', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const p = preparar();
+    p.transporte.preparar.mockRejectedValue(new Error('broker caído'));
+    p.servicio.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(p.transporte.preparar).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(p.transporte.preparar).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(p.transporte.preparar).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(p.transporte.preparar).toHaveBeenCalledTimes(3);
+    await p.servicio.onModuleDestroy();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('una fila fallida deja avanzar a otra sin rehacer identidad o versión', async () => {
+    const p = preparar();
+    p.transporte.publicar.mockRejectedValueOnce(
+      new ErrorPublicacion('SIN_DESTINO'),
+    );
+    p.consultar
+      .mockResolvedValueOnce([{ ...reserva, intentosPublicacion: 99 }])
+      .mockResolvedValueOnce([
+        { ...reserva, id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' },
+      ]);
+    await p.servicio.procesarSiguiente();
+    await p.servicio.procesarSiguiente();
+    expect(p.transporte.publicar).toHaveBeenCalledTimes(2);
+    expect(p.actualizar.mock.calls[0][1]).toBe(60000);
+    expect(p.actualizar.mock.calls[1][1]).toBe(
+      'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    );
+    await p.servicio.onModuleDestroy();
+  });
+
+  it('cierre acotado aunque SQL no responda; una reserva tardía no se envía', async () => {
+    vi.useFakeTimers();
+    const p = preparar();
+    let reservar!: (filas: ReservaPublicacion[]) => void;
+    p.consultar.mockImplementationOnce(
+      () =>
+        new Promise((resolver) => {
+          reservar = resolver;
+        }),
+    );
+    p.servicio.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(0);
+    const cierre = p.servicio.onModuleDestroy();
+    await vi.advanceTimersByTimeAsync(1000);
+    await cierre;
+    reservar([reserva]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(p.transporte.publicar).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

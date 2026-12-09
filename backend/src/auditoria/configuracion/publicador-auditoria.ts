@@ -6,6 +6,17 @@ export const TIEMPO_CONEXION_MS = 5000;
 export const TIEMPO_CONFIRMACION_MS = 5000;
 export const TIEMPO_RESERVA_MS = 30000;
 
+export function esperaPublicacion(
+  intentos: number,
+  aleatorio = Math.random(),
+): number {
+  const exponente = Math.min(6, Math.max(0, intentos - 1));
+  return Math.min(
+    60000,
+    Math.round(1000 * 2 ** exponente * (1 + aleatorio * 0.2)),
+  );
+}
+
 export function configurarPublicador(obtener: (clave: string) => unknown): {
   habilitado: boolean;
   url: string;

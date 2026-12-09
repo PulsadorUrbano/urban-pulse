@@ -11,6 +11,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   codigoFallo,
   ESPERA_SONDEO_MS,
+  esperaPublicacion,
   TIEMPO_RESERVA_MS,
 } from '../configuracion/publicador-auditoria.js';
 import { ConexionRabbitmqService } from './conexion-rabbitmq.service.js';
@@ -48,16 +49,21 @@ export class PublicadorOutboxService
   }
 
   private async ejecutar(): Promise<void> {
+    let fallosConsecutivos = 0;
     while (!this.detenido) {
       let trabajo = false;
+      let espera = ESPERA_SONDEO_MS;
       try {
         trabajo = await this.procesarSiguiente();
+        fallosConsecutivos = 0;
       } catch {
+        fallosConsecutivos = Math.min(fallosConsecutivos + 1, 7);
+        espera = esperaPublicacion(fallosConsecutivos);
         this.logger.warn(
           'Publicador de auditoría temporalmente no disponible.',
         );
       }
-      if (!trabajo && !this.detenido) await this.esperar(ESPERA_SONDEO_MS);
+      if (!trabajo && !this.detenido) await this.esperar(espera);
     }
   }
 
@@ -89,7 +95,11 @@ export class PublicadorOutboxService
         "tokenPublicacion" = ${token}::uuid,
         "reservaPublicacionHasta" = clock_timestamp() + ${TIEMPO_RESERVA_MS} * interval '1 millisecond',
         "intentosPublicacion" = LEAST(evento."intentosPublicacion"::bigint + 1, 2147483647)::integer,
-        "proximoIntentoPublicacion" = clock_timestamp() + interval '1 second'
+        "proximoIntentoPublicacion" = clock_timestamp() + (
+          ${TIEMPO_RESERVA_MS} + LEAST(60000,
+            1000 * power(2, LEAST(evento."intentosPublicacion", 6)) * ${1 + Math.random() * 0.2}
+          )
+        ) * interval '1 millisecond'
       FROM pendiente WHERE evento."id" = pendiente."id"
       RETURNING evento.*`;
     return filas[0] ?? null;
@@ -109,9 +119,10 @@ export class PublicadorOutboxService
     reserva: ReservaPublicacion,
     error: unknown,
   ): Promise<void> {
+    const espera = esperaPublicacion(reserva.intentosPublicacion);
     await this.prisma.$executeRaw`
       UPDATE "audit_outbox" SET "tokenPublicacion" = NULL, "reservaPublicacionHasta" = NULL,
-        "proximoIntentoPublicacion" = clock_timestamp() + interval '1 second',
+        "proximoIntentoPublicacion" = clock_timestamp() + ${espera} * interval '1 millisecond',
         "ultimoErrorPublicacion" = ${codigoFallo(error)}
       WHERE "id" = ${reserva.id}::uuid AND "fechaPublicacion" IS NULL
         AND "tokenPublicacion" = ${reserva.tokenPublicacion}::uuid
