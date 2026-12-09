@@ -12,11 +12,18 @@ import {
   S3_CLIENT,
 } from './services/almacenamiento-fotos-s3.service.js';
 import { FotosIncidenciaService } from './services/fotos-incidencia.service.js';
+import { MapaIncidenciasController } from './controllers/mapa-incidencias.controller.js';
+import { MapaIncidenciasService } from './services/mapa-incidencias.service.js';
 
 @Module({
   imports: [AuthModule],
-  controllers: [IncidentsController, CategoriesController],
+  controllers: [
+    MapaIncidenciasController,
+    IncidentsController,
+    CategoriesController,
+  ],
   providers: [
+    MapaIncidenciasService,
     CategoriesService,
     IncidentsService,
     AccesoIncidenciasGuard,

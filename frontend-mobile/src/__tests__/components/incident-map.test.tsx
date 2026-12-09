@@ -54,7 +54,6 @@ function buildMapIncident(overrides: Partial<MapIncident> = {}): MapIncident {
     latitude: MALAGA_LATITUDE,
     longitude: MALAGA_LONGITUDE,
     createdAt: '2026-10-24T10:00:00.000Z',
-    images: [],
     ...overrides,
   };
 }
@@ -91,6 +90,27 @@ describe('IncidentMap', () => {
     expect(screen.queryByLabelText('Bache B')).toBeNull();
   });
 
+  it('al cambiar el número de incidencias de un cluster vuelve a montar su marcador', async () => {
+    // El marcador nativo usa `tracksViewChanges={false}`: si React reutilizara el
+    // mismo marcador, el mapa seguiría mostrando el número antiguo. Se comprueba
+    // que al pasar de 3 a 2 incidencias el marcador es una instancia nueva.
+    const incidents = [
+      buildMapIncident({ id: 'a' }),
+      buildMapIncident({ id: 'b', latitude: MALAGA_LATITUDE + CLOSE_OFFSET_DEGREES }),
+      buildMapIncident({ id: 'c', longitude: MALAGA_LONGITUDE + CLOSE_OFFSET_DEGREES }),
+    ];
+    const { rerender } = await render(
+      <IncidentMap incidents={incidents} onSelectIncident={jest.fn()} />,
+    );
+    const previousClusterMarker = screen.getByLabelText(getClusterLabel(3));
+
+    await rerender(<IncidentMap incidents={incidents.slice(0, 2)} onSelectIncident={jest.fn()} />);
+
+    const currentClusterMarker = screen.getByLabelText(getClusterLabel(2));
+    expect(currentClusterMarker).not.toBe(previousClusterMarker);
+    expect(screen.queryByLabelText(getClusterLabel(3))).toBeNull();
+  });
+
   it('al pulsar un cluster anima la cámara hacia su posición con el zoom de expansión', async () => {
     const incidents = [
       buildMapIncident({ id: 'a' }),
@@ -116,6 +136,49 @@ describe('IncidentMap', () => {
     expect(targetRegion.longitudeDelta).toBeGreaterThan(0);
     expect(targetRegion.longitudeDelta).toBeLessThan(INITIAL_MAP_REGION.longitudeDelta);
     expect(duration).toBe(ANIMATION_DURATION_MS);
+  });
+
+  it('al pulsar un cluster que el zoom no separa llama a onSelectIncidentGroup sin mover la cámara', async () => {
+    // Misma coordenada: supercluster no las separa en ningún zoom.
+    const incidents = [
+      buildMapIncident({ id: 'a', title: 'Bache A' }),
+      buildMapIncident({ id: 'b', title: 'Bache B' }),
+    ];
+    const onSelectIncidentGroup = jest.fn();
+    await render(
+      <IncidentMap
+        incidents={incidents}
+        onSelectIncident={jest.fn()}
+        onSelectIncidentGroup={onSelectIncidentGroup}
+      />,
+    );
+
+    fireEvent.press(screen.getByLabelText(getClusterLabel(2)));
+
+    expect(mockAnimateToRegion).not.toHaveBeenCalled();
+    expect(onSelectIncidentGroup).toHaveBeenCalledTimes(1);
+    const [incidentGroup] = onSelectIncidentGroup.mock.calls[0] as [MapIncident[]];
+    expect(incidentGroup.map((incident) => incident.id).sort()).toEqual(['a', 'b']);
+  });
+
+  it('al pulsar un cluster que el zoom sí separa acerca la cámara y no abre la lista', async () => {
+    const incidents = [
+      buildMapIncident({ id: 'a' }),
+      buildMapIncident({ id: 'b', latitude: MALAGA_LATITUDE + CLOSE_OFFSET_DEGREES }),
+    ];
+    const onSelectIncidentGroup = jest.fn();
+    await render(
+      <IncidentMap
+        incidents={incidents}
+        onSelectIncident={jest.fn()}
+        onSelectIncidentGroup={onSelectIncidentGroup}
+      />,
+    );
+
+    fireEvent.press(screen.getByLabelText(getClusterLabel(2)));
+
+    expect(onSelectIncidentGroup).not.toHaveBeenCalled();
+    expect(mockAnimateToRegion).toHaveBeenCalledTimes(1);
   });
 
   it('con focusCoordinates informadas anima la cámara con delta 0.01', async () => {

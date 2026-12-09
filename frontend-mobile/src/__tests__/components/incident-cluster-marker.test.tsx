@@ -66,6 +66,12 @@ describe('IncidentClusterMarker', () => {
     expect(screen.getByTestId('map-cluster-marker')).toHaveProp('tracksViewChanges', false);
   });
 
+  it('se dibuja por encima del punto de «mi ubicación» (zIndex 1000)', async () => {
+    await render(<IncidentClusterMarker cluster={buildCluster()} onPress={jest.fn()} />);
+
+    expect(screen.getByTestId('map-cluster-marker')).toHaveProp('zIndex', 1000);
+  });
+
   it('al pulsar el cluster llama a onPress una vez con el cluster completo', async () => {
     const cluster = buildCluster({ id: 99, count: 3 });
     const onPress = jest.fn();

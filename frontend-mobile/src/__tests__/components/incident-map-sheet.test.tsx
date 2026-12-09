@@ -7,7 +7,7 @@ import { StyleSheet } from 'react-native';
 import { IncidentMapSheet } from '@/components/incident-map-sheet';
 import { STATUS_LABELS } from '@/components/incident-status-badge';
 import type { CreatedIncidentImage } from '@/types/incident';
-import type { MapIncident } from '@/types/incident-map';
+import type { MapIncident, MapIncidentDetailState } from '@/types/incident-map';
 
 jest.mock('expo-router', () => ({
   router: {
@@ -83,7 +83,17 @@ function buildMapIncident(overrides: Partial<MapIncident> = {}): MapIncident {
     latitude: 40.4168,
     longitude: -3.7038,
     createdAt: '2026-10-24T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function buildDetail(overrides: Partial<MapIncidentDetailState> = {}): MapIncidentDetailState {
+  return {
+    isLoading: false,
+    errorMessage: null,
     images: [],
+    backendFallbackNotice: null,
+    retry: jest.fn(),
     ...overrides,
   };
 }
@@ -94,7 +104,7 @@ describe('IncidentMapSheet', () => {
   });
 
   it('con incident null no renderiza nada', async () => {
-    await render(<IncidentMapSheet incident={null} onClose={jest.fn()} />);
+    await render(<IncidentMapSheet incident={null} detail={buildDetail()} onClose={jest.fn()} />);
 
     expect(screen.queryByTestId('incident-map-sheet')).not.toBeOnTheScreen();
     expect(screen.queryByText('Ver detalle')).not.toBeOnTheScreen();
@@ -103,7 +113,7 @@ describe('IncidentMapSheet', () => {
   it('con una incidencia muestra su título', async () => {
     const incident = buildMapIncident({ title: 'Bache en la avenida' });
 
-    await render(<IncidentMapSheet incident={incident} onClose={jest.fn()} />);
+    await render(<IncidentMapSheet incident={incident} detail={buildDetail()} onClose={jest.fn()} />);
 
     expect(screen.getByTestId('incident-map-sheet')).toBeOnTheScreen();
     expect(screen.getByText('Bache en la avenida')).toBeOnTheScreen();
@@ -115,7 +125,7 @@ describe('IncidentMapSheet', () => {
     ['resolved', 'Resuelta'],
   ] as const)('muestra la etiqueta de estado para "%s"', async (status, expectedLabel) => {
     await render(
-      <IncidentMapSheet incident={buildMapIncident({ status })} onClose={jest.fn()} />,
+      <IncidentMapSheet incident={buildMapIncident({ status })} detail={buildDetail()} onClose={jest.fn()} />,
     );
 
     expect(expectedLabel).toBe(STATUS_LABELS[status]);
@@ -123,7 +133,7 @@ describe('IncidentMapSheet', () => {
   });
 
   it('sin bottomOffset aplica bottom 0 al contenedor del sheet', async () => {
-    await render(<IncidentMapSheet incident={buildMapIncident()} onClose={jest.fn()} />);
+    await render(<IncidentMapSheet incident={buildMapIncident()} detail={buildDetail()} onClose={jest.fn()} />);
 
     const sheetStyle = StyleSheet.flatten(screen.getByTestId('incident-map-sheet').props.style);
     expect(sheetStyle.bottom).toBe(0);
@@ -131,7 +141,7 @@ describe('IncidentMapSheet', () => {
 
   it('con bottomOffset aplica ese valor a style.bottom del contenedor del sheet', async () => {
     await render(
-      <IncidentMapSheet incident={buildMapIncident()} onClose={jest.fn()} bottomOffset={50} />,
+      <IncidentMapSheet incident={buildMapIncident()} detail={buildDetail()} onClose={jest.fn()} bottomOffset={50} />,
     );
 
     const sheetStyle = StyleSheet.flatten(screen.getByTestId('incident-map-sheet').props.style);
@@ -142,7 +152,7 @@ describe('IncidentMapSheet', () => {
     await render(
       <IncidentMapSheet
         incident={buildMapIncident({ category: 'Alumbrado' })}
-        onClose={jest.fn()}
+        detail={buildDetail()} onClose={jest.fn()}
       />,
     );
 
@@ -153,7 +163,7 @@ describe('IncidentMapSheet', () => {
     await render(
       <IncidentMapSheet
         incident={buildMapIncident({ category: null, categoryId: null })}
-        onClose={jest.fn()}
+        detail={buildDetail()} onClose={jest.fn()}
       />,
     );
 
@@ -162,7 +172,7 @@ describe('IncidentMapSheet', () => {
 
   it('con images vacío muestra "Sin fotos" y no renderiza el visor', async () => {
     await render(
-      <IncidentMapSheet incident={buildMapIncident({ images: [] })} onClose={jest.fn()} />,
+      <IncidentMapSheet incident={buildMapIncident()} detail={buildDetail({ images: [] })} onClose={jest.fn()} />,
     );
 
     expect(screen.getByText('Sin fotos')).toBeOnTheScreen();
@@ -173,7 +183,7 @@ describe('IncidentMapSheet', () => {
     const images = [buildCreatedIncidentImage(1), buildCreatedIncidentImage(2)];
 
     await render(
-      <IncidentMapSheet incident={buildMapIncident({ images })} onClose={jest.fn()} />,
+      <IncidentMapSheet incident={buildMapIncident()} detail={buildDetail({ images })} onClose={jest.fn()} />,
     );
 
     expect(screen.getByTestId('incident-photo-viewer')).toBeOnTheScreen();
@@ -183,7 +193,7 @@ describe('IncidentMapSheet', () => {
 
   it('"Ver detalle" navega con router.push a /incidents/<id>', async () => {
     await render(
-      <IncidentMapSheet incident={buildMapIncident({ id: 'incident-42' })} onClose={jest.fn()} />,
+      <IncidentMapSheet incident={buildMapIncident({ id: 'incident-42' })} detail={buildDetail()} onClose={jest.fn()} />,
     );
 
     fireEvent.press(screen.getByRole('button', { name: 'Ver detalle' }));
@@ -194,11 +204,11 @@ describe('IncidentMapSheet', () => {
 
   it('"Ver detalle" usa el id de la incidencia actual tras cambiar de incidencia', async () => {
     const { rerender } = await render(
-      <IncidentMapSheet incident={buildMapIncident({ id: 'incident-1' })} onClose={jest.fn()} />,
+      <IncidentMapSheet incident={buildMapIncident({ id: 'incident-1' })} detail={buildDetail()} onClose={jest.fn()} />,
     );
 
     await rerender(
-      <IncidentMapSheet incident={buildMapIncident({ id: 'incident-2' })} onClose={jest.fn()} />,
+      <IncidentMapSheet incident={buildMapIncident({ id: 'incident-2' })} detail={buildDetail()} onClose={jest.fn()} />,
     );
     fireEvent.press(screen.getByRole('button', { name: 'Ver detalle' }));
 
@@ -207,11 +217,172 @@ describe('IncidentMapSheet', () => {
 
   it('"Cerrar" llama a onClose una vez', async () => {
     const onClose = jest.fn();
-    await render(<IncidentMapSheet incident={buildMapIncident()} onClose={onClose} />);
+    await render(<IncidentMapSheet incident={buildMapIncident()} detail={buildDetail()} onClose={onClose} />);
 
     fireEvent.press(screen.getByRole('button', { name: 'Cerrar' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(mockedRouterPush).not.toHaveBeenCalled();
+  });
+
+  // ---------------------------------------------------------------------------
+  // Estados de la zona de fotos (detail.isLoading / detail.errorMessage / images)
+  // ---------------------------------------------------------------------------
+
+  it('con detail.isLoading muestra el indicador "Cargando fotos"', async () => {
+    await render(
+      <IncidentMapSheet incident={buildMapIncident()} detail={buildDetail({ isLoading: true })} onClose={jest.fn()} />,
+    );
+
+    expect(screen.getByLabelText('Cargando fotos')).toBeOnTheScreen();
+  });
+
+  it('con detail.isLoading no muestra el visor de fotos ni "Sin fotos"', async () => {
+    await render(
+      <IncidentMapSheet incident={buildMapIncident()} detail={buildDetail({ isLoading: true })} onClose={jest.fn()} />,
+    );
+
+    expect(screen.queryByTestId('incident-photo-viewer')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Sin fotos')).not.toBeOnTheScreen();
+  });
+
+  it('con detail.isLoading mantiene visibles título, estado y categoría', async () => {
+    await render(
+      <IncidentMapSheet
+        incident={buildMapIncident({ title: 'Socavón en la plaza', status: 'reported', category: 'Viales' })}
+        detail={buildDetail({ isLoading: true })}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Socavón en la plaza')).toBeOnTheScreen();
+    expect(screen.getByText('Reportada')).toBeOnTheScreen();
+    expect(screen.getByText('Viales')).toBeOnTheScreen();
+  });
+
+  it('con detail.errorMessage muestra el mensaje de error', async () => {
+    await render(
+      <IncidentMapSheet
+        incident={buildMapIncident()}
+        detail={buildDetail({ errorMessage: 'No se pudieron cargar las fotos.' })}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('No se pudieron cargar las fotos.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeOnTheScreen();
+  });
+
+  it('"Reintentar" llama a detail.retry una vez sin abrir la incidencia ni cerrar el sheet', async () => {
+    const retry = jest.fn();
+    const onClose = jest.fn();
+    await render(
+      <IncidentMapSheet
+        incident={buildMapIncident()}
+        detail={buildDetail({ errorMessage: 'Error de red', retry })}
+        onClose={onClose}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mockedRouterPush).not.toHaveBeenCalled();
+  });
+
+  it('con detail.isLoading y errorMessage a la vez solo muestra el indicador de carga', async () => {
+    await render(
+      <IncidentMapSheet
+        incident={buildMapIncident()}
+        detail={buildDetail({ isLoading: true, errorMessage: 'Error de red' })}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText('Cargando fotos')).toBeOnTheScreen();
+    expect(screen.queryByText('Error de red')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+  });
+
+  it('con detail.isLoading e imágenes a la vez solo muestra el indicador de carga', async () => {
+    await render(
+      <IncidentMapSheet
+        incident={buildMapIncident()}
+        detail={buildDetail({ isLoading: true, images: [buildCreatedIncidentImage(1)] })}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText('Cargando fotos')).toBeOnTheScreen();
+    expect(screen.queryByTestId('incident-photo-viewer')).not.toBeOnTheScreen();
+  });
+
+  it('con detail.errorMessage e imágenes a la vez muestra el error y no el visor', async () => {
+    await render(
+      <IncidentMapSheet
+        incident={buildMapIncident()}
+        detail={buildDetail({
+          errorMessage: 'Error de red',
+          images: [buildCreatedIncidentImage(1), buildCreatedIncidentImage(2)],
+        })}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Error de red')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeOnTheScreen();
+    expect(screen.queryByTestId('incident-photo-viewer')).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText('Cargando fotos')).toBeNull();
+  });
+
+  it('con detail.errorMessage e images vacío no muestra "Sin fotos"', async () => {
+    await render(
+      <IncidentMapSheet
+        incident={buildMapIncident()}
+        detail={buildDetail({ errorMessage: 'Error de red', images: [] })}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Error de red')).toBeOnTheScreen();
+    expect(screen.queryByText('Sin fotos')).not.toBeOnTheScreen();
+  });
+
+  it('con backendFallbackNotice muestra el aviso', async () => {
+    await render(
+      <IncidentMapSheet
+        incident={buildMapIncident()}
+        detail={buildDetail({ backendFallbackNotice: 'Mostrando datos del mock.' })}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Mostrando datos del mock.')).toBeOnTheScreen();
+  });
+
+  it('con backendFallbackNotice null no muestra ningún aviso', async () => {
+    await render(
+      <IncidentMapSheet
+        incident={buildMapIncident()}
+        detail={buildDetail({ backendFallbackNotice: null })}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByText('Mostrando datos del mock.')).not.toBeOnTheScreen();
+  });
+
+  it('el aviso de fallback se muestra también mientras se cargan las fotos', async () => {
+    await render(
+      <IncidentMapSheet
+        incident={buildMapIncident()}
+        detail={buildDetail({ isLoading: true, backendFallbackNotice: 'Mostrando datos del mock.' })}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText('Cargando fotos')).toBeOnTheScreen();
+    expect(screen.getByText('Mostrando datos del mock.')).toBeOnTheScreen();
   });
 });

@@ -32,7 +32,6 @@ function buildMapIncident(overrides: Partial<MapIncident> = {}): MapIncident {
     latitude: 40.4168,
     longitude: -3.7038,
     createdAt: '2026-10-24T10:00:00.000Z',
-    images: [],
     ...overrides,
   };
 }
@@ -73,6 +72,12 @@ describe('IncidentMapMarker', () => {
     await render(<IncidentMapMarker incident={buildMapIncident()} onPress={jest.fn()} />);
 
     expect(screen.getByTestId('map-marker')).toHaveProp('tracksViewChanges', false);
+  });
+
+  it('se dibuja por encima del punto de «mi ubicación» (zIndex 999)', async () => {
+    await render(<IncidentMapMarker incident={buildMapIncident()} onPress={jest.fn()} />);
+
+    expect(screen.getByTestId('map-marker')).toHaveProp('zIndex', 999);
   });
 
   it('al pulsar el marcador llama a onPress una vez con la incidencia completa', async () => {

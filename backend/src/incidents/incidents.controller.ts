@@ -282,12 +282,20 @@ export class IncidentsController {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['id', 'title', 'status', 'createdAt'],
+        required: ['id', 'title', 'status', 'createdAt', 'categoryId', 'category', 'urbanAssetId', 'location'],
         properties: {
           id: { type: 'string', format: 'uuid' },
           title: { type: 'string' },
           status: { type: 'string', enum: Object.values(IncidentStatus) },
           createdAt: { type: 'string', format: 'date-time' },
+          categoryId: { type: 'string', format: 'uuid', nullable: true },
+          category: { type: 'string', nullable: true },
+          urbanAssetId: { type: 'string', format: 'uuid', nullable: true },
+          location: {
+            type: 'object', nullable: true,
+            required: ['latitude', 'longitude'],
+            properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+          },
         },
       },
     },

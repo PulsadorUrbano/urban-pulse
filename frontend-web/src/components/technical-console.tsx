@@ -1,21 +1,19 @@
-import { useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
-  AlertCircle,
-  CheckCircle,
-  CheckCircle2,
-  Code2,
-  Database,
-  HardDrive,
-  Key,
-  LogOut,
-  RefreshCw,
-  Server,
-  ShieldCheck,
-  SlidersHorizontal,
-  X,
+  AlertCircle, CheckCircle, CheckCircle2, Code2, Database, HardDrive,
+  Key, LogOut, RefreshCw, Server, ShieldCheck, SlidersHorizontal, X,
 } from 'lucide-react';
 
+import {
+  ALERT_CLASSES,
+  BADGE_BASE_CLASS,
+  BTN_PRIMARY_CLASS,
+  FLOATING_PANEL_CLASS,
+  NEUTRAL_BADGE_CLASS,
+  PANEL_CLASS,
+} from '../constants/incident-styles';
 import type { useAuth } from '../hooks/use-auth';
+import { useDialogDismiss } from '../hooks/use-dialog-dismiss';
 import { decodeToken } from '../services/token.service';
 
 interface TechnicalConsoleProps {
@@ -23,365 +21,273 @@ interface TechnicalConsoleProps {
   onClose: () => void;
 }
 
+type ConsoleTab = 'jwt' | 'session' | 'nest';
+
+const TABS: readonly { id: ConsoleTab; label: string; icon: typeof Key }[] = [
+  { id: 'jwt', label: 'Token JWT y validación', icon: Key },
+  { id: 'session', label: 'Sesión en el navegador', icon: HardDrive },
+  { id: 'nest', label: 'Arquitectura NestJS + DB', icon: Server },
+];
+
+const CARD = 'up-surface-l1 rounded-lg border border-zinc-200/90 bg-zinc-50 p-3.5 dark:border-zinc-800 dark:bg-zinc-950';
+const EMERALD_BADGE = `${BADGE_BASE_CLASS} border-zinc-200/90 border-l-2 border-l-emerald-700 bg-zinc-50 text-zinc-800 dark:border-zinc-700/80 dark:border-l-emerald-500 dark:bg-zinc-900 dark:text-zinc-200`;
+const AMBER_BADGE = `${BADGE_BASE_CLASS} border-zinc-200/90 border-l-2 border-l-amber-600 bg-zinc-50 text-zinc-800 dark:border-zinc-700/80 dark:border-l-amber-500 dark:bg-zinc-900 dark:text-zinc-200`;
+const RED_BADGE = `${BADGE_BASE_CLASS} border-zinc-200/90 border-l-2 border-l-red-700 bg-zinc-50 text-zinc-800 dark:border-zinc-700/80 dark:border-l-red-500 dark:bg-zinc-900 dark:text-zinc-200`;
+const CODE_CHIP = 'rounded bg-zinc-200 px-1 font-mono text-[11px] dark:bg-zinc-800';
+const NEST_SNIPPET = `@Post('login') @HttpCode(200)
+login(@Body(new LoginPipe()) input: LoginDto)
+// { usernameOrEmail, password } -> { accessToken }
+
+@Get('me') @UseGuards(JwtAuthGuard)
+me(@CurrentUser() user: TokenPayload)
+// -> { userId, username, email, role, phone }`;
+
+function PanelCard({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {
+  return (
+    <div className={CARD}>
+      <h4 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+        {icon}
+        <span>{title}</span>
+      </h4>
+      {children}
+    </div>
+  );
+}
+
 // Consola de demostración: inspección del token, sesión del navegador y endpoints.
 export function TechnicalConsole({ auth, onClose }: TechnicalConsoleProps) {
   const { token, session, isAuthenticated, validatingToken, validationResult, logout, validateTokenWithBackend } = auth;
-  const [techTab, setTechTab] = useState<'jwt' | 'session' | 'nest'>('jwt');
+  const [techTab, setTechTab] = useState<ConsoleTab>('jwt');
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useDialogDismiss(true, onClose, {
+    containerRef: dialogRef,
+    initialFocusRef: closeButtonRef,
+  });
 
   const isBackendToken = token?.source === 'backend';
   const accessToken = token?.accessToken ?? null;
   const parsedToken = accessToken ? decodeToken(accessToken) : null;
   const sessionInfo = session?.session ?? null;
+  const tokenParts = accessToken ? accessToken.split('.') : [];
+  const storageRows: readonly [string, string][] = [
+    ['Clave', 'urban_pulse_session_meta'],
+    ['Dónde', sessionInfo?.storage ?? '—'],
+    ['Caduca', sessionInfo?.expiresAt ? new Date(sessionInfo.expiresAt).toLocaleString('es-ES') : '—'],
+    ['Envío', 'Authorization: Bearer'],
+  ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="w-full max-w-4xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
-        
-        {/* Modal header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 rounded-lg">
-              <SlidersHorizontal className="w-4 h-4" />
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="technical-console-title"
+      tabIndex={-1}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      className="up-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+    >
+      <div className={`${FLOATING_PANEL_CLASS} up-modal-panel flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden`}>
+        <div className="flex items-center justify-between border-b border-zinc-200/90 bg-zinc-50 px-5 py-3.5 dark:border-zinc-800 dark:bg-zinc-950">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
             </div>
-            <div>
-              <h3 className="font-bold text-base text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-                Consola de Demostración Técnica
-                <span className="text-[11px] font-mono px-2 py-0.5 bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 rounded">
-                  Exclusivo Presentación
+            <div className="min-w-0">
+              <h2 id="technical-console-title" className="flex flex-wrap items-center gap-2 text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                <span>Consola de inspección técnica</span>
+                <span className={`${NEUTRAL_BADGE_CLASS} font-mono`}>
+                  Presentación
                 </span>
-              </h3>
+              </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 Inspección del token, validación contra NestJS y almacenamiento de la sesión
               </p>
             </div>
           </div>
-
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            aria-label="Cerrar consola"
+            title="Cerrar consola"
+            className="up-pressable inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           >
-            <X className="w-5 h-5" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Technical tab selector */}
-        <div className="flex items-center gap-2 px-6 pt-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/30 dark:bg-zinc-950/20">
-          <button
-            type="button"
-            onClick={() => setTechTab('jwt')}
-            className={`pb-3 px-3 text-xs font-bold transition-all border-b-2 flex items-center gap-2 ${
-              techTab === 'jwt'
-                ? 'border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
-                : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
-            }`}
-          >
-            <Key className="w-3.5 h-3.5" />
-            Token JWT & Validación Backend
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTechTab('session')}
-            className={`pb-3 px-3 text-xs font-bold transition-all border-b-2 flex items-center gap-2 ${
-              techTab === 'session'
-                ? 'border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
-                : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
-            }`}
-          >
-            <HardDrive className="w-3.5 h-3.5" />
-            Sesión en el navegador
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTechTab('nest')}
-            className={`pb-3 px-3 text-xs font-bold transition-all border-b-2 flex items-center gap-2 ${
-              techTab === 'nest'
-                ? 'border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100'
-                : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
-            }`}
-          >
-            <Server className="w-3.5 h-3.5" />
-            Arquitectura NestJS + DB
-          </button>
+        <div className="flex items-center gap-1 overflow-x-auto border-b border-zinc-200/90 bg-zinc-50 px-5 pt-2 dark:border-zinc-800 dark:bg-zinc-950">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTechTab(id)}
+              className={`up-pressable flex shrink-0 items-center gap-1.5 border-b-2 px-3 pb-2.5 pt-1 text-xs font-medium ${
+                techTab === id
+                  ? 'border-zinc-900 text-zinc-900 dark:border-zinc-100 dark:text-zinc-100'
+                  : 'border-transparent text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
 
-        {/* Tab content */}
-        <div className="p-6 overflow-y-auto max-h-[60vh] space-y-5">
-          
-          {/* TAB 1: JWT TOKEN */}
+        <div className="up-scroll-pane max-h-[60vh] space-y-4 overflow-y-auto bg-white p-5 dark:bg-zinc-900">
           {techTab === 'jwt' && (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                <h3 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                   {isBackendToken ? 'Token JWT emitido por el backend' : 'Token simulado (no es un JWT firmado)'}
+                </h3>
+                <span className={isBackendToken ? EMERALD_BADGE : AMBER_BADGE}>
+                  {isBackendToken ? 'Origen: Backend NestJS (Real)' : 'Origen: Datos simulados (mock)'}
                 </span>
-                <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                    isBackendToken
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
-                      : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800'
-                  }`}>
-                    {isBackendToken ? '● Origen: Backend NestJS (Real)' : '○ Origen: Datos simulados (mock)'}
-                  </span>
-                </div>
               </div>
 
               {accessToken ? (
                 <>
-                  <div className="p-3 bg-zinc-900 dark:bg-black rounded-xl border border-zinc-800 text-xs font-mono break-all leading-relaxed">
-                    <span className="text-rose-400 font-semibold">{accessToken.split('.')[0]}</span>
-                    <span className="text-white">.</span>
-                    <span className="text-indigo-400 font-semibold">{accessToken.split('.')[1]}</span>
-                    <span className="text-white">.</span>
-                    <span className="text-emerald-400 font-semibold">{accessToken.split('.')[2]}</span>
+                  <div className="break-all rounded-md border border-zinc-800 bg-zinc-900 p-3 font-mono text-xs leading-relaxed dark:bg-zinc-950">
+                    <span className="font-semibold text-red-400">{tokenParts[0]}</span>
+                    <span className="text-zinc-400">.</span>
+                    <span className="font-semibold text-amber-400">{tokenParts[1]}</span>
+                    <span className="text-zinc-400">.</span>
+                    <span className="font-semibold text-emerald-400">{tokenParts[2]}</span>
                   </div>
 
-                  <div className="flex items-center gap-4 text-[11px]">
-                    <span className="flex items-center gap-1 text-rose-500 font-bold">
-                      <span className="w-2 h-2 rounded-full bg-rose-500"></span> {isBackendToken ? 'Header (Algoritmo)' : 'Prefijo mock'}
+                  <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-red-700 dark:bg-red-500" />
+                      {isBackendToken ? 'Cabecera (algoritmo)' : 'Prefijo simulado'}
                     </span>
-                    <span className="flex items-center gap-1 text-indigo-500 font-bold">
-                      <span className="w-2 h-2 rounded-full bg-indigo-500"></span> Payload (Claims & Rol)
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-amber-600 dark:bg-amber-500" />Payload (claims y rol)
                     </span>
-                    <span className="flex items-center gap-1 text-emerald-500 font-bold">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500"></span> {isBackendToken ? 'Firma HMAC-SHA256 del backend' : 'Sin firma'}
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-emerald-700 dark:bg-emerald-500" />
+                      {isBackendToken ? 'Firma HMAC-SHA256 del backend' : 'Sin firma'}
                     </span>
                   </div>
 
-                  {/* Real-time verification button against GET /auth/me */}
-                  <div className="p-3.5 bg-zinc-50 dark:bg-zinc-800/40 rounded-xl border border-zinc-200 dark:border-zinc-700/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className={`${PANEL_CLASS} flex flex-col items-start justify-between gap-3 bg-zinc-50 p-3.5 dark:bg-zinc-950 sm:flex-row sm:items-center`}>
                     <div>
-                      <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-                        <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                        Validar Token contra Endpoint Protegido (`GET /auth/me`)
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                        <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                        <span>Validar token contra GET /auth/me</span>
                       </div>
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-                        Envía el token en la cabecera `Authorization: Bearer` al JwtAuthGuard de NestJS.
+                      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                        Envía el token en la cabecera Authorization: Bearer al JwtAuthGuard de NestJS.
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={validateTokenWithBackend}
+                      onClick={() => void validateTokenWithBackend()}
                       disabled={validatingToken}
-                      className="px-3.5 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-900 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+                      className={`${BTN_PRIMARY_CLASS} h-8 shrink-0 px-3 text-xs`}
                     >
-                      {validatingToken ? (
-                        <>
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                          <span>Validando...</span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle className="w-3.5 h-3.5" />
-                          <span>Verificar en NestJS</span>
-                        </>
-                      )}
+                      {validatingToken ? <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <CheckCircle className="h-3.5 w-3.5" aria-hidden="true" />}
+                      <span>{validatingToken ? 'Validando…' : 'Verificar en NestJS'}</span>
                     </button>
                   </div>
 
                   {validationResult && (
-                    <div className={`p-3 rounded-xl border text-xs ${
-                      validationResult.valid 
-                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/50 text-emerald-800 dark:text-emerald-300'
-                        : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/50 text-amber-800 dark:text-amber-300'
-                    }`}>
-                      <div className="font-bold flex items-center gap-1.5">
-                        {validationResult.valid ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <AlertCircle className="w-4 h-4 text-amber-600" />}
-                        {validationResult.valid ? 'Token validado exitosamente por NestJS (200 OK)' : 'Aviso de validación de token'}
-                      </div>
-                      {validationResult.valid ? (
-                        <p className="text-[11px] mt-1 font-mono">
-                          Claims devueltos por el servidor: {JSON.stringify(validationResult.claims)}
+                    <div role="status" className={validationResult.valid ? ALERT_CLASSES.emerald : ALERT_CLASSES.amber}>
+                      {validationResult.valid
+                        ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                        : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />}
+                      <div className="min-w-0">
+                        <p className="font-semibold">
+                          {validationResult.valid ? 'Token validado correctamente por NestJS (200 OK)' : 'Aviso de validación de token'}
                         </p>
-                      ) : (
-                        <p className="text-[11px] mt-1 opacity-90">{validationResult.error}</p>
-                      )}
+                        <p className="mt-0.5 break-all font-mono text-[11px]">
+                          {validationResult.valid ? `Claims: ${JSON.stringify(validationResult.claims)}` : validationResult.error}
+                        </p>
+                      </div>
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                    <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl border border-zinc-200 dark:border-zinc-800">
-                      <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100 mb-2 flex items-center gap-1.5">
-                        <Code2 className="w-4 h-4 text-indigo-500" />
-                        Claims Decodificados
-                      </div>
-                      <pre className="text-xs font-mono text-zinc-700 dark:text-zinc-300 overflow-x-auto p-2 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <PanelCard title="Claims decodificados" icon={<Code2 className="h-4 w-4 text-zinc-500 dark:text-zinc-400" aria-hidden="true" />}>
+                      <pre className="overflow-x-auto rounded-md border border-zinc-200/90 bg-white p-2.5 font-mono text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
                         {JSON.stringify(parsedToken?.payload, null, 2)}
                       </pre>
-                    </div>
-
-                    <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs space-y-2">
-                      <div className="font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-                        <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                        Detalles de la integración
+                    </PanelCard>
+                    <PanelCard title="Detalles de la integración" icon={<ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}>
+                      <div className="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                        <p><strong className="text-zinc-900 dark:text-zinc-100">Token único:</strong> {isBackendToken ? 'JWT emitido por POST /auth/login.' : 'Token generado en el navegador sin backend.'}</p>
+                        <p className="font-mono text-[11px]"><strong className="font-sans text-xs text-zinc-900 dark:text-zinc-100">User ID:</strong> {parsedToken?.payload?.userId || parsedToken?.payload?.sub}</p>
+                        <p><strong className="text-zinc-900 dark:text-zinc-100">Rol:</strong> {parsedToken?.payload?.role}</p>
+                        <p className="tabular-nums"><strong className="text-zinc-900 dark:text-zinc-100">Expiración:</strong> {parsedToken?.payload?.exp ? new Date(parsedToken.payload.exp * 1000).toLocaleString('es-ES') : 'No disponible'}</p>
                       </div>
-                      <p className="text-zinc-600 dark:text-zinc-400">
-                        • <strong>Único Token:</strong> {isBackendToken
-                          ? 'JWT emitido por POST /auth/login; se envía como Bearer al backend.'
-                          : 'Token generado en el navegador para trabajar sin backend; el backend lo rechazaría.'}
-                      </p>
-                      <p className="text-zinc-600 dark:text-zinc-400">
-                        • <strong>User ID:</strong> {parsedToken?.payload?.userId || parsedToken?.payload?.sub}
-                      </p>
-                      <p className="text-zinc-600 dark:text-zinc-400">
-                        • <strong>Rol del usuario:</strong> {parsedToken?.payload?.role} (solo el personal municipal accede a la web).
-                      </p>
-                      <p className="text-zinc-600 dark:text-zinc-400">
-                        • <strong>Expiración:</strong> {parsedToken?.payload?.exp ? new Date(parsedToken.payload.exp * 1000).toLocaleString() : 'N/A'}.
-                      </p>
-                    </div>
+                    </PanelCard>
                   </div>
                 </>
               ) : (
-                <div className="py-12 text-center text-zinc-500 text-xs">
-                  Inicia sesión en el formulario principal para ver aquí el token JWT generado en tiempo real.
-                </div>
+                <p className="py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                  Inicia sesión en el formulario principal para inspeccionar el token generado.
+                </p>
               )}
             </div>
           )}
 
-          {/* TAB 2: SESIÓN EN EL NAVEGADOR */}
           {techTab === 'session' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                  Sesión guardada en el navegador
-                </span>
-                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                  isAuthenticated
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
-                    : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-800'
-                }`}>
-                  {isAuthenticated ? '● Sesión ACTIVA' : '○ Sin sesión'}
-                </span>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">Sesión guardada en el navegador</h3>
+                <span className={isAuthenticated ? EMERALD_BADGE : RED_BADGE}>{isAuthenticated ? 'Sesión activa' : 'Sin sesión'}</span>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl border border-zinc-200 dark:border-zinc-800">
-                  <h4 className="text-xs font-bold text-zinc-900 dark:text-zinc-100 mb-2 flex items-center gap-1.5">
-                    <HardDrive className="w-4 h-4 text-amber-500" />
-                    Almacenamiento
-                  </h4>
-                  <div className="space-y-1.5 font-mono text-xs">
-                    <div className="flex justify-between py-1 border-b border-zinc-200 dark:border-zinc-800">
-                      <span className="text-zinc-500">Clave:</span>
-                      <span className="font-bold">urban_pulse_session_meta</span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-zinc-200 dark:border-zinc-800">
-                      <span className="text-zinc-500">Dónde:</span>
-                      <span className="font-bold">{sessionInfo?.storage ?? '—'}</span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-zinc-200 dark:border-zinc-800">
-                      <span className="text-zinc-500">Caduca:</span>
-                      <span className="font-bold">
-                        {sessionInfo?.expiresAt ? new Date(sessionInfo.expiresAt).toLocaleString() : '—'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-zinc-200 dark:border-zinc-800">
-                      <span className="text-zinc-500">Envío al backend:</span>
-                      <span className="font-bold">Authorization: Bearer</span>
-                    </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <PanelCard title="Almacenamiento" icon={<HardDrive className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />}>
+                  <dl className="space-y-1.5 font-mono text-xs">
+                    {storageRows.map(([label, value]) => (
+                      <div key={label} className="flex justify-between gap-2 border-b border-zinc-200/80 py-1 dark:border-zinc-800">
+                        <dt className="text-zinc-500 dark:text-zinc-400">{label}:</dt>
+                        <dd className="text-right font-medium tabular-nums text-zinc-900 dark:text-zinc-100">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </PanelCard>
+                <PanelCard title="Ciclo de la sesión">
+                  <div className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
+                    <p><strong className="text-zinc-900 dark:text-zinc-100">Apertura:</strong> el token se guarda en <code className={CODE_CHIP}>localStorage</code> o <code className={CODE_CHIP}>sessionStorage</code> y se envía como <code className={CODE_CHIP}>Authorization</code>.</p>
+                    <p><strong className="text-zinc-900 dark:text-zinc-100">Cierre:</strong> al salir se elimina y al recargar se revalida con <code className={CODE_CHIP}>GET /auth/me</code>.</p>
+                    {isAuthenticated && (
+                      <button type="button" onClick={logout} className={`${BTN_PRIMARY_CLASS} mt-2 h-8 w-full px-3 text-xs`}>
+                        <LogOut className="h-3.5 w-3.5" aria-hidden="true" /><span>Cerrar sesión ahora</span>
+                      </button>
+                    )}
                   </div>
-                </div>
-
-                <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs flex flex-col justify-between">
-                  <div>
-                    <h4 className="font-bold text-zinc-900 dark:text-zinc-100 mb-1.5">Ciclo de la sesión</h4>
-                    <p className="text-zinc-600 dark:text-zinc-400 mb-2">
-                      <strong>Apertura:</strong> el token se guarda en <code className="font-mono text-[11px] bg-zinc-200 dark:bg-zinc-800 px-1 rounded">localStorage</code> con «Mantener sesión iniciada» o en <code className="font-mono text-[11px] bg-zinc-200 dark:bg-zinc-800 px-1 rounded">sessionStorage</code> si no, y se envía en la cabecera <code className="font-mono text-[11px] bg-zinc-200 dark:bg-zinc-800 px-1 rounded">Authorization</code>. El backend no usa cookies.
-                    </p>
-                    <p className="text-zinc-600 dark:text-zinc-400">
-                      <strong>Cierre:</strong> al cerrar sesión se borra del navegador. Al recargar, un token del backend se revalida con <code className="font-mono text-[11px] bg-zinc-200 dark:bg-zinc-800 px-1 rounded">GET /auth/me</code>.
-                    </p>
-                  </div>
-
-                  {isAuthenticated && (
-                    <button
-                      type="button"
-                      onClick={logout}
-                      className="mt-3 w-full py-2 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-900 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      Cerrar sesión ahora
-                    </button>
-                  )}
-                </div>
+                </PanelCard>
               </div>
             </div>
           )}
 
-          {/* TAB 3: NESTJS */}
           {techTab === 'nest' && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl border border-zinc-200 dark:border-zinc-800">
-                  <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100 mb-2 flex items-center gap-1.5">
-                    <Server className="w-4 h-4 text-emerald-500" />
-                    Endpoints en NestJS (`AuthController.ts`)
-                  </div>
-                  <pre className="text-[11px] font-mono text-zinc-700 dark:text-zinc-300 overflow-x-auto p-2 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800">
-{`// 1. Inicio de sesión: devuelve el JWT
-@Post('login')
-@HttpCode(200)
-login(@Body(new LoginPipe()) input: LoginDto) {
-  // { usernameOrEmail, password } -> { accessToken }
-}
-
-// 2. Sesión actual con Guard
-@Get('me')
-@UseGuards(JwtAuthGuard)
-me(@CurrentUser() user: TokenPayload) {
-  // -> { userId, username, email, role, phone }
-}`}
-                  </pre>
-                </div>
-
-                <div className="p-3.5 bg-zinc-50 dark:bg-zinc-950/60 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs">
-                  <div className="font-bold text-zinc-900 dark:text-zinc-100 mb-2 flex items-center gap-1.5">
-                    <Database className="w-4 h-4 text-blue-500" />
-                    Admin Seed y Roles PostgreSQL
-                  </div>
-                  {import.meta.env.DEV && (
-                    <>
-                      <p className="text-zinc-600 dark:text-zinc-400 mb-2">
-                        Usuario sembrado en `backend/src/dev-seed/dev-seed.service.ts`:
-                      </p>
-                      <ul className="space-y-1 font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
-                        <li>• id: <code>3f9c1b2a-5d4e-4f6a-8b7c-9d0e1f2a3b4c</code></li>
-                        <li>• username: <code>admin</code></li>
-                        <li>• password: <code>admin</code> (bcrypt)</li>
-                        <li>• role: <code>admin</code></li>
-                      </ul>
-                    </>
-                  )}
-                  <div className="mt-3 p-2 bg-zinc-100 dark:bg-zinc-800/80 rounded border border-zinc-200 dark:border-zinc-700 text-[11px] space-y-1">
-                    <p>
-                      <strong>Origen de la sesión:</strong> {!isAuthenticated ? 'sin sesión' : isBackendToken ? 'backend' : 'datos simulados (sin conexión)'}.
-                    </p>
-                    <p>
-                      Las peticiones van a <code>VITE_BACKEND_URL</code> (por defecto <code>/api</code>, que el proxy de Vite o nginx redirige al backend). Si el backend no responde, en desarrollo el login usa los datos simulados y lo indica con un aviso; en producción muestra un error. Las incidencias siempre se leen del backend.
-                    </p>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <PanelCard title="Endpoints en NestJS (AuthController.ts)" icon={<Server className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}>
+                <pre className="overflow-x-auto rounded-md border border-zinc-200/90 bg-white p-2.5 font-mono text-[11px] text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">{NEST_SNIPPET}</pre>
+              </PanelCard>
+              <PanelCard title="Usuario inicial y roles PostgreSQL" icon={<Database className="h-4 w-4 text-zinc-500 dark:text-zinc-400" aria-hidden="true" />}>
+                <div className="space-y-2 text-xs text-zinc-600 dark:text-zinc-400">
+                  {import.meta.env.DEV && <p className="font-mono text-[11px]">dev-seed: admin / role: admin (3f9c1b2a-5d4e-4f6a-8b7c-9d0e1f2a3b4c)</p>}
+                  <div className="space-y-1 rounded-md border border-zinc-200/90 bg-white p-2.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-900">
+                    <p><strong className="text-zinc-900 dark:text-zinc-100">Origen:</strong> {!isAuthenticated ? 'sin sesión' : isBackendToken ? 'backend' : 'datos simulados (sin conexión)'}.</p>
+                    <p>Las peticiones van a <code className="font-mono">VITE_BACKEND_URL</code> (por defecto <code className="font-mono">/api</code>). Las incidencias siempre se consultan contra el backend.</p>
                   </div>
                 </div>
-              </div>
+              </PanelCard>
             </div>
           )}
-
         </div>
 
-        {/* Modal footer */}
-        <div className="px-6 py-3 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-xs font-bold rounded-lg hover:opacity-90 transition-opacity"
-          >
-            Cerrar Consola
+        <div className="flex justify-end border-t border-zinc-200/90 bg-zinc-50 px-5 py-3 dark:border-zinc-800 dark:bg-zinc-950">
+          <button type="button" onClick={onClose} className={`${BTN_PRIMARY_CLASS} h-8 px-4 text-xs`}>
+            Cerrar consola
           </button>
         </div>
-
       </div>
     </div>
   );

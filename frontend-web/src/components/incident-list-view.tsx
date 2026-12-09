@@ -1,14 +1,27 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { AlertCircle, AlertTriangle, ChevronRight, List } from 'lucide-react';
 
 import { STATUS_LABELS } from '../constants/incident-labels';
+import {
+  ALERT_CLASSES,
+  BTN_SECONDARY_CLASS,
+  NEUTRAL_BADGE_CLASS,
+  PANEL_CLASS,
+  STATUS_DOT_CLASSES,
+} from '../constants/incident-styles';
 import { useIncidentCategories } from '../hooks/use-incident-categories';
 import { useIncidentFilters } from '../hooks/use-incident-filters';
+import { useMapIncidents } from '../hooks/use-map-incidents';
+import type { IncidentMapViewport, IncidentMapViewState } from '../types/incident-map';
 import { isAdministrativeRole, type SessionUser } from '../types/user';
+import { toPageFilters } from '../utils/incident-filters';
 import { AppHeader } from './app-header';
 import { IncidentFilters } from './incident-filters';
+import { IncidentMapPanel } from './incident-map-panel';
 import { LogoutModal } from './logout-modal';
 
 interface IncidentListViewProps {
+  active?: boolean;
   user: SessionUser;
   token: string | null;
   isDarkMode: boolean;
@@ -18,90 +31,250 @@ interface IncidentListViewProps {
   onOpenAssignmentDemo?: () => void;
 }
 
+const SKELETON_ROWS = [0, 1, 2, 3, 4, 5] as const;
+
 export function IncidentListView({
-  user, token: sessionToken, isDarkMode, onToggleTheme, onLogout, onOpenIncident, onOpenAssignmentDemo,
+  active = true, user, token: sessionToken, isDarkMode, onToggleTheme, onLogout, onOpenIncident, onOpenAssignmentDemo,
 }: IncidentListViewProps) {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const canViewGlobalList = isAdministrativeRole(user.role);
-  const token = user.source === 'backend' && canViewGlobalList ? sessionToken : null;
+  const accessToken = user.source === 'backend' && canViewGlobalList ? sessionToken : null;
+  // El panel conserva su estado al abrir el detalle, pero suspende las consultas de incidencias.
+  const token = active ? accessToken : null;
   const filterControls = useIncidentFilters(token);
   const { items, hasMore, loading, error, loadMore, retry, isActive } = filterControls;
-  const categories = useIncidentCategories(Boolean(token));
+  const categories = useIncidentCategories(Boolean(accessToken));
+  const [viewport, setViewport] = useState<IncidentMapViewport | null>(null);
+  const [mapView, setMapView] = useState<IncidentMapViewState | undefined>(undefined);
+  const map = useMapIncidents(user, token, viewport, toPageFilters(filterControls.filters));
+  const handleViewportChange = useCallback((nextViewport: IncidentMapViewport, nextView: IncidentMapViewState) => {
+    setViewport(nextViewport);
+    setMapView(nextView);
+  }, []);
+
+  const pendingCount = items.filter((item) => item.status === 'reported').length;
+  const activeCount = items.filter(
+    (item) => item.status === 'validated' || item.status === 'assigned' || item.status === 'in_progress',
+  ).length;
+  const resolvedCount = items.filter((item) => item.status === 'resolved').length;
 
   return (
-    <>
+    <div hidden={!active}>
       <AppHeader
         user={user}
         isDarkMode={isDarkMode}
         onToggleTheme={onToggleTheme}
         onRequestLogout={() => setShowLogoutModal(true)}
       />
-      <section className="mx-auto max-w-5xl px-4 py-8 sm:px-6" aria-labelledby="incident-list-title">
-        <h2 id="incident-list-title" className="mb-5 text-2xl font-black tracking-tight text-zinc-900 dark:text-zinc-100">
-          Incidencias
-        </h2>
-        {!token && (
-          <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-            <p>
-              {canViewGlobalList
-                ? 'Inicia sesión con el backend para consultar las incidencias.'
-                : 'El listado de incidencias está disponible para administración.'}
-            </p>
-            {canViewGlobalList && onOpenAssignmentDemo && (
-              <button type="button" onClick={onOpenAssignmentDemo} className="mt-2 font-semibold underline">
-                Abrir demostración de asignaciones
-              </button>
-            )}
-          </div>
-        )}
-        {token && <IncidentFilters controls={filterControls} categories={categories} />}
-        {token && items.length > 0 && (
-          <ul className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900/40">
-            {items.map((incident) => (
-              <li key={incident.id}>
-                <button
-                  type="button"
-                  onClick={() => onOpenIncident(incident.id)}
-                  className="flex w-full flex-col gap-2 rounded-lg px-4 py-3 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 sm:flex-row sm:items-center"
-                >
-                  <span className="min-w-0 flex-1 break-words font-semibold text-zinc-900 dark:text-zinc-100">
-                    {incident.title}
-                  </span>
-                  <span className="text-sm text-zinc-600 dark:text-zinc-400">{STATUS_LABELS[incident.status]}</span>
-                  <time dateTime={incident.createdAt} className="text-sm text-zinc-600 dark:text-zinc-400 sm:w-28 sm:text-right">
-                    {new Date(incident.createdAt).toLocaleDateString('es-ES')}
-                  </time>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {token && loading && (
-          <p role="status" className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">Cargando incidencias…</p>
-        )}
-        {token && !loading && !error && items.length === 0 && (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {isActive ? 'No hay incidencias que coincidan con los filtros.' : 'No hay incidencias.'}
-          </p>
-        )}
-        {token && error && (
-          <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
-            <p role="alert">{error}</p>
-            <button type="button" onClick={retry} className="mt-2 font-semibold underline">Reintentar</button>
-          </div>
-        )}
-        {token && hasMore && !error && (
-          <button
-            type="button"
-            onClick={loadMore}
-            disabled={loading}
-            className="mt-4 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+      <main className="mx-auto w-full max-w-[1440px] px-3 py-2.5 sm:px-5" aria-labelledby="incident-list-title">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <h1
+            id="incident-list-title"
+            className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100"
           >
-            Cargar más
-          </button>
+            Incidencias
+          </h1>
+          {token && (
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+              <span>
+                <strong className="font-semibold text-zinc-900 dark:text-zinc-100">{items.length}</strong>{' '}
+                {items.length === 1 ? 'cargada' : 'cargadas'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <strong className="font-semibold text-zinc-900 dark:text-zinc-100">{pendingCount}</strong>{' '}
+                {pendingCount === 1 ? 'pendiente' : 'pendientes'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <strong className="font-semibold text-zinc-900 dark:text-zinc-100">{activeCount}</strong>{' '}
+                en gestión
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <strong className="font-semibold text-zinc-900 dark:text-zinc-100">{resolvedCount}</strong>{' '}
+                {resolvedCount === 1 ? 'resuelta' : 'resueltas'}
+              </span>
+            </p>
+          )}
+        </div>
+
+        {!token && (
+          <div className={ALERT_CLASSES.amber}>
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">
+                {canViewGlobalList
+                  ? 'Inicia sesión con el backend para consultar las incidencias.'
+                  : 'El listado de incidencias está disponible para administración.'}
+              </p>
+              {canViewGlobalList && onOpenAssignmentDemo && (
+                <button type="button" onClick={onOpenAssignmentDemo} className="mt-1.5 font-semibold underline">
+                  Abrir demostración de asignaciones
+                </button>
+              )}
+            </div>
+          </div>
         )}
-      </section>
+
+        {token && <IncidentFilters controls={filterControls} categories={categories} />}
+
+        {token && (
+          <div className="grid gap-3 lg:h-[calc(100vh-9.5rem)] lg:min-h-[480px] lg:grid-cols-[minmax(0,1.45fr)_minmax(340px,1fr)]">
+            <section aria-label="Mapa de incidencias" className="min-w-0 lg:h-full">
+              <IncidentMapPanel
+                data={map.data}
+                loading={map.loading}
+                error={map.error}
+                onRetry={map.retry}
+                categories={categories.items}
+                onViewportChange={handleViewportChange}
+                initialView={mapView}
+                onOpenIncident={onOpenIncident}
+                isDarkMode={isDarkMode}
+                highlightedId={highlightedId}
+                onHoverIncident={setHighlightedId}
+              />
+            </section>
+
+            <section
+              aria-labelledby="incident-results-title"
+              className={`${PANEL_CLASS} flex min-w-0 flex-col overflow-hidden lg:h-full`}
+            >
+              <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-zinc-200/80 px-3 dark:border-zinc-800/80">
+                <div className="flex items-center gap-1.5">
+                  <List className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" aria-hidden="true" />
+                  <h2
+                    id="incident-results-title"
+                    className="text-xs font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-300"
+                  >
+                    Listado
+                  </h2>
+                </div>
+                <span className="text-xs font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
+                  {items.length} {items.length === 1 ? 'resultado' : 'resultados'}
+                </span>
+              </div>
+
+              <div className="up-scroll-pane flex-1 overflow-y-auto">
+                {loading && items.length === 0 && (
+                  <>
+                    <p role="status" className="sr-only">Cargando incidencias…</p>
+                    <ul aria-hidden="true" className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+                      {SKELETON_ROWS.map((row) => (
+                        <li key={row} className="flex animate-pulse items-center gap-2.5 px-3 py-2.5">
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-zinc-200 dark:bg-zinc-800" />
+                          <span className="h-3.5 flex-1 rounded-[3px] bg-zinc-200/80 dark:bg-zinc-800" />
+                          <span className="h-5 w-16 shrink-0 rounded-[3px] bg-zinc-200/80 dark:bg-zinc-800" />
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+
+                {items.length > 0 && (
+                  <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+                    {items.map((incident) => {
+                      const isHighlighted = highlightedId === incident.id;
+                      return (
+                        <li key={incident.id} className="up-row-cv">
+                          <button
+                            type="button"
+                            onClick={() => onOpenIncident(incident.id)}
+                            onMouseEnter={() => setHighlightedId(incident.id)}
+                            onMouseLeave={() => setHighlightedId((current) => (current === incident.id ? null : current))}
+                            onFocus={() => setHighlightedId(incident.id)}
+                            onBlur={() => setHighlightedId((current) => (current === incident.id ? null : current))}
+                            className={`group relative flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-zinc-900 dark:focus-visible:outline-zinc-100 ${
+                              isHighlighted
+                                ? 'bg-zinc-100/90 dark:bg-zinc-800/70'
+                                : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
+                            }`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`absolute inset-y-1.5 left-0 w-0.5 transition-opacity ${
+                                isHighlighted ? 'bg-zinc-900 opacity-100 dark:bg-zinc-100' : 'opacity-0'
+                              }`}
+                            />
+                            <span
+                              className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT_CLASSES[incident.status]}`}
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-zinc-900 dark:text-zinc-100">
+                              {incident.title}
+                            </span>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <time
+                                dateTime={incident.createdAt}
+                                className="hidden text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400 sm:inline"
+                              >
+                                {new Date(incident.createdAt).toLocaleDateString('es-ES', {
+                                  day: 'numeric',
+                                  month: 'short',
+                                })}
+                              </time>
+                              <span className={NEUTRAL_BADGE_CLASS}>
+                                {STATUS_LABELS[incident.status]}
+                              </span>
+                              <ChevronRight
+                                className="h-3.5 w-3.5 text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-700 dark:group-hover:text-zinc-200"
+                                aria-hidden="true"
+                              />
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {!loading && !error && items.length === 0 && (
+                  <p className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                    {isActive ? 'No hay incidencias que coincidan con los filtros.' : 'No hay incidencias.'}
+                  </p>
+                )}
+
+                {error && (
+                  <div className="p-3">
+                    <div className={ALERT_CLASSES.red}>
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-400" aria-hidden="true" />
+                      <div className="min-w-0 flex-1">
+                        <p role="alert" className="font-medium">{error}</p>
+                        <button type="button" onClick={retry} className="mt-1.5 font-semibold underline">
+                          Reintentar
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {((hasMore && !error) || (loading && items.length > 0)) && (
+                <div className="flex shrink-0 items-center justify-between gap-2 border-t border-zinc-200/80 px-3 py-2 dark:border-zinc-800/80">
+                  {loading && items.length > 0 && (
+                    <p role="status" className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                      Cargando incidencias…
+                    </p>
+                  )}
+                  {hasMore && !error && (
+                    <button
+                      type="button"
+                      onClick={loadMore}
+                      disabled={loading}
+                      className={`${BTN_SECONDARY_CLASS} ml-auto h-8 px-3 text-xs`}
+                    >
+                      Cargar más
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+      </main>
       {showLogoutModal && <LogoutModal onCancel={() => setShowLogoutModal(false)} onConfirm={onLogout} />}
-    </>
+    </div>
   );
 }

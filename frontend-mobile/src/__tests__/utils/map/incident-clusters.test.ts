@@ -2,10 +2,12 @@
 import {
   buildIncidentClusterIndex,
   getClusterExpansionZoom,
+  getClusterIncidents,
   getClustersForRegion,
   getLongitudeDeltaForZoom,
   getRegionForZoom,
   getZoomForRegion,
+  shouldListClusterIncidents,
   type ClusterItem,
   type ClusterOrPoint,
   type MapRegion,
@@ -26,7 +28,6 @@ function buildIncident(overrides: Partial<MapIncident> & { id: string }): MapInc
     latitude: MADRID_LATITUDE,
     longitude: MADRID_LONGITUDE,
     createdAt: '2026-11-20T10:00:00.000Z',
-    images: [],
     ...overrides,
   };
 }
@@ -320,5 +321,47 @@ describe('getRegionForZoom', () => {
 
     expect(region.latitudeDelta).toBe(360);
     expect(region.longitudeDelta).toBe(360);
+  });
+});
+
+describe('incidencias superpuestas', () => {
+  // Dos incidencias en la misma coordenada: ningún zoom las separa.
+  const stackedIncidents = [buildIncident({ id: 'a' }), buildIncident({ id: 'b' })];
+
+  function getOnlyCluster(): ClusterItem {
+    const index = buildIncidentClusterIndex(stackedIncidents);
+    const items = getClustersForRegion(index, buildRegion({ latitudeDelta: 0.0001, longitudeDelta: 0.0001 }));
+    expect(items).toHaveLength(1);
+    const [item] = items;
+    if (item.type !== 'cluster') throw new Error('Se esperaba un cluster');
+    return item;
+  }
+
+  it('getClusterIncidents devuelve todas las incidencias del cluster', () => {
+    const index = buildIncidentClusterIndex(stackedIncidents);
+    const cluster = getOnlyCluster();
+
+    const ids = getClusterIncidents(index, cluster.id).map((incident) => incident.id);
+
+    expect(ids.sort()).toEqual(['a', 'b']);
+  });
+
+  it('un cluster de puntos en la misma coordenada solo se separaría por encima del zoom máximo', () => {
+    const index = buildIncidentClusterIndex(stackedIncidents);
+    const cluster = getOnlyCluster();
+
+    expect(shouldListClusterIncidents(getClusterExpansionZoom(index, cluster.id), 20)).toBe(true);
+  });
+
+  it('shouldListClusterIncidents lista si la expansión llega al zoom máximo (20) o no supera el actual', () => {
+    expect(shouldListClusterIncidents(21, 12)).toBe(true);
+    expect(shouldListClusterIncidents(20, 12)).toBe(true);
+    expect(shouldListClusterIncidents(15, 15)).toBe(true);
+    expect(shouldListClusterIncidents(15, 16)).toBe(true);
+  });
+
+  it('shouldListClusterIncidents acerca el mapa si el zoom todavía separa el cluster', () => {
+    expect(shouldListClusterIncidents(15, 12)).toBe(false);
+    expect(shouldListClusterIncidents(19, 18)).toBe(false);
   });
 });

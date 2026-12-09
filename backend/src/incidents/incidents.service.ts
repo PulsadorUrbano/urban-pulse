@@ -260,7 +260,12 @@ export class IncidentsService {
         },
         orderBy: [{ createdAt: ascendente ? 'asc' : 'desc' }, { id: 'asc' }],
         take: limit + 1,
-        select: { id: true, title: true, status: true, createdAt: true },
+        select: {
+          id: true, title: true, status: true, createdAt: true,
+          categoryId: true, urbanAssetId: true,
+          categoria: { select: { name: true } },
+          location: { select: { latitude: true, longitude: true } },
+        },
       });
     } catch {
       throw this.errorPersistencia('consultar incidencias');
@@ -284,11 +289,15 @@ export class IncidentsService {
         : null;
 
     return {
-      items: visibles.map(({ id, title, status, createdAt }) => ({
+      items: visibles.map(({ id, title, status, createdAt, categoryId, urbanAssetId, categoria, location }) => ({
         id,
         title,
         status,
         createdAt: createdAt.toISOString(),
+        categoryId,
+        category: categoria?.name ?? null,
+        urbanAssetId,
+        location: location ? { latitude: location.latitude, longitude: location.longitude } : null,
       })),
       limit,
       pagina,

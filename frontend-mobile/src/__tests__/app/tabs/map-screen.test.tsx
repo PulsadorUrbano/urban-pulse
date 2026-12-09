@@ -6,9 +6,10 @@ import { StyleSheet, Text } from 'react-native';
 import MapScreen from '@/app/(tabs)/map';
 import { BottomTabInset } from '@/constants/theme';
 import { useCategories, type UseCategoriesResult } from '@/hooks/use-categories';
+import { useIncidentMapDetail } from '@/hooks/use-incident-map-detail';
 import { useMapIncidents, type UseMapIncidentsResult } from '@/hooks/use-map-incidents';
 import { useSession, type SessionContextValue } from '@/hooks/use-session';
-import type { MapIncident } from '@/types/incident-map';
+import type { MapIncident, MapIncidentDetailState } from '@/types/incident-map';
 import type { AuthToken } from '@/types/token';
 import type { SessionUser } from '@/types/user';
 
@@ -55,6 +56,7 @@ jest.mock('@/components/incident-map', () => {
     IncidentMap: (props: {
       incidents: { id: string; title: string }[];
       onSelectIncident: (incident: unknown) => void;
+      onSelectIncidentGroup?: (incidents: unknown[]) => void;
       focusCoordinates?: { latitude: number; longitude: number } | null;
     }) => {
       const focus = props.focusCoordinates;
@@ -66,6 +68,12 @@ jest.mock('@/components/incident-map', () => {
           { testID: 'map-focus' },
           focus ? `focus:${focus.latitude},${focus.longitude}` : 'focus:none',
         ),
+        // Simula pulsar un cluster que el zoom no separa: agrupa todas las incidencias.
+        mockReact.createElement(MockPressable, {
+          accessibilityRole: 'button',
+          accessibilityLabel: 'Seleccionar grupo',
+          onPress: () => props.onSelectIncidentGroup?.(props.incidents),
+        }),
         props.incidents.map((incident) =>
           mockReact.createElement(
             MockPressable,
@@ -158,9 +166,30 @@ jest.mock('@/hooks/use-categories', () => ({
   useCategories: jest.fn(),
 }));
 
+// Sin red: el detalle (fotos) de la incidencia seleccionada se simula inactivo.
+jest.mock('@/hooks/use-incident-map-detail', () => ({
+  useIncidentMapDetail: jest.fn(),
+}));
+
+// Sin red: las miniaturas del grupo se simulan ya cargadas y sin fotos.
+jest.mock('@/hooks/use-incident-group-thumbnails', () => ({
+  useIncidentGroupThumbnails: jest.fn(() => ({ thumbnailUrlById: {}, isLoading: false })),
+}));
+
 const mockedUseSession = jest.mocked(useSession);
 const mockedUseMapIncidents = jest.mocked(useMapIncidents);
 const mockedUseCategories = jest.mocked(useCategories);
+const mockedUseIncidentMapDetail = jest.mocked(useIncidentMapDetail);
+
+function buildIdleIncidentMapDetail(): MapIncidentDetailState {
+  return {
+    isLoading: false,
+    errorMessage: null,
+    images: [],
+    backendFallbackNotice: null,
+    retry: jest.fn(),
+  };
+}
 
 const BACKEND_FALLBACK_NOTICE =
   'No se ha podido conectar al backend, mostrando los datos del mock.';
@@ -169,6 +198,7 @@ const RETRY_BUTTON_LABEL = 'Reintentar';
 const MAP_LOADING_TEST_ID = 'map-loading';
 const MAP_EMPTY_STATE_TEST_ID = 'map-empty-state';
 const SHEET_TEST_ID = 'incident-map-sheet';
+const GROUP_SHEET_TEST_ID = 'incident-map-group-sheet';
 
 const mockSessionUser: SessionUser = {
   id: '1',
@@ -194,7 +224,6 @@ const recentIncident: MapIncident = {
   latitude: 36.72,
   longitude: -4.42,
   createdAt: RECENT_CREATED_AT,
-  images: [],
 };
 
 const oldIncident: MapIncident = {
@@ -206,7 +235,6 @@ const oldIncident: MapIncident = {
   latitude: 36.721,
   longitude: -4.421,
   createdAt: OLD_CREATED_AT,
-  images: [],
 };
 
 function buildSessionValue(overrides: Partial<SessionContextValue> = {}): SessionContextValue {
@@ -261,6 +289,7 @@ describe('MapScreen (tab Mapa)', () => {
   beforeEach(() => {
     mockedUseSession.mockReturnValue(buildSessionValue());
     mockedUseCategories.mockReturnValue(buildCategoriesResult());
+    mockedUseIncidentMapDetail.mockReturnValue(buildIdleIncidentMapDetail());
     givenMapIncidents();
   });
 
@@ -370,6 +399,31 @@ describe('MapScreen (tab Mapa)', () => {
     expect(within(screen.getByTestId(SHEET_TEST_ID)).getByText(recentIncident.title)).toBeOnTheScreen();
   });
 
+  it('sin selección llama a useIncidentMapDetail con id null', async () => {
+    givenMapIncidents({ incidents: [recentIncident] });
+
+    await renderMapScreen();
+
+    expect(mockedUseIncidentMapDetail).toHaveBeenLastCalledWith(
+      null,
+      mockSessionUser.civicId,
+      BACKEND_SESSION_TOKEN,
+    );
+  });
+
+  it('al seleccionar una incidencia llama a useIncidentMapDetail con su id', async () => {
+    givenMapIncidents({ incidents: [recentIncident] });
+
+    await renderMapScreen();
+    await pressByName(`Seleccionar ${recentIncident.id}`);
+
+    expect(mockedUseIncidentMapDetail).toHaveBeenLastCalledWith(
+      recentIncident.id,
+      mockSessionUser.civicId,
+      BACKEND_SESSION_TOKEN,
+    );
+  });
+
   it('el sheet recibe bottomOffset igual a BottomTabInset', async () => {
     givenMapIncidents({ incidents: [recentIncident] });
 
@@ -440,5 +494,50 @@ describe('MapScreen (tab Mapa)', () => {
     await pressByName(`Seleccionar ${recentIncident.id}`);
 
     expect(screen.queryByRole('button', { name: 'Mock localizarme' })).toBeNull();
+  });
+
+  describe('incidencias superpuestas', () => {
+    it('al pulsar un grupo abre la lista con sus incidencias y oculta el botón de localización', async () => {
+      givenMapIncidents({ incidents: [recentIncident, oldIncident] });
+
+      await renderMapScreen();
+      await pressByName('Seleccionar grupo');
+
+      const groupSheet = screen.getByTestId(GROUP_SHEET_TEST_ID);
+      expect(within(groupSheet).getByText('2 incidencias en este punto')).toBeOnTheScreen();
+      expect(within(groupSheet).getByText(recentIncident.title)).toBeOnTheScreen();
+      expect(within(groupSheet).getByText(oldIncident.title)).toBeOnTheScreen();
+      expect(screen.queryByTestId(SHEET_TEST_ID)).not.toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Mock localizarme' })).toBeNull();
+    });
+
+    it('al elegir una incidencia de la lista se cierra la lista y se abre su hoja de detalle', async () => {
+      givenMapIncidents({ incidents: [recentIncident, oldIncident] });
+
+      await renderMapScreen();
+      await pressByName('Seleccionar grupo');
+      await pressByName(`Abrir ${oldIncident.title}`);
+
+      expect(screen.queryByTestId(GROUP_SHEET_TEST_ID)).not.toBeOnTheScreen();
+      expect(within(screen.getByTestId(SHEET_TEST_ID)).getByText(oldIncident.title)).toBeOnTheScreen();
+      expect(mockedUseIncidentMapDetail).toHaveBeenLastCalledWith(
+        oldIncident.id,
+        mockSessionUser.civicId,
+        BACKEND_SESSION_TOKEN,
+      );
+    });
+
+    it('si un filtro deja fuera alguna incidencia del grupo, la lista se cierra', async () => {
+      givenMapIncidents({ incidents: [recentIncident, oldIncident] });
+
+      await renderMapScreen();
+      await pressByName('Seleccionar grupo');
+      expect(screen.getByTestId(GROUP_SHEET_TEST_ID)).toBeOnTheScreen();
+
+      // "7 días" deja fuera la incidencia de 2020.
+      await pressByName('7 días');
+
+      expect(screen.queryByTestId(GROUP_SHEET_TEST_ID)).not.toBeOnTheScreen();
+    });
   });
 });

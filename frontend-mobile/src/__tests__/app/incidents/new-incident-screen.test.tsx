@@ -570,7 +570,7 @@ describe('NewIncidentScreen', () => {
     expect(mockedCreateIncident).not.toHaveBeenCalled();
   });
 
-  it('sin categoría no envía y pide elegir una del catálogo', async () => {
+  it('sin categoría envía la incidencia con categoryId null', async () => {
     const user = userEvent.setup();
     await renderScreen();
 
@@ -579,8 +579,12 @@ describe('NewIncidentScreen', () => {
 
     await user.press(screen.getByLabelText('Enviar incidencia'));
 
-    expect(await screen.findByText('Elige una categoría del catálogo.')).toBeOnTheScreen();
-    expect(mockedCreateIncident).not.toHaveBeenCalled();
+    expect(await screen.findByText('Incidencia registrada')).toBeOnTheScreen();
+    expect(mockedCreateIncident).toHaveBeenCalledWith(
+      { ...expectedDeviceSubmission, categoryId: null },
+      SESSION_AUTHOR,
+      [],
+    );
   });
 
   it('el selector de categorías no ofrece "Otros" (categoría de texto libre)', async () => {

@@ -143,6 +143,10 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
         title: row.title,
         status: row.status,
         createdAt: row.createdAt,
+        categoryId: row.categoryId,
+        urbanAssetId: row.urbanAssetId,
+        categoria: obtenerAgregado(String(row.id)).categoria,
+        location: obtenerAgregado(String(row.id)).location,
       }));
     },
     updateMany: async (argumentos: unknown) => {
