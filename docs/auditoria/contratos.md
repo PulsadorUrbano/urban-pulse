@@ -145,6 +145,16 @@ Cambio automático sobre una incidencia validada previamente; se presupone que l
 
 Se rechazan: `schemaVersion=2`, versión de incidencia cero/fraccionaria, fechas imposibles o sin `Z`, UUID inválido, usuario sin rol, servicio con rol, acción desconocida, valores nulos de prioridad, `before` ausente, `title` en `changes`, un motivo vacío cuando es obligatorio o arrays de imágenes repetidas. Un fallo de base o red es transitorio, no convierte un mensaje válido en inválido.
 
+## Transporte RabbitMQ
+
+El publicador de #257 conserva el JSON original de la outbox. Usa exchange durable `urbanpulse.audit` (`direct`), cola durable classic `urbanpulse.audit.events` y binding `incident.event`, sin TTL ni descarte por capacidad. Declara la topología al conectar; no requiere que exista un consumidor.
+
+Publica JSON UTF-8 con `mandatory=true`, `persistent=true`, `messageId=eventId`, correlación original y `type=action`. Solo marca publicado tras publisher confirm positivo sin `basic.return`. Un ack del broker no acredita consumo ni persistencia en audit-db. El retorno por falta de destino, nack, cierre o timeout conserva el pendiente; los reintentos mantienen UUID, versión y fecha. Puede haber entregas repetidas o fuera de orden.
+
+La conexión es opcional, activada mediante `AUDIT_PUBLISHER_ENABLED=true` y `AUDIT_RABBITMQ_URL`. La caída del broker no bloquea el arranque HTTP ni las escrituras transaccionales. El consumidor de producción y sus confirmaciones pertenecen a #262.
+
+Estado de #257 y verificaciones: [plan del publicador](../spec/features/26-12-09-publicador-outbox-auditoria/plan.md).
+
 ## Consultas previstas a través del backend
 
 Todas las rutas requieren JWT válido y usuario activo con rol vigente `admin` o `auditor`. El backend verifica los permisos actuales en PostgreSQL y autentica su llamada interna a auditoría; no basta con ocultar el menú web ni con confiar en el rol del token. El mecanismo de autenticación interna se implementará y documentará en #269; no se expone el servicio directamente al navegador. No hay operaciones públicas de escritura, edición o borrado de eventos.
