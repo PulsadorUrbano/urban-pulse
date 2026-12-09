@@ -76,13 +76,13 @@ Commit previsto: `feat: publicar pendientes de outbox con reservas coordinadas (
 
 **Criterios:** 2, 3, 4, 5 y 7 del spec.
 
-- [ ] Añadir campos de reserva/reintento con migración aditiva, defaults, índices y restricciones; regenerar cliente.
-- [ ] Seleccionar pendiente elegible con SQL parametrizado/FOR UPDATE SKIP LOCKED y reloj SQL, reservarlo y cerrar transacción antes del envío.
-- [ ] Enviar únicamente evento almacenado; conservar UUID, versión, fecha y correlación; no tocar Incident ni historiales.
-- [ ] Marcar fechaPublicacion solo con confirmación sin retorno y token/reserva vigentes. No marcar al recibir publish=true ni al drenar búfer.
-- [ ] Arrancar trabajador en segundo plano solo si está habilitado; un envío simultáneo por instancia y sin ciclos superpuestos.
-- [ ] Probar ausencia de trabajo, reserva ocupada/caducada, token obsoleto, error SQL y no modificación del cuerpo/identidad.
-- [ ] Registrar comprobaciones y revisar diff antes del commit.
+- [x] Añadir campos de reserva/reintento con migración aditiva, defaults, índices y restricciones; regenerar cliente.
+- [x] Seleccionar pendiente elegible con SQL parametrizado/FOR UPDATE SKIP LOCKED y reloj SQL, reservarlo y cerrar transacción antes del envío.
+- [x] Enviar únicamente evento almacenado; conservar UUID, versión, fecha y correlación; no tocar Incident ni historiales.
+- [x] Marcar fechaPublicacion solo con confirmación sin retorno y token/reserva vigentes. No marcar al recibir publish=true ni al drenar búfer.
+- [x] Arrancar trabajador en segundo plano solo si está habilitado; un envío simultáneo por instancia y sin ciclos superpuestos.
+- [x] Probar ausencia de trabajo, reserva ocupada/caducada, token obsoleto, error SQL y no modificación del cuerpo/identidad.
+- [x] Registrar comprobaciones y revisar diff antes del commit.
 
 ## #260: reintentos y recuperación
 
@@ -146,6 +146,10 @@ Los comandos del backend parten de backend/. Usar `npx --yes pnpm@10.34.8` en lu
 Conexión/canal de confirmaciones, topología durable, publicación mandatory/persistente, correlación original y exclusión mutua de envíos implementados. Return prevalece sobre ack; nack, cierre y timeout invalidan la sesión. AbortSignal cancela el socket y las aperturas tardías. Configuración desactivada por defecto, ejemplos y Compose actualizados sin dependencia de arranque. Nest habilita sus hooks de cierre.
 
 El asistente ejecutó dos suites focalizadas: 29 pruebas correctas (incluyen registrador existente y nuevo transporte). Build y lint correctos, con los dos avisos heredados. Artina instaló las dos dependencias y actualizó el lockfile con pnpm; el aviso de peer TypeScript de vite-tsconfig-paths ya corresponde a herramientas existentes. No se conectó un broker real.
+
+### Avance #259
+
+Migración aditiva y campos de reserva/reintento implementados; selección con un statement SQL parametrizado y SKIP LOCKED, publicación fuera de SQL y marcado protegido por token y caducidad. Trabajador opcional en segundo plano, sin modificar negocio ni evento. Cuatro suites focalizadas y 49 pruebas correctas; build, lint, tipos y esquema correctos. Dos avisos previos de lint. La primera prueba de inyección detectó que el módulo de Prisma necesitaba sustituir también DbSyncService en el doble; corregido sin conectar una base. Migración real pendiente del verificador aislado.
 
 ## Confirmación de implementación
 
