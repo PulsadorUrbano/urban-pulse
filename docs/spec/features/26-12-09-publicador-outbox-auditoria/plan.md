@@ -7,7 +7,7 @@
 - Herramientas: NestJS 12, Prisma 7.10.1, TypeScript estricto/ESM, Vitest 4, pnpm 10.34.8 y RabbitMQ 4; añadir amqplib y tipos después de aprobar el diseño.
 - Especificación: [spec.md](spec.md).
 - Rama: `feature/publicador-outbox-auditoria`, desde `a7a36a9` de `feature/outbox-auditoria`.
-- Estado: spec/plan aprobados por Artina el 2026-12-09; implementación en curso.
+- Estado: spec/plan aprobados por Artina; implementado y verificado el 2026-12-09 para #257 y #258–#261.
 
 ## Restricciones y dependencias
 
@@ -108,16 +108,16 @@ Commit previsto: `test: verificar fallos y recuperación del publicador rabbitmq
 
 **Criterios:** 1–8 del spec.
 
-- [ ] Crear proyecto Compose de prueba con PostGIS, RabbitMQ, puertos dinámicos y almacenamiento independiente; base nueva por ejecución. Conservar volúmenes al terminar.
-- [ ] Probar migración sobre filas pendientes previas y reaplicación sin alterar sus eventos.
-- [ ] Ejecutar dos trabajadores reales y verificar reservas, marcado y contenido recibido.
-- [ ] Verificar arranque sin broker y escritura de negocio/outbox con servicios reales; recuperar al volver el broker.
-- [ ] Quitar binding de prueba: demostrar return seguido de ack, fila pendiente y recuperación con binding restaurado.
-- [ ] Ocultar confirmación recibida con punto controlado de prueba; demostrar pendiente y posterior entrega del mismo UUID/cuerpo. Distinguir esta simulación de una pérdida real de red.
-- [ ] Probar cierre de canal en vuelo, caída de trabajador/reserva y fallo SQL tras aceptación, con recuperación y posible duplicado.
-- [ ] Reiniciar broker y verificar persistencia de un mensaje confirmado aún no consumido.
-- [ ] Ejecutar comprobaciones finales y documentar qué ejecutó el asistente y qué ejecutó Artina. Si Docker sigue bloqueado, proporcionar el comando concreto y mantener pendiente la evidencia necesaria.
-- [ ] Cerrar criterios, revisar cambios frente a a7a36a9 y preparar título/descripción detallada de PR hacia dev, sin push/PR.
+- [x] Crear proyecto Compose de prueba con PostGIS, RabbitMQ, puertos dinámicos y almacenamiento independiente; base nueva por ejecución. Conservar volúmenes al terminar.
+- [x] Probar migración sobre filas pendientes previas y reaplicación sin alterar sus eventos.
+- [x] Ejecutar dos trabajadores reales y verificar reservas, marcado y contenido recibido.
+- [x] Verificar arranque sin broker y escritura de negocio/outbox con servicios reales; recuperar al volver el broker.
+- [x] Quitar binding de prueba: demostrar return seguido de ack, fila pendiente y recuperación con binding restaurado.
+- [x] Ocultar confirmación recibida con punto controlado de prueba; demostrar pendiente y posterior entrega del mismo UUID/cuerpo. Distinguir esta simulación de una pérdida real de red.
+- [x] Probar cierre de canal en vuelo, caída de trabajador/reserva y fallo SQL tras aceptación, con recuperación y posible duplicado.
+- [x] Reiniciar broker y verificar persistencia de un mensaje confirmado aún no consumido.
+- [x] Ejecutar comprobaciones finales y documentar qué ejecutó el asistente y qué ejecutó Artina. Si Docker sigue bloqueado, proporcionar el comando concreto y mantener pendiente la evidencia necesaria.
+- [x] Cerrar criterios, revisar cambios frente a a7a36a9 y preparar título/descripción detallada de PR hacia dev, sin push/PR.
 
 ## Comprobaciones y resultados
 
@@ -131,14 +131,15 @@ Los comandos del backend parten de backend/. Usar `npx --yes pnpm@10.34.8` en lu
 | Herramientas | node --version y npm --version | Node 24.14.0, npm 11.9.0; pnpm no está en PATH |
 | pnpm alternativo | npx --yes pnpm@10.34.8 --version | Bloqueado: ENOTFOUND al resolver registry.npmjs.org; no se instalaron dependencias |
 | Docker | docker version --format '{{.Server.Version}}' | Motor inaccesible: no existe la tubería dockerDesktopLinuxEngine en esta ejecución |
-| Baseline | pnpm test / run build / run lint | Pendiente tras aprobación; las 511 pruebas anteriores no cuentan como ejecución nueva |
-| Unitarias finales | pnpm test | Pendiente |
-| Compilación | pnpm run build | Pendiente |
-| Lint | pnpm run lint | Pendiente; comparar avisos con baseline |
-| Tipos | pnpm exec tsc --noEmit | Pendiente |
-| Prisma | pnpm exec prisma validate --config prisma7.config.ts | Pendiente |
-| Compose | Validación con/sin perfil audit y Compose de prueba | Pendiente |
-| Verificador real | npm run verify:publicador | Pendiente de implementación y motor accesible; no ejecutado por Artina todavía |
+| Baseline | npm test / run build / run lint | Nueva ejecución del asistente: 36 suites/511 pruebas; build y lint correctos con dos avisos heredados |
+| Unitarias finales | npm test | 38 suites/549 pruebas correctas, ejecutadas por el asistente tras #260 |
+| Compilación | npm run build | Correcta, ejecutada por el asistente; Artina también compila en verify:publicador |
+| Lint | npm run lint | Sin errores; mismos avisos de dev-seed y spread de AuthService |
+| Tipos | node node_modules/typescript/bin/tsc --noEmit | Correctos, ejecutados por el asistente |
+| Prisma | node node_modules/prisma/build/index.js validate --config prisma7.config.ts | Esquema válido, ejecutado por el asistente |
+| Compose | config --quiet raíz con/sin perfil audit usando .env.example; config del Compose de prueba | Correctos; no se inició la infraestructura habitual |
+| Cliente AMQP real | Servidor TCP efímero local que acepta pero bloquea el handshake | Cancelación de apertura y salida en menos de 6,5 segundos correctas, sin RabbitMQ real; ejecutado por el asistente |
+| Verificador real | npm run verify:publicador | Correcto en el cuarto recorrido de Artina: todos los casos pasan; tres repeticiones comprobadas contra su original. Base publicador_555562c4ebe146ab851f9fd92a61fbc7 |
 | Documentos | Rutas/enlaces, marcadores y git diff --check | Enlaces locales y ausencia de marcadores comprobados; diff y espacios comprobados antes de entregar para revisión |
 
 ### Avance #258
@@ -155,11 +156,44 @@ Migración aditiva y campos de reserva/reintento implementados; selección con u
 
 Espera exponencial de 1–60 segundos con variación acotada; contador saturado y próxima fecha persistidos al reservar, con margen de reserva más espera para recuperación tras caída. Fallo confirmado aplaza desde el reloj SQL y solo libera su propio token vigente. Reconexión con espera creciente, avance entre filas y cierre acotado, incluido SQL bloqueado. Cuatro suites/54 pruebas correctas; build y lint correctos con dos avisos heredados. Recuperación real y duplicados pendientes del verificador de #261.
 
+### Avance #261
+
+Verificador reproducible preparado, con importaciones reales, sintaxis y Compose válidos. Proyecto/base nuevos por ejecución y volúmenes conservados. Migración anterior y pendiente previo; broker persistente, dos trabajadores, token obsoleto, return, espera persistida, arranque Nest sin broker y escritura real, confirmación ocultada al trabajador, corte de conexión en vuelo, caducidad real de reserva, fallo SQL tras enviar y contador saturado. El verificador anterior verify:outbox se adapta para aplazar también la migración dependiente hasta que exista la tabla.
+
+Primer intento del asistente bloqueado al acceder al motor Docker. Primer recorrido de Artina: proyecto urbanpulse-publicador-92775aceca, base publicador_92775aceca1a4e7a94903df60845faa6. Las 12 migraciones previas, la migración nueva y la reaplicación pasan; se conserva el evento previo y el primer envío se confirma y marca. Tras reiniciar RabbitMQ, Docker reasigna el puerto dinámico y la inspección del broker falla con ECONNREFUSED sobre el anterior. Esta ejecución no acredita persistencia tras reinicio ni los casos posteriores. Se corrige el script para consultar el puerto actual y esperar disponibilidad local tras cada arranque. Contenedores retirados, volúmenes conservados; repetición solicitada a Artina.
+
+Segundo recorrido de Artina: proyecto urbanpulse-publicador-fa1a5fee3f, base publicador_fa1a5fee3fa54eb5a73cf4ecb7bfa2e5. Migración/reaplicación, conservación del mensaje tras reiniciar broker y coordinación de dos trabajadores sobre ocho eventos correctas. El siguiente caso accedía a una reserva null al asumir elegibilidad inmediata de una fixture recién creada. Se fija una fecha vencida explícita para las fixtures que deben ser elegibles, se comprueban las reservas antes de usarlas y se calculan esperas con el reloj SQL para evitar dependencia del reloj anfitrión. No se altera el publicador ni el productor transaccional. Tercer recorrido solicitado.
+
+Tercer recorrido de Artina: proyecto urbanpulse-publicador-9f30a14002, base publicador_9f30a14002c24497908ac8d14d338597. También pasan token obsoleto y dos fallos sin destino con espera persistida y recuperación. Arranque Nest sin broker, alta real de incidencia/outbox y publicación posterior llegan a ejecutarse; la inspección posterior encuentra un mensaje anterior en vez del esperado. El verificador asumía una entrega sin repeticiones entre esos casos. Se corrige para validar cada UUID y cuerpo contra el original guardado, reconocer reentregas de filas ya publicadas, registrarlas y seguir buscando el evento esperado. Se siguen rechazando mensajes desconocidos, alterados o pendientes ajenos sin resolver. No se cambia el publicador ni se promete exactamente una vez. Cuarto recorrido solicitado.
+
+Tras abrir Docker Desktop, el motor existe pero el acceso desde el asistente sigue bloqueado por Access is denied sobre dockerDesktopLinuxEngine. Las pruebas reales de PostgreSQL/RabbitMQ se atribuyen a las ejecuciones de Artina.
+
+### Resultado real de #261
+
+Cuarto recorrido completo ejecutado por Artina el 2026-12-09, proyecto urbanpulse-publicador-555562c4eb, base publicador_555562c4ebe146ab851f9fd92a61fbc7. Migración/reaplicación con pendiente previo, persistencia tras reiniciar broker, ocho eventos con dos trabajadores, token obsoleto, dos fallos sin destino y recuperación, arranque Nest y alta real sin broker, confirmación real ocultada al trabajador y duplicado idéntico, cierre real de socket en vuelo, recuperación de reserva tras caducidad real, trigger SQL que falla después de enviar y posterior duplicado idéntico, y contador saturado: todos correctos. Se comprobaron tres repeticiones contra sus originales y finalizaron cero pendientes sin resolver. Contenedores/red retirados, volúmenes conservados. La ejecución incluye build correcto desde la terminal de Artina.
+
+Los tres recorridos previos identificaron errores de suposiciones del verificador, corregidos antes de cerrar #261. No se consideran pasados sus casos posteriores al punto de fallo. El código de producción de #258–#260 permaneció sin cambios durante esas correcciones.
+
 ## Confirmación de implementación
 
-- Estado final: pendiente; solo spec y plan preparados para revisión.
+- Estado final: implementado y verificado para el alcance aprobado.
 - Fecha de revisión: 2026-12-09.
-- Resultado entregado: propuesta de diseño y ejecución; no hay código ni migración de #257 implementados.
-- Criterios 1–8: pendientes de implementación y evidencia.
+- Resultado entregado: transporte RabbitMQ, publicador con reservas, migración aditiva, reintentos persistentes, pruebas unitarias, verificador aislado y documentación operativa.
+- Comprobaciones del asistente: 38 suites/549 pruebas; build, lint, tipos y esquema correctos. Lint conserva dos avisos heredados. Compose raíz con/sin perfil audit y Compose de prueba, enlaces, sintaxis de verificadores y diff correctos. Cliente AMQP real con handshake bloqueado cancelado dentro del límite previsto.
+- Comprobaciones de Artina: instalación pnpm de amqplib/tipos y recorrido completo real de #261, diferenciado de los intentos parciales anteriores. No se atribuye al asistente la ejecución Docker.
+
+| Criterio del spec | Evidencia concreta | Resultado |
+| --- | --- | --- |
+| 1. Independencia del broker | Unitarias de activación y bootstrap; contexto Nest y alta real de incidencia/outbox con broker detenido | Cumplido |
+| 2. Durabilidad e identidad | Mensaje confirmado conservado tras reiniciar RabbitMQ; JSON, UUID, versión, fecha y correlación originales comprobados en reenvíos | Cumplido |
+| 3. Coordinación y propiedad | Dos trabajadores reales sobre ocho eventos, reservas distintas y token obsoleto rechazado; statement SQL termina antes del transporte | Cumplido |
+| 4. Confirmación y enrutamiento | Return real conserva pendiente; unitarias return+ack, nack y timeout; confirmación ocultada y corte real de socket en vuelo | Cumplido |
+| 5. Fallos entre broker y SQL | Trigger de marcado fallido tras aceptación, recuperación con cuerpo idéntico; reserva abandonada recuperada tras caducidad real | Cumplido |
+| 6. Reintentos sin descarte | Dos esperas crecientes persistidas, trabajador nuevo respeta fecha; tope unitario y contador saturado real sin impedir el envío | Cumplido |
+| 7. Migración y compatibilidad | Pendiente previo conservado y reaplicación sin cambios; DDL solo modifica outbox; regresión e identidad/autorización preservadas | Cumplido |
+| 8. Cierre y documentación | Unitarias de cierre durante conexión/envío/SQL bloqueado; contexto Nest y script terminan; configuración y guías actualizadas | Cumplido |
+
 - Decisiones y desviaciones: alcance incluye configuración compartida, por lo que ambos documentos están en la raíz. No se divide ninguna subissue por ahora.
-- Limitaciones: fetch de terminal bloqueado y motor Docker inaccesible. Los resultados de la issue anterior son contexto, no evidencia nueva. Consumidor, consultas y dashboard permanecen fuera del alcance.
+- Límites de la evidencia: la pérdida de confirmación se simula ocultando al trabajador una confirmación recibida realmente, sin partición de red. La recuperación de trabajador se prueba con una instancia nueva y reserva abandonada, sin matar un proceso de producción. En token obsoleto y fallo SQL se adelantan solo los tiempos de la fila aislada; el caso de reserva abandonada sí espera su caducidad real. No se ejecutan HTTP e2e, AWS, consumidor ni pruebas de carga/alta disponibilidad. verify:outbox se adapta y comprueba por sintaxis/revisión; no se repite su recorrido real de #251 en esta entrega.
+- Commits: #258 `3226680`, #259 `8fe8161`, #260 `216ca96`; #261 en el commit que incluye este cierre. No se hizo push ni se abrió PR.
+- Dependencias reconsultadas al cierre: #292 y #293 siguen abiertas/no integradas, con dev en `9fbbc59` y puntas `0b0a785`/`a7a36a9`. Integrar #246, después #251 y finalmente #257. Revisar la base si se usa squash.

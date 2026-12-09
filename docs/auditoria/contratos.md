@@ -1,8 +1,8 @@
 # Contratos de auditoría
 
 - Responsable: Artina (`artina09`), con asistencia de Codex.
-- Fecha de revisión: 2026-12-08.
-- Estado: contrato definido en #247; productor, consumidor y consultas pendientes de implementar. Ninguna ruta de auditoría de este documento está disponible todavía.
+- Fecha de revisión: 2026-12-09.
+- Estado: contrato definido en #247; productor transaccional implementado en #251 y publicador verificado en #257. Consumidor y consultas pendientes de implementar. Ninguna ruta de auditoría de este documento está disponible todavía.
 - Referencias: [issue #246](https://github.com/PulsadorUrbano/urban-pulse/issues/246), [spec](../spec/features/08-12-26-infraestructura-auditoria/spec.md), [plan](../spec/features/08-12-26-infraestructura-auditoria/plan.md), [diseño](../disenyo/disenyo.md) y [ADR 0011](../adr/0011-microservicio-auditoria.md).
 - Base revisada: `dev` en `9fbbc59`.
 

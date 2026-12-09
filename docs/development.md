@@ -84,6 +84,8 @@ Para combinar una aplicación local con un servicio en contenedor, utiliza una d
 
 ## Comprobaciones
 
+El publicador del backend se verifica desde `backend/` mediante `npm run verify:publicador`. Usa PostGIS/RabbitMQ, proyecto y base nuevos, puertos dinámicos y volúmenes separados que se conservan. Comprueba reservas concurrentes, publicación persistente, broker caído, mensajes sin destino y recuperación con posibles duplicados. El consumidor de producción corresponde a #262. Para activar/desactivar y configurar el publicador, consulta el [README del backend](../backend/README.md#publicación-de-auditoría); resultados en el [plan de #257](spec/features/26-12-09-publicador-outbox-auditoria/plan.md).
+
 Para auditoría, utiliza los comandos de su [README](../audit-service/README.md). La infraestructura se comprueba desde `audit-service/` con `npm run verify:infra` (equivalente a `pnpm run verify:infra`): construye las imágenes en un proyecto Compose de prueba separado, comprueba migración/reaplicación, duplicados, solo adición, salud y recuperación tras caída de la base, y persistencia de configuración del broker tras reinicio. No prueba todavía el flujo completo de eventos.
 
 La prueba usa el proyecto `urbanpulse-audit-verificacion` y los puertos locales 43190, 54330, 56730 y 15673. Requiere Docker Desktop disponible desde la terminal. Al finalizar retira los contenedores/red del proyecto de prueba y conserva sus volúmenes para poder inspeccionarlos. No utiliza los volúmenes de la aplicación ni modifica archivos `.env`.
