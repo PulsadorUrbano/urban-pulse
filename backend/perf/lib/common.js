@@ -23,6 +23,12 @@ export const ENDPOINTS = [
     path: '/incidents/assignment-options',
     requiereToken: true,
   },
+  {
+    id: 'incident_map',
+    method: 'GET',
+    path: '/incidents/map?bbox=-4.5,36.6,-4.3,36.8&zoom=12&limit=100',
+    requiereToken: true,
+  },
   { id: 'auth_me', method: 'GET', path: '/auth/me', requiereToken: true },
   ...(INCIDENT_ID
     ? [

@@ -27,6 +27,7 @@
     "perf:baseline": "k6 run perf/baseline.js",
     "perf:stress": "k6 run perf/stress.js",
     "perf:scale": "k6 run perf/scale.js",
+    "perf:routes": "k6 run perf/routes.js",
     "seed:incidencias": "prisma db execute --config prisma7.config.ts --file prisma/seed/incidencias-masivas.sql",
     "seed:incidencias:ampliacion": "prisma db execute --config prisma7.config.ts --file prisma/seed/incidencias-masivas-ampliacion.sql",
     "seed:fotos": "node prisma/seed/fotos-incidencias.mjs"

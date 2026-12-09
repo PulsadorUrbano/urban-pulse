@@ -10,11 +10,13 @@ Se necesita k6 instalado y disponible en `PATH`. Desde `backend/`, ejecutar:
 pnpm run perf:baseline
 ```
 
+Para elegir interactivamente entre línea base, estrés, escalabilidad y comprobación puntual de rutas, ejecutar `./perf/k6.sh`. La opción `all` ejecuta las tres pruebas de carga con `MODE=map` en estrés, evitando escrituras y permitiendo compartir el JWT administrativo con la prueba de escala. El backend debe estar ya iniciado; el lanzador no lo arranca. Revisa las variables necesarias en `backend/.env`, avisa si faltan y solicita confirmación antes de seguir. Si una prueba requiere JWT, indica la URL de Swagger (`POST /auth/login`, campo `accessToken`) y recibe el token sin mostrarlo. El JWT debe tener el rol adecuado para la prueba. Si se decide guardar los resultados, quedan en `perf/resultados/`, ignorado por Git; cada archivo lleva fecha, nombre y extensión `.txt` (los informes JSON conservan su contenido bajo esa extensión).
+
 Por defecto apunta a `http://localhost:3000`, usa 10 VUs durante 120 segundos por endpoint y deja 10 segundos entre escenarios. La prueba completa tarda varios minutos. Los informes se escriben en el directorio de ejecución como `baseline_resultados.md` y `baseline_raw.json`.
 
 ## Endpoints
 
-El catálogo compartido por ambos scripts incluye:
+El catálogo de rutas de lectura compartido por `baseline.js` y `routes.js` incluye:
 
 | Identificador | Ruta | Requisitos |
 |---|---|---|
@@ -22,11 +24,12 @@ El catálogo compartido por ambos scripts incluye:
 | `categories` | `GET /categories` | PostgreSQL disponible. |
 | `incidents` | `GET /incidents?limit=10` | JWT de `admin`/`administrative`; para un ciudadano, configura su `CIVIC_ID` propio. |
 | `assignment_options` | `GET /incidents/assignment-options` | JWT de `admin`, `administrative` o `department`. |
+| `incident_map` | `GET /incidents/map?bbox=...&zoom=12&limit=100` | JWT con ámbito activo; PostgreSQL/PostGIS disponibles. |
 | `auth_me` | `GET /auth/me` | JWT vigente de un usuario existente. |
 | `incident_detail` | `GET /incidents/:id` | JWT y `INCIDENT_ID` accesible para ese usuario. |
 | `incident_assignments` | `GET /incidents/:id/assignments` | JWT, `INCIDENT_ID` accesible y rol operador. |
 
-Los dos últimos se incluyen únicamente al definir `INCIDENT_ID`. Los endpoints que consultan datos requieren PostgreSQL disponible.
+`incident_detail` e `incident_assignments` se incluyen únicamente al definir `INCIDENT_ID`. La línea base cubre los GET de lectura; `routes.js` añade una comprobación puntual de cada ruta activa, incluidos POST y PATCH.
 
 Se pueden seleccionar uno o varios identificadores separados por comas con `ENDPOINTS`. Por ejemplo, para una comprobación breve solo de salud:
 
@@ -38,11 +41,27 @@ Para el resto de escenarios, configura `TOKEN` y, si seleccionas `incident_detai
 
 Los endpoints protegidos requieren `TOKEN`. Para el escenario específico de creación concurrente y lectura, consulta la siguiente sección.
 
+## Comprobación puntual de rutas
+
+`routes.js` realiza exactamente una petición por ejecución. Usa `ROUTE` con cualquiera de los identificadores del catálogo de lectura o estos identificadores de escritura:
+
+| Ruta | Identificador | Configuración adicional |
+|---|---|---|
+| `POST /auth/register` | `auth_register` | `REGISTER_PASSWORD`; genera usuario/email únicos y deja la cuenta creada. |
+| `POST /auth/login` | `auth_login` | `LOGIN_USERNAME`, `LOGIN_PASSWORD`. |
+| `POST /incidents` | `incident_create` | JWT de ciudadano; la incidencia queda persistida. También está en `stress.js`. |
+| `POST /incidents/:id/images` | `incident_images` | `INCIDENT_ID`, `PHOTO_PATH`, ciudadano propietario y S3. |
+| `PATCH /incidents/:id/status` | `incident_status` | `INCIDENT_ID`, `STATUS`, transición permitida y rol correspondiente. |
+| `PATCH /incidents/:id/priority` | `incident_priority` | `INCIDENT_ID`, admin/administrative e incidencia `validated`. |
+| `PATCH /incidents/:id/assignment` | `incident_assignment` | `INCIDENT_ID`, `DEPARTMENT_ID`, `TEAM_ID` válidos y rol autorizado. |
+
+Ejemplo no mutante: `ROUTE=incident_map TOKEN='<jwt>' pnpm run perf:routes`. Para usar el menú, `./perf/k6.sh` ofrece la opción 4, pide los datos necesarios y solicita confirmación antes de POST/PATCH que persisten cambios. Si se ejecutan directamente, las rutas mutantes requieren `ALLOW_MUTATIONS=true`. Las mutaciones no se revierten automáticamente. `POST /auth/token` está retirado y no forma parte del catálogo activo.
+
 ## Pico concurrente de creación y consultas
 
 `stress.js` admite `MODE=create`, `MODE=map` o `MODE=mixed` (predeterminado). Usa `POST /incidents` para las altas con un cuerpo válido para el backend actual. El JWT debe pertenecer a un ciudadano activo; en modo mixto, configura también `CIVIC_ID` con el ID propio de ese ciudadano para autorizar la consulta.
 
-El backend actual no implementa `GET /incidents/map` ni devuelve coordenadas en el listado. Por eso `map` consulta `GET /incidents?limit=100` como aproximación de lectura, no como benchmark de un mapa geoespacial. `MAP_PATH` permite sustituir esa ruta cuando exista un endpoint de mapa real. El listado exige JWT y, si el token es de ciudadano, `CIVIC_ID` propio.
+`MODE=map` mide por defecto `GET /incidents?limit=100` como lectura concurrente. El endpoint geoespacial real se mide en `baseline.js`/`routes.js`; si se desea que `stress.js` lo use como lectura, define `MAP_PATH` con una consulta válida de `/incidents/map`. La lectura del listado exige JWT y, si el token es de ciudadano, `CIVIC_ID` propio.
 
 ```sh
 BASE_URL=http://localhost:3000 TOKEN='<jwt-ciudadano>' CIVIC_ID='<uuid-propio>' MODE=mixed pnpm run perf:stress
