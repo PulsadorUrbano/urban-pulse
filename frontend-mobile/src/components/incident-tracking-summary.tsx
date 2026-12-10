@@ -1,12 +1,13 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { View } from 'react-native';
 
+import { Card } from '@/components/card';
 import { STATUS_LABELS } from '@/components/incident-status-badge';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { INCIDENT_TRACKING_MESSAGES } from '@/constants/incident-tracking-messages';
 import { IncidentStatusColors } from '@/constants/theme';
 import type { IncidentStatus } from '@/types/incident';
+import { toTintColor } from '@/utils/color';
 import { getIncidentTrackingProgress } from '@/utils/incident-tracking';
 
 type MaterialIconName = React.ComponentProps<typeof MaterialIcons>['name'];
@@ -36,12 +37,11 @@ export function IncidentTrackingSummary({ status }: IncidentTrackingSummaryProps
   const progressPercentage = Math.round((currentStepNumber / totalSteps) * 100);
 
   return (
-    <ThemedView
-      type="backgroundElement"
+    <Card
       testID="incident-tracking-summary"
       accessible
       accessibilityLabel={`Estado actual: ${statusLabel}, paso ${currentStepNumber} de ${totalSteps}`}
-      className="items-center gap-3 rounded-2xl p-5">
+      className="items-center gap-3">
       {/* El color del círculo depende del estado, por eso va en style */}
       <View
         testID="incident-tracking-summary-icon"
@@ -64,7 +64,7 @@ export function IncidentTrackingSummary({ status }: IncidentTrackingSummaryProps
       <ThemedText type="smallBold" testID="incident-tracking-summary-step">
         {`Paso ${currentStepNumber} de ${totalSteps}`}
       </ThemedText>
-      <View className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
+      <View className="h-2 w-full overflow-hidden rounded-full bg-element">
         {/* Ancho porcentual y color dinámicos: único uso de style necesario */}
         <View
           testID="incident-tracking-summary-progress-fill"
@@ -74,15 +74,19 @@ export function IncidentTrackingSummary({ status }: IncidentTrackingSummaryProps
       </View>
 
       {status === 'reopened' ? (
+        // Fondo clarito y texto del color de «reabierta»: colores dinámicos en `style`
         <View
           testID="incident-tracking-summary-reopened-notice"
-          className="w-full rounded-xl px-3 py-2"
-          style={{ backgroundColor: IncidentStatusColors.reopened }}>
-          <ThemedText type="smallBold" className="text-center" style={{ color: '#ffffff' }}>
+          className="w-full rounded-control px-3 py-2"
+          style={{ backgroundColor: toTintColor(IncidentStatusColors.reopened) }}>
+          <ThemedText
+            type="smallBold"
+            className="text-center"
+            style={{ color: IncidentStatusColors.reopened }}>
             Tu incidencia se ha reabierto
           </ThemedText>
         </View>
       ) : null}
-    </ThemedView>
+    </Card>
   );
 }

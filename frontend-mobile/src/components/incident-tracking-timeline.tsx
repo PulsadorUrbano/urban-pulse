@@ -15,7 +15,10 @@ export interface IncidentTrackingTimelineProps {
   createdAt: string;
 }
 
-const PENDING_COLOR = '#B0B4BA';
+// Clases del tema para lo pendiente (anillo y segmento): se adaptan al modo oscuro.
+export const PENDING_RING_CLASS = 'border-muted/40';
+export const PENDING_SEGMENT_CLASS = 'bg-muted/40';
+// Icono sobre el círculo de color del estado: siempre blanco.
 const WHITE = '#ffffff';
 
 const STATE_ACCESSIBILITY_LABELS: Record<IncidentTrackingStepState, string> = {
@@ -46,7 +49,10 @@ function StepIndicator({ state, color }: StepIndicatorProps) {
   if (state === 'pending') {
     return (
       <View className="h-7 w-7 items-center justify-center">
-        <View className="h-4 w-4 rounded-full border-2" style={{ borderColor: PENDING_COLOR }} />
+        <View
+          testID="incident-tracking-pending-ring"
+          className={`h-4 w-4 rounded-full border-2 ${PENDING_RING_CLASS}`}
+        />
       </View>
     );
   }
@@ -78,8 +84,8 @@ export function IncidentTrackingTimeline({ status, createdAt }: IncidentTracking
         const nextStep = steps[index + 1];
         const isLastStep = nextStep === undefined;
         const isPending = step.state === 'pending';
-        // El segmento se colorea si el paso siguiente ya se alcanzó
-        const segmentColor = nextStep && nextStep.state !== 'pending' ? stepColor : PENDING_COLOR;
+        // El segmento se colorea si el paso siguiente ya se alcanzó; si no, gris del tema
+        const isSegmentReached = nextStep !== undefined && nextStep.state !== 'pending';
 
         return (
           <View
@@ -93,8 +99,8 @@ export function IncidentTrackingTimeline({ status, createdAt }: IncidentTracking
               {isLastStep ? null : (
                 <View
                   testID={`incident-tracking-segment-${step.status}`}
-                  className="w-0.5 flex-1"
-                  style={{ backgroundColor: segmentColor }}
+                  className={`w-0.5 flex-1${isSegmentReached ? '' : ` ${PENDING_SEGMENT_CLASS}`}`}
+                  style={isSegmentReached ? { backgroundColor: stepColor } : undefined}
                 />
               )}
             </View>
@@ -102,8 +108,7 @@ export function IncidentTrackingTimeline({ status, createdAt }: IncidentTracking
             <View className={`flex-1 gap-1 ${isLastStep ? '' : 'pb-5'}`}>
               <ThemedText
                 type={step.state === 'current' ? 'smallBold' : 'small'}
-                themeColor={isPending ? 'textSecondary' : undefined}
-                className={step.state === 'current' ? 'font-bold' : ''}>
+                themeColor={isPending ? 'textSecondary' : undefined}>
                 {stepLabel}
               </ThemedText>
               <ThemedText type="small" themeColor="textSecondary">

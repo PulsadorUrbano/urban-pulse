@@ -1,34 +1,38 @@
 /**
- * A continuación se muestran los colores que se usan en la app. Los colores están definidos para el modo claro y el modo oscuro.
- * Los estilos de la app se aplican con NativeWind (`className`); estos tokens se usan donde hace falta un valor en JS (p. ej. `style` dinámico).
+ * Colores de la app para modo claro y oscuro.
+ * La paleta vive en `palette.js` (única fuente de verdad) y se aplica con clases de NativeWind
+ * (`bg-surface`, `text-muted`…). Estos valores en JS son solo para props que no admiten
+ * `className` (p. ej. colores de las pestañas nativas o de `ActivityIndicator`).
  */
 
 import '@/global.css';
 
 import { Platform } from 'react-native';
 
+import { palette } from '@/constants/palette';
 import { type IncidentStatus } from '@/types/incident';
 import { type PasswordStrengthLevel } from '@/utils/password-strength';
 
+// Construye los colores de un esquema conservando las claves que ya usaba la app.
+function buildSchemeColors(scheme: 'light' | 'dark') {
+  const schemeColors = palette[scheme];
+  return {
+    text: schemeColors.foreground,
+    background: schemeColors.background,
+    backgroundElement: schemeColors.element,
+    backgroundSelected: schemeColors.selected,
+    textSecondary: schemeColors.muted,
+    error: schemeColors.danger,
+    surface: schemeColors.surface,
+    border: schemeColors.border,
+    brand: schemeColors.brand,
+    brandForeground: schemeColors['brand-foreground'],
+  };
+}
+
 export const Colors = {
-  light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-    // Color de error: fijo, no depende del tema claro/oscuro
-    error: '#d92d20',
-  },
-  dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-    // Mismo valor que en claro: el color de error no distingue tema
-    error: '#d92d20',
-  },
+  light: buildSchemeColors('light'),
+  dark: buildSchemeColors('dark'),
 } as const;
 
 // Paleta fija por estado de incidencia (no depende del tema claro/oscuro).

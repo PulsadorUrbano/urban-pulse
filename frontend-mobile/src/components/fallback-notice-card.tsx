@@ -1,3 +1,4 @@
+import { Card } from '@/components/card';
 import { PrimaryButton } from '@/components/primary-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -15,13 +16,12 @@ export interface FallbackNoticeCardProps {
 export function FallbackNoticeCard({ message, buttonLabel, onPress }: FallbackNoticeCardProps) {
   return (
     <ThemedView className="flex-1 items-center justify-center gap-4 px-6">
-      <ThemedView type="backgroundElement" className="rounded-2xl px-4 py-2">
+      <Card className="w-full gap-4">
         <ThemedText type="small" themeColor="error" className="text-center">
           {message}
         </ThemedText>
-      </ThemedView>
-      {/* Botón primario con fondo/texto de Colors.light, fijo en ambos temas */}
-      <PrimaryButton label={buttonLabel} onPress={onPress} />
+        <PrimaryButton label={buttonLabel} onPress={onPress} />
+      </Card>
     </ThemedView>
   );
 }

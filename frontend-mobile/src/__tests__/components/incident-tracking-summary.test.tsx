@@ -6,6 +6,7 @@ import { IncidentTrackingSummary } from '@/components/incident-tracking-summary'
 import { INCIDENT_TRACKING_MESSAGES } from '@/constants/incident-tracking-messages';
 import { IncidentStatusColors } from '@/constants/theme';
 import { type IncidentStatus } from '@/types/incident';
+import { toTintColor } from '@/utils/color';
 
 const ALL_INCIDENT_STATUSES: IncidentStatus[] = [
   'reported',
@@ -113,4 +114,28 @@ describe('IncidentTrackingSummary', () => {
       );
     },
   );
+
+  it('el aviso de reapertura usa el color de «reabierta» en clarito de fondo y en el texto', async () => {
+    await render(<IncidentTrackingSummary status="reopened" />);
+
+    expect(screen.getByTestId('incident-tracking-summary-reopened-notice')).toHaveStyle({
+      backgroundColor: toTintColor(IncidentStatusColors.reopened),
+    });
+    expect(screen.getByText(REOPENED_NOTICE_TEXT)).toHaveStyle({
+      color: IncidentStatusColors.reopened,
+    });
+  });
+
+  it('se muestra como tarjeta y el fondo de la barra usa el token del tema', async () => {
+    await render(<IncidentTrackingSummary status="validated" />);
+
+    expect(screen.getByTestId('incident-tracking-summary')).toHaveProp(
+      'className',
+      expect.stringContaining('bg-surface'),
+    );
+    expect(screen.getByTestId('incident-tracking-summary-progress-fill').parent).toHaveProp(
+      'className',
+      expect.stringContaining('bg-element'),
+    );
+  });
 });

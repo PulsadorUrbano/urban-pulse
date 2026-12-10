@@ -1,93 +1,141 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { SlideInDown } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import Animated, { LinearTransition, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 
+import { CategoryFrame } from '@/components/category-frame';
 import { IncidentPhotoViewer } from '@/components/incident-photo-viewer';
-import { IncidentStatusBadge } from '@/components/incident-status-badge';
+import { IncidentStatusText } from '@/components/incident-status-badge';
+import { InlineNotice } from '@/components/inline-notice';
 import { PrimaryButton } from '@/components/primary-button';
+import { SheetCloseButton } from '@/components/sheet-close-button';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { useTheme } from '@/hooks/use-theme';
 import type { MapIncident, MapIncidentDetailState } from '@/types/incident-map';
+import { getCategoryColor } from '@/utils/map/category-colors';
+import { formatRelativeIncidentDate } from '@/utils/relative-date';
 
 export interface IncidentMapSheetProps {
   incident: MapIncident | null;
   // Estado de carga del detalle (fotos) de la incidencia seleccionada.
   detail: MapIncidentDetailState;
   onClose: () => void;
-  // Separación inferior opcional (p. ej. la altura de la tab bar).
+  // Separación inferior: la tarjeta flota por encima de la tab bar.
   bottomOffset?: number;
+  // Retraso de la entrada (ms): al venir de la lista, espera a que esta termine de bajar.
+  enterDelayMs?: number;
 }
 
-// Bottom sheet absoluto sobre el mapa con el resumen de la incidencia seleccionada.
+// Alto de la zona superior de la ficha (foto, carga o cabecera de categoría).
+const MEDIA_HEIGHT = 170;
+const SHEET_SIDE_MARGIN = 12;
+const SHEET_RESIZE_DURATION_MS = 220;
+
+// Ficha flotante sobre el mapa con el resumen de la incidencia seleccionada. El
+// borde y el badge superior llevan el color de su categoría.
 export function IncidentMapSheet({
   incident,
   detail,
   onClose,
   bottomOffset = 0,
+  enterDelayMs = 0,
 }: IncidentMapSheetProps) {
-  const insets = useSafeAreaInsets();
   const theme = useTheme();
 
   if (incident === null) return null;
 
+  const hasImages = !detail.isLoading && !detail.errorMessage && detail.images.length > 0;
+  const relativeDate = formatRelativeIncidentDate(incident.createdAt);
+
+  // Zona superior: el título, estado y categoría no esperan al detalle; solo esta zona.
+  const renderMedia = () => {
+    if (detail.isLoading) {
+      return (
+        <View
+          className="items-center justify-center rounded-control bg-element"
+          style={{ height: MEDIA_HEIGHT }}>
+          <ActivityIndicator accessibilityLabel="Cargando fotos" color={theme.brand} />
+        </View>
+      );
+    }
+    if (detail.errorMessage) {
+      return (
+        <InlineNotice message={detail.errorMessage}>
+          <PrimaryButton label="Reintentar" variant="secondary" onPress={detail.retry} />
+        </InlineNotice>
+      );
+    }
+    if (hasImages) {
+      return <IncidentPhotoViewer images={detail.images} height={MEDIA_HEIGHT} />;
+    }
+    // Sin fotos: recuadro neutro con «Sin imágenes» (la categoría ya va en el badge)
+    return (
+      <View
+        testID="incident-map-sheet-no-images"
+        className="flex-row items-center justify-center gap-2 rounded-control bg-element py-8">
+        {/* Icono decorativo: el texto ya explica que no hay imágenes. Su color es una prop */}
+        <MaterialIcons
+          name="hide-image"
+          size={22}
+          color={theme.textSecondary}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          Sin imágenes
+        </ThemedText>
+      </View>
+    );
+  };
+
   return (
     <Animated.View
-      entering={SlideInDown.duration(250)}
+      entering={SlideInDown.duration(250).delay(enterDelayMs)}
+      // Al cerrarse, se desliza hacia abajo (simétrico a la entrada)
+      exiting={SlideOutDown.duration(200)}
+      // Al cargar el detalle la zona superior cambia de alto (p. ej. de «Cargando
+      // fotos» a «Sin imágenes»): la ficha se ajusta con suavidad en vez de dar un salto.
+      layout={LinearTransition.duration(SHEET_RESIZE_DURATION_MS)}
       style={[styles.container, { bottom: bottomOffset }]}
       testID="incident-map-sheet">
-      <ThemedView
-        type="backgroundElement"
-        className="gap-3 rounded-t-3xl px-4 pt-4"
-        style={{ paddingBottom: insets.bottom + 16 }}>
-        <View className="flex-row items-start justify-between gap-3">
-          <View className="flex-1 gap-2">
-            <ThemedText type="smallBold">{incident.title}</ThemedText>
-            <IncidentStatusBadge status={incident.status} />
-            <ThemedText type="small" themeColor="textSecondary">
-              {incident.category ?? 'Sin categoría'}
-            </ThemedText>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Cerrar"
+      <CategoryFrame
+        testID="incident-map-sheet-card"
+        categoryName={incident.category}
+        legend="badge"
+        // Cerrar va sobre el borde, en la esquina superior derecha (frente al badge)
+        topRightAccessory={
+          <SheetCloseButton
             onPress={onClose}
-            hitSlop={12}
-            className="active:opacity-70">
-            <ThemedText type="smallBold">✕</ThemedText>
-          </Pressable>
+            variant="badge"
+            badgeColor={getCategoryColor(incident.category)}
+          />
+        }
+        className="gap-3 p-3 pt-4 shadow-lg">
+        {renderMedia()}
+
+        <View className="gap-1.5 px-1">
+          <ThemedText type="default" className="font-semibold">
+            {incident.title}
+          </ThemedText>
+          <View className="flex-row flex-wrap items-center gap-1.5">
+            <IncidentStatusText status={incident.status} />
+            {relativeDate ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {`· ${relativeDate}`}
+              </ThemedText>
+            ) : null}
+          </View>
         </View>
 
-        {/* El título, estado y categoría no esperan al detalle; solo la zona de fotos. */}
-        {detail.isLoading ? (
-          <ActivityIndicator accessibilityLabel="Cargando fotos" color={theme.text} />
-        ) : detail.errorMessage ? (
-          <View className="gap-2">
-            <ThemedText type="small" themeColor="error">
-              {detail.errorMessage}
-            </ThemedText>
-            <PrimaryButton label="Reintentar" onPress={detail.retry} />
-          </View>
-        ) : detail.images.length > 0 ? (
-          <IncidentPhotoViewer images={detail.images} />
-        ) : (
-          <ThemedText type="small" themeColor="textSecondary">
-            Sin fotos
-          </ThemedText>
-        )}
-
         {detail.backendFallbackNotice ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            {detail.backendFallbackNotice}
-          </ThemedText>
+          <InlineNotice message={detail.backendFallbackNotice} />
         ) : null}
 
         <PrimaryButton
           label="Ver detalle"
           onPress={() => router.push(`/incidents/${incident.id}`)}
         />
-      </ThemedView>
+      </CategoryFrame>
     </Animated.View>
   );
 }
@@ -97,7 +145,7 @@ export function IncidentMapSheet({
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    left: 0,
-    right: 0,
+    left: SHEET_SIDE_MARGIN,
+    right: SHEET_SIDE_MARGIN,
   },
 });
