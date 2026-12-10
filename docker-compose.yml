@@ -41,6 +41,9 @@ services:
     environment:
       PORT: ${API_PORT:-3000}
       DATABASE_URL: postgres://${DB_USER}:${DB_PASSWORD}@database:5432/${DB_NAME}
+      CONTEXT_SERVICE_ENABLED: ${CONTEXT_SERVICE_ENABLED:-true}
+      CONTEXT_SERVICE_URL: ${CONTEXT_SERVICE_URL:-http://context-service:${CONTEXT_PORT:-3002}}
+      CONTEXT_SERVICE_TIMEOUT_MS: ${CONTEXT_SERVICE_TIMEOUT_MS:-1500}
       AUDIT_PUBLISHER_ENABLED: ${AUDIT_PUBLISHER_ENABLED:-false}
       AUDIT_RABBITMQ_URL: ${AUDIT_RABBITMQ_URL:-}
     ports:
@@ -69,6 +72,56 @@ services:
       - "${WEB_PORT:-8080}:80"
     depends_on:
       - backend
+    networks:
+      - urbanpulse_net
+
+  # -----------------------------------------------------------
+  # 4. Base de Datos de Contexto Externo (PostgreSQL + PostGIS)
+  # -----------------------------------------------------------
+  context-db:
+    image: imresamu/postgis:16-3.5-bookworm
+    container_name: urbanpulse_context_db
+    restart: always
+    environment:
+      POSTGRES_DB: ${CONTEXT_DB_NAME:-urbanpulse_context}
+      POSTGRES_USER: ${CONTEXT_DB_USER:-context_user}
+      POSTGRES_PASSWORD: ${CONTEXT_DB_PASSWORD:-change-me-context}
+    ports:
+      - "127.0.0.1:${CONTEXT_DB_PORT:-5434}:5432"
+    volumes:
+      - context_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${CONTEXT_DB_USER:-context_user} -d ${CONTEXT_DB_NAME:-urbanpulse_context}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - urbanpulse_net
+
+  # -----------------------------------------------------------
+  # 5. Microservicio de Contexto Externo (NestJS)
+  # -----------------------------------------------------------
+  context-service:
+    image: urban-pulse-context-service:latest
+    pull_policy: build
+    build:
+      context: ./context-service
+      dockerfile: Dockerfile
+    container_name: urbanpulse_context_service
+    restart: always
+    env_file:
+      - .env
+    environment:
+      PORT: ${CONTEXT_PORT:-3002}
+      DATABASE_URL: postgresql://${CONTEXT_DB_USER:-context_user}:${CONTEXT_DB_PASSWORD:-change-me-context}@context-db:5432/${CONTEXT_DB_NAME:-urbanpulse_context}?schema=public
+      DB_SYNC: ${CONTEXT_DB_SYNC:-deploy}
+      AEMET_API_KEY: ${AEMET_API_KEY:-}
+      WEATHER_RETENTION_DAYS: ${WEATHER_RETENTION_DAYS:-90}
+    ports:
+      - "127.0.0.1:${CONTEXT_PORT:-3002}:${CONTEXT_PORT:-3002}"
+    depends_on:
+      context-db:
+        condition: service_healthy
     networks:
       - urbanpulse_net
 
@@ -170,6 +223,7 @@ services:
 # -------------------------------------------------------------
 volumes:
   pgdata:
+  context_pgdata:
   audit_pgdata:
   rabbitmq_data:
 
