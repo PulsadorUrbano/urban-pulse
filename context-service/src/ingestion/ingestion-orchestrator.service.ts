@@ -16,7 +16,10 @@ const MAX_ERROR_MESSAGE_LENGTH = 2000;
 const VALID_SOURCE_KEYS: ReadonlySet<string> = new Set<string>(ALL_SOURCE_KEYS);
 
 export type IngestionExecutionStatus =
-  'success' | 'skipped' | 'failed' | 'locked';
+  | 'success'
+  | 'skipped'
+  | 'failed'
+  | 'locked';
 
 export type IngestionSkippedReason =
   | 'already_running'
@@ -198,6 +201,7 @@ export class IngestionOrchestratorService {
           sourceKey,
           datasetUrl: source.datasetUrl,
           lastContentHash: source.lastContentHash,
+          lastDataAsOf: source.lastDataAsOf,
           now: startedAt,
           http: this.httpDownload,
         });
@@ -210,6 +214,10 @@ export class IngestionOrchestratorService {
         const httpStatus = result.httpStatus ?? null;
         const attempts = result.attempts ?? 1;
         const effectiveHash = result.contentHash ?? source.lastContentHash;
+        const effectiveDataAsOf =
+          result.status === 'skipped'
+            ? (source.lastDataAsOf ?? result.dataAsOf)
+            : (result.dataAsOf ?? source.lastDataAsOf);
 
         await this.prisma.ingestionRun.update({
           where: { id: run.id },
@@ -222,7 +230,7 @@ export class IngestionOrchestratorService {
             contentHash: result.contentHash ?? null,
             recordsRead: result.recordsRead,
             recordsWritten: result.recordsWritten,
-            dataAsOf: result.dataAsOf,
+            dataAsOf: effectiveDataAsOf,
           },
         });
 
@@ -231,7 +239,7 @@ export class IngestionOrchestratorService {
           data: {
             lastStatus: result.status,
             lastSuccessAt: finishedAt,
-            lastDataAsOf: result.dataAsOf,
+            lastDataAsOf: effectiveDataAsOf,
             lastContentHash: effectiveHash,
             lastError: null,
           },
@@ -254,7 +262,7 @@ export class IngestionOrchestratorService {
           attempts,
           recordsRead: result.recordsRead,
           recordsWritten: result.recordsWritten,
-          dataAsOf: result.dataAsOf,
+          dataAsOf: effectiveDataAsOf,
           errorMessage: null,
         };
       } catch (error: unknown) {

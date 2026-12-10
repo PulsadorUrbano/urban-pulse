@@ -215,5 +215,73 @@ describe('AemetForecastNormalizer y AemetForecastHandler', () => {
         dataAsOf: new Date('2026-12-06T07:15:00.000Z'),
       });
     });
+
+    it('omite la escritura en skipped preservando la fecha de elaboracion real sin usar ctx.now', async () => {
+      const config = createMockConfig({ AEMET_API_KEY: 'clave-prueba' });
+      const client = new AemetClientService(config);
+      const { prisma, transactionSpy } = createMockPrisma();
+      const handler = new AemetForecastHandler(client, prisma, config);
+
+      const buildFetchBuffer = () =>
+        vi
+          .fn<(options: HttpFetchOptions) => Promise<HttpFetchResult>>()
+          .mockResolvedValueOnce({
+            buffer: Buffer.from(
+              JSON.stringify({
+                estado: 200,
+                descripcion: 'exito',
+                datos: 'https://opendata.aemet.es/opendata/sh/pred-29067',
+              }),
+              'utf8',
+            ),
+            status: 200,
+            contentType: 'application/json',
+            attempts: 1,
+            lastModified: null,
+            etag: null,
+            finalUrl: DEFAULT_SOURCE_URLS[SOURCE_KEYS.AEMET_FORECAST],
+          })
+          .mockResolvedValueOnce({
+            buffer: fixtureBuffer,
+            status: 200,
+            contentType: 'application/json; charset=UTF-8',
+            attempts: 1,
+            lastModified: null,
+            etag: null,
+            finalUrl: 'https://opendata.aemet.es/opendata/sh/pred-29067',
+          });
+
+      const now = new Date('2026-12-06T12:00:00.000Z');
+      const previousDataAsOf = new Date('2026-12-06T07:15:00.000Z');
+
+      const withPrevious = await handler.ingest({
+        sourceKey: SOURCE_KEYS.AEMET_FORECAST,
+        datasetUrl: DEFAULT_SOURCE_URLS[SOURCE_KEYS.AEMET_FORECAST],
+        lastContentHash: computeSha256(fixtureBuffer),
+        lastDataAsOf: previousDataAsOf,
+        now,
+        http: { fetchBuffer: buildFetchBuffer() } satisfies HttpFetcher,
+      });
+
+      expect(withPrevious.status).toBe('skipped');
+      expect(withPrevious.dataAsOf).toEqual(previousDataAsOf);
+      expect(withPrevious.dataAsOf).not.toEqual(now);
+
+      const withoutPrevious = await handler.ingest({
+        sourceKey: SOURCE_KEYS.AEMET_FORECAST,
+        datasetUrl: DEFAULT_SOURCE_URLS[SOURCE_KEYS.AEMET_FORECAST],
+        lastContentHash: computeSha256(fixtureBuffer),
+        lastDataAsOf: null,
+        now,
+        http: { fetchBuffer: buildFetchBuffer() } satisfies HttpFetcher,
+      });
+
+      expect(withoutPrevious.status).toBe('skipped');
+      expect(withoutPrevious.dataAsOf).toEqual(
+        new Date('2026-12-06T07:15:00.000Z'),
+      );
+      expect(withoutPrevious.dataAsOf).not.toEqual(now);
+      expect(transactionSpy).not.toHaveBeenCalled();
+    });
   });
 });

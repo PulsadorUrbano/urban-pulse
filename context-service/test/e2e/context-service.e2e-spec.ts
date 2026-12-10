@@ -50,6 +50,8 @@ interface OpenApiDocumentBody {
 type FixtureStubMode = {
   trafficXmlException: boolean;
   aemetObservation503: boolean;
+  warningPayloadOverride: Buffer | null;
+  warningContentType: string;
 };
 
 function createJsonEnvelope(datosUrl: string): Buffer {
@@ -200,6 +202,13 @@ function createFixtureHttpStub(mode: FixtureStubMode): HttpFetcher {
       }
 
       if (url === AEMET_DATA_URLS.WARNING) {
+        if (mode.warningPayloadOverride !== null) {
+          return buildOkResult(
+            url,
+            mode.warningPayloadOverride,
+            mode.warningContentType,
+          );
+        }
         return buildOkResult(url, aemetWarningsTarGz, 'application/gzip');
       }
 
@@ -238,6 +247,8 @@ describe('ContextService E2E contra PostGIS real', () => {
   const stubMode: FixtureStubMode = {
     trafficXmlException: false,
     aemetObservation503: false,
+    warningPayloadOverride: null,
+    warningContentType: 'application/gzip',
   };
 
   let originalSchedulerEnabled: string | undefined;
@@ -628,5 +639,158 @@ describe('ContextService E2E contra PostGIS real', () => {
     expect(contextBody.neighbourhood.stale).toBe(false);
     expect(contextBody.population.stale).toBe(false);
     expect(contextBody.urbanFeatures.stale).toBe(false);
+  });
+
+  it('preserva lastDataAsOf en skipped y aplica ciclo de vida CAP Update/Cancel sin borrar historico', async () => {
+    const httpServer = app.getHttpServer() as Parameters<typeof request>[0];
+    const originalCapId = '2.49.0.0.724.0.1.20261206080000.612903';
+    const updatedCapId = '2.49.0.0.724.0.1.20261206091500.612903';
+    const cancelCapId = '2.49.0.0.724.0.1.20261206092000.612903.CANCEL';
+
+    try {
+      // 1. Re-ejecucion sin cambios -> skipped preservando lastDataAsOf real
+      const skippedSummary = await orchestrator.runSource(
+        SOURCE_KEYS.AEMET_WARNING,
+        'manual',
+      );
+      expect(skippedSummary.status).toBe('skipped');
+      expect(skippedSummary.dataAsOf?.toISOString()).toBe(
+        '2026-12-06T07:30:00.000Z',
+      );
+
+      const sourceAfterSkip = await prisma.dataSource.findUnique({
+        where: { sourceKey: SOURCE_KEYS.AEMET_WARNING },
+      });
+      expect(sourceAfterSkip?.lastDataAsOf?.toISOString()).toBe(
+        '2026-12-06T07:30:00.000Z',
+      );
+
+      // 2. CAP Update sustituye el aviso original manteniendo su fila historica
+      stubMode.warningContentType = 'application/xml';
+      stubMode.warningPayloadOverride = Buffer.from(
+        `<?xml version="1.0" encoding="UTF-8"?>
+        <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+          <identifier>${updatedCapId}</identifier>
+          <sender>aemet@aemet.es</sender>
+          <sent>2026-12-06T09:15:00+00:00</sent>
+          <status>Actual</status>
+          <msgType>Update</msgType>
+          <references>aemet@aemet.es,${originalCapId},2026-12-06T07:00:00+00:00</references>
+          <info>
+            <language>es-ES</language>
+            <event>Lluvias</event>
+            <urgency>Immediate</urgency>
+            <severity>Severe</severity>
+            <certainty>Observed</certainty>
+            <effective>2026-12-06T09:00:00+00:00</effective>
+            <onset>2026-12-06T09:00:00+00:00</onset>
+            <expires>2026-12-06T20:00:00+00:00</expires>
+            <headline>Aviso naranja actualizado por lluvias en Sol y Guadalhorce</headline>
+            <parameter>
+              <valueName>AEMET-Meteoalerta nivel</valueName>
+              <value>naranja</value>
+            </parameter>
+            <area>
+              <areaDesc>Sol y Guadalhorce</areaDesc>
+              <polygon>36.70,-4.55 36.70,-4.30 36.80,-4.30 36.80,-4.55 36.70,-4.55</polygon>
+              <geocode>
+                <valueName>AEMET-Meteoalerta zona</valueName>
+                <value>612903</value>
+              </geocode>
+            </area>
+          </info>
+        </alert>`,
+        'utf8',
+      );
+
+      const updateSummary = await orchestrator.runSource(
+        SOURCE_KEYS.AEMET_WARNING,
+        'manual',
+      );
+      expect(updateSummary.status).toBe('success');
+
+      const originalRow = await prisma.weatherWarning.findUnique({
+        where: {
+          capIdentifier_areaCode: {
+            capIdentifier: originalCapId,
+            areaCode: '612903',
+          },
+        },
+      });
+      expect(originalRow).not.toBeNull();
+      expect(originalRow?.supersededBy).toBe(updatedCapId);
+      expect(originalRow?.supersededAt?.toISOString()).toBe(
+        '2026-12-06T09:15:00.000Z',
+      );
+
+      const afterUpdateRes = await request(httpServer)
+        .get('/v1/context')
+        .query({
+          lat: QUERY_LAT,
+          lon: QUERY_LON,
+          at: QUERY_AT,
+          radius: QUERY_RADIUS,
+        })
+        .expect(200);
+      const afterUpdateBody = afterUpdateRes.body as ContextResponse;
+      const updateIds = afterUpdateBody.weather.data.warnings.map(
+        (warning) => warning.capIdentifier,
+      );
+      expect(updateIds).toContain(updatedCapId);
+      expect(updateIds).not.toContain(originalCapId);
+
+      // 3. CAP Cancel sin <info> cancela la version actualizada sin borrar historico
+      stubMode.warningPayloadOverride = Buffer.from(
+        `<?xml version="1.0" encoding="UTF-8"?>
+        <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+          <identifier>${cancelCapId}</identifier>
+          <sender>aemet@aemet.es</sender>
+          <sent>2026-12-06T09:20:00+00:00</sent>
+          <status>Actual</status>
+          <msgType>Cancel</msgType>
+          <references>aemet@aemet.es,${updatedCapId},2026-12-06T09:15:00+00:00</references>
+        </alert>`,
+        'utf8',
+      );
+
+      const cancelSummary = await orchestrator.runSource(
+        SOURCE_KEYS.AEMET_WARNING,
+        'manual',
+      );
+      expect(cancelSummary.status).toBe('success');
+
+      const updatedRow = await prisma.weatherWarning.findUnique({
+        where: {
+          capIdentifier_areaCode: {
+            capIdentifier: updatedCapId,
+            areaCode: '612903',
+          },
+        },
+      });
+      expect(updatedRow).not.toBeNull();
+      expect(updatedRow?.supersededBy).toBe(cancelCapId);
+      expect(updatedRow?.supersededAt?.toISOString()).toBe(
+        '2026-12-06T09:20:00.000Z',
+      );
+
+      const afterCancelRes = await request(httpServer)
+        .get('/v1/context')
+        .query({
+          lat: QUERY_LAT,
+          lon: QUERY_LON,
+          at: QUERY_AT,
+          radius: QUERY_RADIUS,
+        })
+        .expect(200);
+      const afterCancelBody = afterCancelRes.body as ContextResponse;
+      const cancelIds = afterCancelBody.weather.data.warnings.map(
+        (warning) => warning.capIdentifier,
+      );
+      expect(cancelIds).not.toContain(updatedCapId);
+      expect(cancelIds).not.toContain(originalCapId);
+    } finally {
+      stubMode.warningPayloadOverride = null;
+      stubMode.warningContentType = 'application/gzip';
+    }
   });
 });

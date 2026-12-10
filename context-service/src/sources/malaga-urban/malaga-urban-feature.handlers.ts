@@ -43,7 +43,6 @@ export abstract class BaseMalagaUrbanFeatureHandler
 
   async ingest(ctx: SourceRunContext): Promise<SourceHandlerResult> {
     const fetched = await ctx.http.fetchBuffer({ url: ctx.datasetUrl });
-    const dataAsOf = resolveDataAsOf(fetched.lastModified, ctx.now);
 
     const xmlException = detectXmlServiceException(fetched.buffer);
     if (xmlException !== null) {
@@ -61,11 +60,13 @@ export abstract class BaseMalagaUrbanFeatureHandler
         contentHash,
         recordsRead: 0,
         recordsWritten: 0,
-        dataAsOf,
+        dataAsOf: ctx.lastDataAsOf ?? fetched.lastModified ?? null,
       };
     }
 
-    // Validar y normalizar ANTES de iniciar la transaccion en base de datos
+    const dataAsOf = resolveDataAsOf(fetched.lastModified, ctx.now);
+
+    // Validar y normalizar ANTES de iniciar cualquier transaccion en base de datos
     const normalized = normalizeMalagaUrbanFeatureDataset(
       fetched.buffer,
       this.sourceKey,

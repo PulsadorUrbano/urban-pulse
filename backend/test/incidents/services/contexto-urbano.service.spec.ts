@@ -429,6 +429,66 @@ describe('ContextoUrbanoService', () => {
         servicio.construirResumenUrbanContext(sinCortesStale).traffic,
       ).toBeNull();
     });
+
+    it('tolera campos internos con tipos inesperados sin lanzar excepciones al invocar construirResumenUrbanContext', () => {
+      const { prisma } = crearPrismaMock();
+      const servicio = new ContextoUrbanoService(crearConfigMock({}), prisma);
+      const base = crearContextoExternoEjemplo();
+      const malformado = {
+        ...base,
+        neighbourhood: {
+          ...base.neighbourhood,
+          data: {
+            code: '290670101',
+            name: 12345,
+            districtCode: '01',
+            districtName: 99,
+          },
+        },
+        weather: {
+          ...base.weather,
+          data: {
+            observation: null,
+            forecast: {
+              ...base.weather.data.forecast,
+              skyStateDescription: 404,
+            },
+            warnings: [],
+          },
+        },
+        trafficRestrictions: {
+          ...base.trafficRestrictions,
+          data: [
+            {
+              ...base.trafficRestrictions.data[0],
+              affectation: 77,
+              restrictionType: null,
+              title: null,
+              street: null,
+              distanceMeters: 'lejos',
+            },
+          ],
+        },
+        urbanFeatures: {
+          ...base.urbanFeatures,
+          data: [
+            {
+              ...base.urbanFeatures.data[0],
+              featureType: 55,
+              category: 88,
+            },
+          ],
+        },
+      } as unknown as ContextoExternoIncidencia;
+
+      expect(servicio.construirResumenUrbanContext(malformado)).toEqual({
+        weather: '24 C, prob. lluvia 40%',
+        traffic: '1 corte de trafico cercano',
+        mobility: null,
+        environment: '1 activo urbano cercano (otro: 1)',
+        demography: 14820,
+      });
+    });
   });
 
   describe('degradacion silenciosa', () => {
@@ -465,6 +525,103 @@ describe('ContextoUrbanoService', () => {
           json: vi.fn().mockResolvedValue({ ok: true }),
         }),
       ],
+      [
+        'neighbourhood.data.name numerico',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: vi.fn().mockResolvedValue({
+            ...crearContextoExternoEjemplo(),
+            neighbourhood: {
+              ...crearContextoExternoEjemplo().neighbourhood,
+              data: {
+                code: '290670101',
+                name: 12345,
+                districtCode: '01',
+                districtName: 'Centro',
+              },
+            },
+          }),
+        }),
+      ],
+      [
+        'forecast.skyStateDescription numerico',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: vi.fn().mockResolvedValue({
+            ...crearContextoExternoEjemplo(),
+            weather: {
+              ...crearContextoExternoEjemplo().weather,
+              data: {
+                ...crearContextoExternoEjemplo().weather.data,
+                forecast: {
+                  ...crearContextoExternoEjemplo().weather.data.forecast,
+                  skyStateDescription: 14,
+                },
+              },
+            },
+          }),
+        }),
+      ],
+      [
+        'trafficRestrictions con distanceMeters no numerico',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: vi.fn().mockResolvedValue({
+            ...crearContextoExternoEjemplo(),
+            trafficRestrictions: {
+              ...crearContextoExternoEjemplo().trafficRestrictions,
+              data: [
+                {
+                  ...crearContextoExternoEjemplo().trafficRestrictions.data[0],
+                  distanceMeters: '65m',
+                },
+              ],
+            },
+          }),
+        }),
+      ],
+      [
+        'urbanFeatures con featureType numerico',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: vi.fn().mockResolvedValue({
+            ...crearContextoExternoEjemplo(),
+            urbanFeatures: {
+              ...crearContextoExternoEjemplo().urbanFeatures,
+              data: [
+                {
+                  ...crearContextoExternoEjemplo().urbanFeatures.data[0],
+                  featureType: 99,
+                },
+              ],
+            },
+          }),
+        }),
+      ],
+      [
+        'population.data.total no numerico',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: vi.fn().mockResolvedValue({
+            ...crearContextoExternoEjemplo(),
+            population: {
+              ...crearContextoExternoEjemplo().population,
+              data: {
+                neighbourhoodCode: '290670101',
+                year: 2025,
+                total: '14820',
+                men: null,
+                women: null,
+              },
+            },
+          }),
+        }),
+      ],
     ])(
       'no lanza excepciones ante %s y devuelve la incidencia intacta',
       async (_caso, fetchFallo) => {
@@ -485,6 +642,49 @@ describe('ContextoUrbanoService', () => {
         expect(warnSpy).toHaveBeenCalled();
       },
     );
+
+    it('protege registrarEnIncidencia, enriquecerDetalle y consultarParaIncidencia si construirResumenUrbanContext lanza un error inesperado', async () => {
+      const payload = crearContextoExternoEjemplo();
+      const fetchOk = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: vi.fn().mockResolvedValue(payload),
+      }) as unknown as FetchContextoUrbano;
+      const { prisma, upsert } = crearPrismaMock({ snapshot: null });
+      const servicio = new ContextoUrbanoService(
+        crearConfigMock({
+          CONTEXT_SERVICE_URL: 'http://context-service:3002',
+        }),
+        prisma,
+        fetchOk,
+      );
+      vi.spyOn(servicio, 'construirResumenUrbanContext').mockImplementation(
+        () => {
+          throw new TypeError('Fallo inesperado al construir resumen');
+        },
+      );
+      const incidencia = crearIncidenciaEjemplo();
+
+      const creada = await servicio.registrarEnIncidencia(incidencia);
+      expect(creada).toBe(incidencia);
+      expect(upsert).not.toHaveBeenCalled();
+
+      const detalle = await servicio.enriquecerDetalle(incidencia);
+      expect(detalle).toEqual({
+        ...incidencia,
+        urbanContext: null,
+        externalContext: payload,
+      });
+
+      const consulta = await servicio.consultarParaIncidencia(incidencia, 300);
+      expect(consulta).toEqual({
+        incidentId: incidencia.id,
+        urbanContext: null,
+        externalContext: payload,
+        available: true,
+      });
+      expect(warnSpy).toHaveBeenCalled();
+    });
 
     it('no falla la creacion de la incidencia si falla prisma.urbanContext.upsert', async () => {
       const payload = crearContextoExternoEjemplo();

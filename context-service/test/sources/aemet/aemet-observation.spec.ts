@@ -195,51 +195,72 @@ describe('AemetObservationNormalizer y AemetObservationHandler', () => {
       });
     });
 
-    it('omite la escritura devolviendo skipped si el hash de contenido no ha cambiado', async () => {
+    it('omite la escritura devolviendo skipped preservando la fecha real de observacion y nunca ctx.now', async () => {
       const config = createMockConfig({ AEMET_API_KEY: 'clave-prueba' });
       const client = new AemetClientService(config);
       const { prisma, transactionSpy } = createMockPrisma();
       const handler = new AemetObservationHandler(client, prisma, config);
 
-      const fetchBuffer = vi
-        .fn<(options: HttpFetchOptions) => Promise<HttpFetchResult>>()
-        .mockResolvedValueOnce({
-          buffer: Buffer.from(
-            JSON.stringify({
-              estado: 200,
-              descripcion: 'exito',
-              datos: 'https://opendata.aemet.es/opendata/sh/obs-6155A',
-            }),
-            'utf8',
-          ),
-          status: 200,
-          contentType: 'application/json',
-          attempts: 1,
-          lastModified: null,
-          etag: null,
-          finalUrl: DEFAULT_SOURCE_URLS[SOURCE_KEYS.AEMET_OBSERVATION],
-        })
-        .mockResolvedValueOnce({
-          buffer: fixtureBuffer,
-          status: 200,
-          contentType: 'text/plain; charset=ISO-8859-15',
-          attempts: 1,
-          lastModified: null,
-          etag: null,
-          finalUrl: 'https://opendata.aemet.es/opendata/sh/obs-6155A',
-        });
+      const buildFetchBuffer = () =>
+        vi
+          .fn<(options: HttpFetchOptions) => Promise<HttpFetchResult>>()
+          .mockResolvedValueOnce({
+            buffer: Buffer.from(
+              JSON.stringify({
+                estado: 200,
+                descripcion: 'exito',
+                datos: 'https://opendata.aemet.es/opendata/sh/obs-6155A',
+              }),
+              'utf8',
+            ),
+            status: 200,
+            contentType: 'application/json',
+            attempts: 1,
+            lastModified: null,
+            etag: null,
+            finalUrl: DEFAULT_SOURCE_URLS[SOURCE_KEYS.AEMET_OBSERVATION],
+          })
+          .mockResolvedValueOnce({
+            buffer: fixtureBuffer,
+            status: 200,
+            contentType: 'text/plain; charset=ISO-8859-15',
+            attempts: 1,
+            lastModified: null,
+            etag: null,
+            finalUrl: 'https://opendata.aemet.es/opendata/sh/obs-6155A',
+          });
 
-      const now = new Date('2026-12-06T10:00:00.000Z');
-      const result = await handler.ingest({
+      const now = new Date('2026-12-06T12:00:00.000Z');
+      const previousDataAsOf = new Date('2026-12-06T09:00:00.000Z');
+
+      const withPrevious = await handler.ingest({
         sourceKey: SOURCE_KEYS.AEMET_OBSERVATION,
         datasetUrl: DEFAULT_SOURCE_URLS[SOURCE_KEYS.AEMET_OBSERVATION],
         lastContentHash: computeSha256(fixtureBuffer),
+        lastDataAsOf: previousDataAsOf,
         now,
-        http: { fetchBuffer } satisfies HttpFetcher,
+        http: { fetchBuffer: buildFetchBuffer() } satisfies HttpFetcher,
       });
 
-      expect(result.status).toBe('skipped');
-      expect(result.recordsWritten).toBe(0);
+      expect(withPrevious.status).toBe('skipped');
+      expect(withPrevious.recordsWritten).toBe(0);
+      expect(withPrevious.dataAsOf).toEqual(previousDataAsOf);
+      expect(withPrevious.dataAsOf).not.toEqual(now);
+
+      const withoutPrevious = await handler.ingest({
+        sourceKey: SOURCE_KEYS.AEMET_OBSERVATION,
+        datasetUrl: DEFAULT_SOURCE_URLS[SOURCE_KEYS.AEMET_OBSERVATION],
+        lastContentHash: computeSha256(fixtureBuffer),
+        lastDataAsOf: null,
+        now,
+        http: { fetchBuffer: buildFetchBuffer() } satisfies HttpFetcher,
+      });
+
+      expect(withoutPrevious.status).toBe('skipped');
+      expect(withoutPrevious.dataAsOf).toEqual(
+        new Date('2026-12-06T09:00:00.000Z'),
+      );
+      expect(withoutPrevious.dataAsOf).not.toEqual(now);
       expect(transactionSpy).not.toHaveBeenCalled();
     });
   });

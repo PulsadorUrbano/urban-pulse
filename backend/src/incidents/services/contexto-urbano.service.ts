@@ -25,9 +25,89 @@ function esObjeto(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
 }
 
-function esBloqueContexto(valor: unknown): boolean {
+function esStringOpcional(valor: unknown): boolean {
+  return valor === null || valor === undefined || typeof valor === 'string';
+}
+
+function esNumeroFinitoOpcional(valor: unknown): boolean {
+  return (
+    valor === null ||
+    valor === undefined ||
+    (typeof valor === 'number' && Number.isFinite(valor))
+  );
+}
+
+function leerTextoLimpio(valor: unknown): string | null {
+  if (typeof valor !== 'string') {
+    return null;
+  }
+  const limpio = valor.trim();
+  return limpio.length > 0 ? limpio : null;
+}
+
+function leerNumeroFinito(valor: unknown): number | null {
+  return typeof valor === 'number' && Number.isFinite(valor) ? valor : null;
+}
+
+function esBloqueContexto(valor: unknown): valor is Record<string, unknown> {
   if (!esObjeto(valor)) return false;
   return 'data' in valor && typeof valor.stale === 'boolean';
+}
+
+function esBarrioValido(valor: unknown): boolean {
+  if (valor === null) return true;
+  if (!esObjeto(valor)) return false;
+  return (
+    typeof valor.name === 'string' &&
+    esStringOpcional(valor.districtName) &&
+    esStringOpcional(valor.code) &&
+    esStringOpcional(valor.districtCode)
+  );
+}
+
+function esPoblacionValida(valor: unknown): boolean {
+  if (valor === null) return true;
+  if (!esObjeto(valor)) return false;
+  return typeof valor.total === 'number' && Number.isFinite(valor.total);
+}
+
+function esObservacionValida(valor: unknown): boolean {
+  if (valor === null) return true;
+  if (!esObjeto(valor)) return false;
+  return (
+    esNumeroFinitoOpcional(valor.temperatureC) &&
+    esNumeroFinitoOpcional(valor.precipitationMm)
+  );
+}
+
+function esPrediccionValida(valor: unknown): boolean {
+  if (valor === null) return true;
+  if (!esObjeto(valor)) return false;
+  return (
+    esNumeroFinitoOpcional(valor.temperatureC) &&
+    esNumeroFinitoOpcional(valor.precipitationMm) &&
+    esNumeroFinitoOpcional(valor.precipitationProbPct) &&
+    esStringOpcional(valor.skyStateDescription)
+  );
+}
+
+function esCorteTraficoValido(valor: unknown): boolean {
+  if (!esObjeto(valor)) return false;
+  return (
+    typeof valor.distanceMeters === 'number' &&
+    Number.isFinite(valor.distanceMeters) &&
+    esStringOpcional(valor.affectation) &&
+    esStringOpcional(valor.restrictionType) &&
+    esStringOpcional(valor.title) &&
+    esStringOpcional(valor.street)
+  );
+}
+
+function esElementoUrbanoValido(valor: unknown): boolean {
+  if (!esObjeto(valor)) return false;
+  return (
+    typeof valor.featureType === 'string' && typeof valor.category === 'string'
+  );
 }
 
 function esContextoExternoValido(
@@ -44,14 +124,37 @@ function esContextoExternoValido(
     return false;
   }
 
-  const weather = valor.weather as Record<string, unknown>;
-  const traffic = valor.trafficRestrictions as Record<string, unknown>;
-  const features = valor.urbanFeatures as Record<string, unknown>;
+  const neighbourhood = valor.neighbourhood;
+  const population = valor.population;
+  const weather = valor.weather;
+  const traffic = valor.trafficRestrictions;
+  const features = valor.urbanFeatures;
 
-  if (!esObjeto(weather.data) || !Array.isArray(weather.data.warnings)) {
+  if (!esBarrioValido(neighbourhood.data)) {
     return false;
   }
-  if (!Array.isArray(traffic.data) || !Array.isArray(features.data)) {
+  if (!esPoblacionValida(population.data)) {
+    return false;
+  }
+  if (
+    !esObjeto(weather.data) ||
+    !esObservacionValida(weather.data.observation) ||
+    !esPrediccionValida(weather.data.forecast) ||
+    !Array.isArray(weather.data.warnings) ||
+    !weather.data.warnings.every((aviso) => esObjeto(aviso))
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(traffic.data) ||
+    !traffic.data.every((corte) => esCorteTraficoValido(corte))
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(features.data) ||
+    !features.data.every((elemento) => esElementoUrbanoValido(elemento))
+  ) {
     return false;
   }
   return true;
@@ -70,30 +173,26 @@ function resumirMeteorologia(
   }
 
   const partes: string[] = [];
-  const temperatura = observation?.temperatureC ?? forecast?.temperatureC;
-  if (typeof temperatura === 'number' && Number.isFinite(temperatura)) {
+  const temperatura =
+    leerNumeroFinito(observation?.temperatureC) ??
+    leerNumeroFinito(forecast?.temperatureC);
+  if (temperatura !== null) {
     partes.push(`${formatearDecimal(temperatura)} C`);
   }
 
-  const estadoCielo = forecast?.skyStateDescription?.trim();
+  const estadoCielo = leerTextoLimpio(forecast?.skyStateDescription);
   if (estadoCielo) {
     partes.push(estadoCielo);
   }
 
   const precipitacion =
-    observation?.precipitationMm ?? forecast?.precipitationMm;
-  if (
-    typeof precipitacion === 'number' &&
-    Number.isFinite(precipitacion) &&
-    precipitacion > 0
-  ) {
+    leerNumeroFinito(observation?.precipitationMm) ??
+    leerNumeroFinito(forecast?.precipitationMm);
+  const probLluvia = leerNumeroFinito(forecast?.precipitationProbPct);
+  if (precipitacion !== null && precipitacion > 0) {
     partes.push(`precipitacion ${formatearDecimal(precipitacion)} mm`);
-  } else if (
-    typeof forecast?.precipitationProbPct === 'number' &&
-    Number.isFinite(forecast.precipitationProbPct) &&
-    forecast.precipitationProbPct > 0
-  ) {
-    partes.push(`prob. lluvia ${Math.round(forecast.precipitationProbPct)}%`);
+  } else if (probLluvia !== null && probLluvia > 0) {
+    partes.push(`prob. lluvia ${Math.round(probLluvia)}%`);
   }
 
   if (warnings.length === 1) {
@@ -113,20 +212,26 @@ function resumirTrafico(
     return stale ? null : 'Sin cortes de trafico activos en el radio';
   }
 
-  const ordenados = [...cortes].sort(
-    (a, b) => a.distanceMeters - b.distanceMeters,
-  );
+  const ordenados = [...cortes].sort((a, b) => {
+    const distA = leerNumeroFinito(a.distanceMeters) ?? Number.POSITIVE_INFINITY;
+    const distB = leerNumeroFinito(b.distanceMeters) ?? Number.POSITIVE_INFINITY;
+    return distA - distB;
+  });
   const masCercano = ordenados[0];
   const base =
     cortes.length === 1
       ? '1 corte de trafico cercano'
       : `${cortes.length} cortes de trafico cercanos`;
   const detalle =
-    masCercano.affectation?.trim() ||
-    masCercano.restrictionType?.trim() ||
-    masCercano.title?.trim() ||
-    masCercano.street?.trim();
-  const distancia = Math.round(masCercano.distanceMeters);
+    leerTextoLimpio(masCercano.affectation) ||
+    leerTextoLimpio(masCercano.restrictionType) ||
+    leerTextoLimpio(masCercano.title) ||
+    leerTextoLimpio(masCercano.street);
+  const distanciaFinita = leerNumeroFinito(masCercano.distanceMeters);
+  if (distanciaFinita === null) {
+    return detalle ? `${base} (mas cercano: ${detalle})` : base;
+  }
+  const distancia = Math.round(distanciaFinita);
 
   return detalle
     ? `${base} (mas cercano: ${detalle} a ${distancia} m)`
@@ -142,9 +247,11 @@ function resumirEntorno(
 
   const conteos = new Map<string, number>();
   for (const elemento of elementos) {
-    const tipo = (elemento.featureType || elemento.category || 'otro')
-      .trim()
-      .toLowerCase();
+    const tipo = (
+      leerTextoLimpio(elemento.featureType) ??
+      leerTextoLimpio(elemento.category) ??
+      'otro'
+    ).toLowerCase();
     const clave = tipo || 'otro';
     conteos.set(clave, (conteos.get(clave) ?? 0) + 1);
   }
@@ -261,19 +368,17 @@ export class ContextoUrbanoService {
     contexto: ContextoExternoIncidencia,
   ): ResumenContextoUrbano {
     const barrio = contexto.neighbourhood.data;
-    const nombreBarrio = barrio?.name?.trim() || null;
-    const nombreDistrito = barrio?.districtName?.trim() || null;
+    const nombreBarrio = leerTextoLimpio(barrio?.name);
+    const nombreDistrito = leerTextoLimpio(barrio?.districtName);
     const mobility = nombreBarrio
       ? nombreDistrito
         ? `${nombreBarrio} (${nombreDistrito})`
         : nombreBarrio
       : null;
 
-    const totalPoblacion = contexto.population.data?.total;
+    const totalPoblacion = leerNumeroFinito(contexto.population.data?.total);
     const demography =
-      typeof totalPoblacion === 'number' && Number.isFinite(totalPoblacion)
-        ? Math.trunc(totalPoblacion)
-        : null;
+      totalPoblacion !== null ? Math.trunc(totalPoblacion) : null;
 
     return {
       weather: resumirMeteorologia(contexto.weather.data),
@@ -288,105 +393,162 @@ export class ContextoUrbanoService {
   }
 
   async registrarEnIncidencia(incidencia: Incident): Promise<Incident> {
-    if (!this.estaHabilitado()) {
-      return incidencia;
-    }
-    const ubicacion = incidencia.location as Incident['location'] | undefined;
-    if (!ubicacion) {
-      return incidencia;
-    }
-
-    const externalContext = await this.consultarContexto(
-      ubicacion.latitude,
-      ubicacion.longitude,
-      incidencia.createdAt,
-    );
-    if (!externalContext) {
-      return incidencia;
-    }
-
-    const urbanContext = this.construirResumenUrbanContext(externalContext);
     try {
-      const modeloUrbanContext = this.prisma.urbanContext as
-        | PrismaService['urbanContext']
-        | undefined;
-      if (modeloUrbanContext) {
-        await modeloUrbanContext.upsert({
-          where: { locationId: incidencia.id },
-          create: {
-            locationId: incidencia.id,
-            ...urbanContext,
-          },
-          update: {
-            ...urbanContext,
-          },
-        });
+      if (!this.estaHabilitado()) {
+        return incidencia;
       }
+      const ubicacion = incidencia.location as Incident['location'] | undefined;
+      if (!ubicacion) {
+        return incidencia;
+      }
+
+      const externalContext = await this.consultarContexto(
+        ubicacion.latitude,
+        ubicacion.longitude,
+        incidencia.createdAt,
+      );
+      if (!externalContext) {
+        return incidencia;
+      }
+
+      const urbanContext = this.construirResumenSeguro(
+        externalContext,
+        incidencia.id,
+      );
+      if (!urbanContext) {
+        return incidencia;
+      }
+
+      try {
+        const modeloUrbanContext = this.prisma.urbanContext as
+          | PrismaService['urbanContext']
+          | undefined;
+        if (modeloUrbanContext) {
+          await modeloUrbanContext.upsert({
+            where: { locationId: incidencia.id },
+            create: {
+              locationId: incidencia.id,
+              ...urbanContext,
+            },
+            update: {
+              ...urbanContext,
+            },
+          });
+        }
+      } catch (error) {
+        const motivo = error instanceof Error ? error.message : String(error);
+        this.logger.warn(
+          `No se pudo persistir el contexto urbano de la incidencia ${incidencia.id}: ${motivo}`,
+        );
+      }
+
+      return {
+        ...incidencia,
+        urbanContext,
+        externalContext,
+      };
     } catch (error) {
       const motivo = error instanceof Error ? error.message : String(error);
       this.logger.warn(
-        `No se pudo persistir el contexto urbano de la incidencia ${incidencia.id}: ${motivo}`,
+        `Error inesperado al enriquecer el contexto urbano de la incidencia ${incidencia.id}: ${motivo}`,
       );
+      return incidencia;
     }
-
-    return {
-      ...incidencia,
-      urbanContext,
-      externalContext,
-    };
   }
 
   async enriquecerDetalle(incidencia: Incident): Promise<Incident> {
-    const persistido = await this.leerSnapshotPersistido(incidencia.id);
-    const ubicacion = incidencia.location as Incident['location'] | undefined;
-    const externalContext = ubicacion
-      ? await this.consultarContexto(
-          ubicacion.latitude,
-          ubicacion.longitude,
-          incidencia.createdAt,
-        )
-      : null;
+    let persistido: ResumenContextoUrbano | null = null;
+    try {
+      persistido = await this.leerSnapshotPersistido(incidencia.id);
+      const ubicacion = incidencia.location as Incident['location'] | undefined;
+      const externalContext = ubicacion
+        ? await this.consultarContexto(
+            ubicacion.latitude,
+            ubicacion.longitude,
+            incidencia.createdAt,
+          )
+        : null;
 
-    const urbanContext =
-      persistido ??
-      (externalContext
-        ? this.construirResumenUrbanContext(externalContext)
-        : null);
+      const urbanContext =
+        persistido ??
+        (externalContext
+          ? this.construirResumenSeguro(externalContext, incidencia.id)
+          : null);
 
-    return {
-      ...incidencia,
-      urbanContext,
-      externalContext,
-    };
+      return {
+        ...incidencia,
+        urbanContext,
+        externalContext,
+      };
+    } catch (error) {
+      const motivo = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Error inesperado al enriquecer el detalle de la incidencia ${incidencia.id}: ${motivo}`,
+      );
+      return {
+        ...incidencia,
+        urbanContext: persistido,
+        externalContext: null,
+      };
+    }
   }
 
   async consultarParaIncidencia(
     incidencia: Incident,
     radius?: number,
   ): Promise<RespuestaContextoIncidencia> {
-    const persistido = await this.leerSnapshotPersistido(incidencia.id);
-    const ubicacion = incidencia.location as Incident['location'] | undefined;
-    const externalContext = ubicacion
-      ? await this.consultarContexto(
-          ubicacion.latitude,
-          ubicacion.longitude,
-          incidencia.createdAt,
-          radius,
-        )
-      : null;
+    let persistido: ResumenContextoUrbano | null = null;
+    try {
+      persistido = await this.leerSnapshotPersistido(incidencia.id);
+      const ubicacion = incidencia.location as Incident['location'] | undefined;
+      const externalContext = ubicacion
+        ? await this.consultarContexto(
+            ubicacion.latitude,
+            ubicacion.longitude,
+            incidencia.createdAt,
+            radius,
+          )
+        : null;
 
-    const urbanContext =
-      persistido ??
-      (externalContext
-        ? this.construirResumenUrbanContext(externalContext)
-        : null);
+      const urbanContext =
+        persistido ??
+        (externalContext
+          ? this.construirResumenSeguro(externalContext, incidencia.id)
+          : null);
 
-    return {
-      incidentId: incidencia.id,
-      urbanContext,
-      externalContext,
-      available: externalContext !== null || urbanContext !== null,
-    };
+      return {
+        incidentId: incidencia.id,
+        urbanContext,
+        externalContext,
+        available: externalContext !== null || urbanContext !== null,
+      };
+    } catch (error) {
+      const motivo = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Error inesperado al consultar el contexto urbano de la incidencia ${incidencia.id}: ${motivo}`,
+      );
+      return {
+        incidentId: incidencia.id,
+        urbanContext: persistido,
+        externalContext: null,
+        available: persistido !== null,
+      };
+    }
+  }
+
+  private construirResumenSeguro(
+    contexto: ContextoExternoIncidencia,
+    incidentId: string,
+  ): ResumenContextoUrbano | null {
+    try {
+      return this.construirResumenUrbanContext(contexto);
+    } catch (error) {
+      const motivo = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `No se pudo construir el resumen de contexto urbano de la incidencia ${incidentId}: ${motivo}`,
+      );
+      return null;
+    }
   }
 
   private async leerSnapshotPersistido(

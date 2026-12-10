@@ -40,6 +40,22 @@ export class AemetObservationHandler implements SourceIngestionHandler {
     const contentHash = computeSha256(download.buffer);
 
     if (ctx.lastContentHash !== null && ctx.lastContentHash === contentHash) {
+      let dataAsOf: Date | null = ctx.lastDataAsOf ?? download.lastModified;
+      if (dataAsOf === null) {
+        const decodedText = decodeAemetBuffer(
+          download.buffer,
+          download.contentType,
+        );
+        const observations = parseAemetObservations(
+          decodedText,
+          AEMET_DEFAULTS.STATION_ID,
+        );
+        dataAsOf =
+          observations.length > 0
+            ? observations[observations.length - 1].observedAt
+            : null;
+      }
+
       return {
         status: 'skipped',
         httpStatus: download.httpStatus,
@@ -47,7 +63,7 @@ export class AemetObservationHandler implements SourceIngestionHandler {
         contentHash,
         recordsRead: 0,
         recordsWritten: 0,
-        dataAsOf: download.lastModified ?? ctx.now,
+        dataAsOf,
       };
     }
 

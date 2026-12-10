@@ -246,7 +246,7 @@ describe('Cartografia de barrios de Malaga (normalizador y handler)', () => {
       expect(result.contentHash).toBe(computeSha256(buffer));
       expect(result.recordsRead).toBe(4);
       expect(result.recordsWritten).toBe(3);
-      expect(result.dataAsOf.toISOString()).toBe('2026-12-01T06:00:00.000Z');
+      expect(result.dataAsOf?.toISOString()).toBe('2026-12-01T06:00:00.000Z');
 
       expect(transactionSpy).toHaveBeenCalledTimes(1);
       // 1 DELETE + 3 INSERT (tras fusionar el duplicado NUMBARRIO=58)
@@ -295,6 +295,35 @@ describe('Cartografia de barrios de Malaga (normalizador y handler)', () => {
         recordsWritten: 0,
         dataAsOf: lastModified,
       });
+      expect(transactionSpy).not.toHaveBeenCalled();
+    });
+
+    it('preserva lastDataAsOf en skipped y nunca inventa ctx.now cuando falta Last-Modified', async () => {
+      const buffer = loadFixture('barrios-sample.geojson');
+      const hash = computeSha256(buffer);
+      const previousDataAsOf = new Date('2026-12-01T06:00:00.000Z');
+      const { prisma, transactionSpy } = createMockPrisma();
+      const handler = new MalagaNeighbourhoodsHandler(prisma);
+
+      const withPrevious = await handler.ingest(
+        createRunContext(createFetchResult(buffer, { lastModified: null }), {
+          lastContentHash: hash,
+          lastDataAsOf: previousDataAsOf,
+          now: new Date('2026-12-06T12:00:00.000Z'),
+        }),
+      );
+      expect(withPrevious.status).toBe('skipped');
+      expect(withPrevious.dataAsOf).toEqual(previousDataAsOf);
+
+      const withoutPrevious = await handler.ingest(
+        createRunContext(createFetchResult(buffer, { lastModified: null }), {
+          lastContentHash: hash,
+          lastDataAsOf: null,
+          now: new Date('2026-12-06T12:00:00.000Z'),
+        }),
+      );
+      expect(withoutPrevious.status).toBe('skipped');
+      expect(withoutPrevious.dataAsOf).toBeNull();
       expect(transactionSpy).not.toHaveBeenCalled();
     });
 

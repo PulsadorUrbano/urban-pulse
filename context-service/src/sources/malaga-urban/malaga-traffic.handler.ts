@@ -28,7 +28,6 @@ export class MalagaTrafficHandler implements SourceIngestionHandler {
 
   async ingest(ctx: SourceRunContext): Promise<SourceHandlerResult> {
     const fetched = await ctx.http.fetchBuffer({ url: ctx.datasetUrl });
-    const dataAsOf = resolveDataAsOf(fetched.lastModified, ctx.now);
 
     const xmlException = detectXmlServiceException(fetched.buffer);
     if (xmlException !== null) {
@@ -46,9 +45,11 @@ export class MalagaTrafficHandler implements SourceIngestionHandler {
         contentHash,
         recordsRead: 0,
         recordsWritten: 0,
-        dataAsOf,
+        dataAsOf: ctx.lastDataAsOf ?? fetched.lastModified ?? null,
       };
     }
+
+    const dataAsOf = resolveDataAsOf(fetched.lastModified, ctx.now);
 
     // Validar y normalizar ANTES de iniciar cualquier transaccion en base de datos
     const normalized = normalizeMalagaTrafficDataset(fetched.buffer);

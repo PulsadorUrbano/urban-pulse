@@ -275,13 +275,16 @@ describe('IngestionOrchestratorService', () => {
     expect(updatedSource?.lastError).toBeNull();
   });
 
-  it('ejecuta flujo skipped cuando el hash no cambia preservando lastContentHash', async () => {
+  it('ejecuta flujo skipped preservando lastContentHash y lastDataAsOf real mientras actualiza lastSuccessAt', async () => {
     const sourceKey = SOURCE_KEYS.MALAGA_DRINKING_FOUNTAINS;
-    const dataAsOf = new Date('2026-12-06T08:00:00.000Z');
+    const previousDataAsOf = new Date('2026-12-06T08:00:00.000Z');
+    const previousSuccessAt = new Date('2026-12-06T08:05:00.000Z');
     const store = createInMemoryPrisma([
       createSourceRow({
         sourceKey,
         lastContentHash: 'hash-previo-estable',
+        lastDataAsOf: previousDataAsOf,
+        lastSuccessAt: previousSuccessAt,
         lastError: 'fallo transitorio anterior',
       }),
     ]);
@@ -290,13 +293,15 @@ describe('IngestionOrchestratorService', () => {
       sourceKey,
       ingest: vi.fn(async (ctx): Promise<SourceHandlerResult> => {
         expect(ctx.lastContentHash).toBe('hash-previo-estable');
+        expect(ctx.lastDataAsOf).toEqual(previousDataAsOf);
         return {
           status: 'skipped',
           httpStatus: 200,
           attempts: 1,
           recordsRead: 0,
           recordsWritten: 0,
-          dataAsOf,
+          // Aunque un handler devolviese ctx.now o null en skipped, el orquestador preserva source.lastDataAsOf
+          dataAsOf: ctx.now,
         };
       }),
     };
@@ -311,13 +316,61 @@ describe('IngestionOrchestratorService', () => {
 
     expect(summary.status).toBe('skipped');
     expect(summary.skippedReason).toBe('unchanged_content');
+    expect(summary.dataAsOf).toEqual(previousDataAsOf);
     expect(store.runs[0]?.status).toBe('skipped');
+    expect(store.runs[0]?.dataAsOf).toEqual(previousDataAsOf);
 
     const updatedSource = store.sources.get(sourceKey);
     expect(updatedSource?.lastStatus).toBe('skipped');
     expect(updatedSource?.lastContentHash).toBe('hash-previo-estable');
+    expect(updatedSource?.lastDataAsOf).toEqual(previousDataAsOf);
     expect(updatedSource?.lastSuccessAt).toBeInstanceOf(Date);
+    expect(updatedSource?.lastSuccessAt?.getTime()).toBeGreaterThan(
+      previousSuccessAt.getTime(),
+    );
     expect(updatedSource?.lastError).toBeNull();
+  });
+
+  it('en skipped sin lastDataAsOf previo usa el dataAsOf real reportado por el handler (o null)', async () => {
+    const sourceKey = SOURCE_KEYS.AEMET_OBSERVATION;
+    const realObservationAt = new Date('2026-12-06T07:00:00.000Z');
+    const store = createInMemoryPrisma([
+      createSourceRow({
+        sourceKey,
+        lastContentHash: 'hash-estable',
+        lastDataAsOf: null,
+      }),
+    ]);
+
+    const handler: SourceIngestionHandler = {
+      sourceKey,
+      ingest: vi.fn(async (ctx): Promise<SourceHandlerResult> => {
+        expect(ctx.lastDataAsOf).toBeNull();
+        return {
+          status: 'skipped',
+          httpStatus: 200,
+          attempts: 1,
+          recordsRead: 0,
+          recordsWritten: 0,
+          dataAsOf: realObservationAt,
+        };
+      }),
+    };
+
+    const orchestrator = new IngestionOrchestratorService(
+      store.prisma,
+      httpService,
+      [handler],
+    );
+
+    const summary = await orchestrator.runSource(sourceKey, 'schedule');
+
+    expect(summary.status).toBe('skipped');
+    expect(summary.dataAsOf).toEqual(realObservationAt);
+    expect(store.sources.get(sourceKey)?.lastDataAsOf).toEqual(
+      realObservationAt,
+    );
+    expect(store.runs[0]?.dataAsOf).toEqual(realObservationAt);
   });
 
   it('preserva lastSuccessAt, lastDataAsOf y lastContentHash tras fallo marcando stale=true', async () => {

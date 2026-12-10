@@ -19,6 +19,8 @@ const CAP_XML_PARSER = new XMLParser({
   removeNSPrefix: true,
 });
 
+export type CapMsgType = 'Alert' | 'Update' | 'Cancel' | 'Ack' | 'Error';
+
 export interface NormalizedWeatherWarning {
   readonly capIdentifier: string;
   readonly areaCode: string;
@@ -30,12 +32,27 @@ export interface NormalizedWeatherWarning {
   readonly level: string | null;
   readonly headline: string | null;
   readonly description: string | null;
+  readonly msgType: 'Alert' | 'Update' | 'Cancel';
+  readonly references: readonly string[];
   readonly sentAt: Date;
   readonly effectiveAt: Date | null;
   readonly onsetAt: Date | null;
   readonly expiresAt: Date;
   readonly geom: GeoJsonMultiPolygon2D | null;
   readonly rawPayload: Prisma.InputJsonObject;
+}
+
+export interface NormalizedWeatherWarningTransition {
+  readonly capIdentifier: string;
+  readonly msgType: 'Update' | 'Cancel';
+  readonly sentAt: Date;
+  readonly referencedIdentifiers: readonly string[];
+}
+
+export interface ParsedAemetWarningsBatch {
+  readonly warnings: readonly NormalizedWeatherWarning[];
+  readonly transitions: readonly NormalizedWeatherWarningTransition[];
+  readonly latestSentAt: Date | null;
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -58,6 +75,60 @@ function readOptionalString(value: unknown): string | null {
     return String(value);
   }
   return null;
+}
+
+function normalizeCapMsgType(value: string | null): CapMsgType | null {
+  if (value === null) {
+    return 'Alert';
+  }
+  switch (value.toLowerCase()) {
+    case 'alert':
+      return 'Alert';
+    case 'update':
+      return 'Update';
+    case 'cancel':
+      return 'Cancel';
+    case 'ack':
+      return 'Ack';
+    case 'error':
+      return 'Error';
+    default:
+      return null;
+  }
+}
+
+/**
+ * Extrae los identificadores CAP referenciados desde `<references>` (triplas `sender,identifier,sent`).
+ */
+export function parseCapReferences(
+  rawReferences: unknown,
+  selfIdentifier?: string,
+): readonly string[] {
+  const identifiers = new Set<string>();
+
+  for (const entry of toArray(rawReferences)) {
+    const text = readOptionalString(entry);
+    if (text === null) {
+      continue;
+    }
+
+    for (const token of text.split(/\s+/)) {
+      const cleaned = token.trim();
+      if (cleaned.length === 0) {
+        continue;
+      }
+
+      const parts = cleaned.split(',');
+      const candidate =
+        parts.length >= 2 ? (parts[1]?.trim() ?? '') : (parts[0]?.trim() ?? '');
+
+      if (candidate.length > 0 && candidate !== selfIdentifier) {
+        identifiers.add(candidate);
+      }
+    }
+  }
+
+  return [...identifiers];
 }
 
 function isSpanishLanguage(language: string | null): boolean {
@@ -215,19 +286,20 @@ function isMalagaArea(
 }
 
 /**
- * Parsea un documento XML CAP 1.2 de AEMET y devuelve los avisos filtrados a espanol y zonas de Malaga.
+ * Parsea un documento XML CAP 1.2 de AEMET devolviendo tanto los avisos de Malaga
+ * como las transiciones de ciclo de vida (`Update` / `Cancel`) con sus referencias.
  */
-export function parseAemetCapXml(
+export function parseAemetCapXmlBatch(
   xmlText: string,
-): readonly NormalizedWeatherWarning[] {
+): ParsedAemetWarningsBatch {
   const trimmed = xmlText.trim();
   if (trimmed.length === 0) {
-    return [];
+    return { warnings: [], transitions: [], latestSentAt: null };
   }
 
   const parsed: unknown = CAP_XML_PARSER.parse(trimmed);
   if (!isPlainRecord(parsed) || !isPlainRecord(parsed['alert'])) {
-    return [];
+    return { warnings: [], transitions: [], latestSentAt: null };
   }
 
   const alert = parsed['alert'];
@@ -236,11 +308,33 @@ export function parseAemetCapXml(
     readOptionalString(alert['sent']),
   );
   if (capIdentifier === null || sentAt === null) {
-    return [];
+    return { warnings: [], transitions: [], latestSentAt: null };
   }
 
   const status = readOptionalString(alert['status']);
-  const msgType = readOptionalString(alert['msgType']);
+  if (status !== null && status.toLowerCase() !== 'actual') {
+    return { warnings: [], transitions: [], latestSentAt: null };
+  }
+
+  const msgType = normalizeCapMsgType(readOptionalString(alert['msgType']));
+  if (msgType === null || msgType === 'Ack' || msgType === 'Error') {
+    return { warnings: [], transitions: [], latestSentAt: null };
+  }
+
+  const references = parseCapReferences(alert['references'], capIdentifier);
+  const transitions: NormalizedWeatherWarningTransition[] = [];
+  if (
+    (msgType === 'Update' || msgType === 'Cancel') &&
+    references.length > 0
+  ) {
+    transitions.push({
+      capIdentifier,
+      msgType,
+      sentAt,
+      referencedIdentifiers: references,
+    });
+  }
+
   const warnings: NormalizedWeatherWarning[] = [];
 
   for (const infoEntry of toArray(alert['info'])) {
@@ -253,11 +347,18 @@ export function parseAemetCapXml(
       continue;
     }
 
-    const event = readOptionalString(infoEntry['event']);
-    const severity = readOptionalString(infoEntry['severity']);
-    const expiresAt = parseSpanishLocalDateTimeToUtc(
+    const rawEvent = readOptionalString(infoEntry['event']);
+    const rawSeverity = readOptionalString(infoEntry['severity']);
+    const rawExpiresAt = parseSpanishLocalDateTimeToUtc(
       readOptionalString(infoEntry['expires']),
     );
+
+    const event =
+      rawEvent ?? (msgType === 'Cancel' ? 'Cancelacion de aviso' : null);
+    const severity =
+      rawSeverity ?? (msgType === 'Cancel' ? 'Unknown' : null);
+    const expiresAt = rawExpiresAt ?? (msgType === 'Cancel' ? sentAt : null);
+
     if (event === null || severity === null || expiresAt === null) {
       continue;
     }
@@ -294,6 +395,7 @@ export function parseAemetCapXml(
         identifier: capIdentifier,
         status,
         msgType,
+        references: [...references],
         language,
         event,
         severity,
@@ -317,6 +419,8 @@ export function parseAemetCapXml(
         level,
         headline,
         description,
+        msgType,
+        references,
         sentAt,
         effectiveAt,
         onsetAt,
@@ -327,25 +431,71 @@ export function parseAemetCapXml(
     }
   }
 
-  return warnings;
+  const latestSentAt =
+    warnings.length > 0 || transitions.length > 0 ? sentAt : null;
+
+  return {
+    warnings,
+    transitions,
+    latestSentAt,
+  };
 }
 
 /**
- * Extrae y normaliza los avisos CAP 1.2 para Malaga desde un `.tar.gz` de AEMET
- * o directamente desde un buffer XML plano.
+ * Parsea un documento XML CAP 1.2 de AEMET y devuelve los avisos filtrados a espanol y zonas de Malaga.
  */
-export function parseAemetWarningsFromBuffer(
+export function parseAemetCapXml(
+  xmlText: string,
+): readonly NormalizedWeatherWarning[] {
+  return parseAemetCapXmlBatch(xmlText).warnings;
+}
+
+/**
+ * Extrae y normaliza los avisos CAP 1.2 y sus transiciones (`Update` / `Cancel`)
+ * desde un `.tar.gz` de AEMET o directamente desde un buffer XML plano.
+ */
+export function parseAemetWarningBatchFromBuffer(
   buffer: Buffer,
   contentType: string | null,
-): readonly NormalizedWeatherWarning[] {
-  const deduplicated = new Map<string, NormalizedWeatherWarning>();
+): ParsedAemetWarningsBatch {
+  const deduplicatedWarnings = new Map<string, NormalizedWeatherWarning>();
+  const deduplicatedTransitions = new Map<
+    string,
+    NormalizedWeatherWarningTransition
+  >();
+  let latestSentAt: Date | null = null;
 
   const collect = (xmlText: string): void => {
-    for (const warning of parseAemetCapXml(xmlText)) {
-      deduplicated.set(
+    const batch = parseAemetCapXmlBatch(xmlText);
+    for (const warning of batch.warnings) {
+      deduplicatedWarnings.set(
         `${warning.capIdentifier}::${warning.areaCode}`,
         warning,
       );
+    }
+    for (const transition of batch.transitions) {
+      const existing = deduplicatedTransitions.get(transition.capIdentifier);
+      if (existing) {
+        const mergedRefs = Array.from(
+          new Set([
+            ...existing.referencedIdentifiers,
+            ...transition.referencedIdentifiers,
+          ]),
+        );
+        deduplicatedTransitions.set(transition.capIdentifier, {
+          ...transition,
+          referencedIdentifiers: mergedRefs,
+        });
+      } else {
+        deduplicatedTransitions.set(transition.capIdentifier, transition);
+      }
+    }
+    if (
+      batch.latestSentAt !== null &&
+      (latestSentAt === null ||
+        batch.latestSentAt.getTime() > latestSentAt.getTime())
+    ) {
+      latestSentAt = batch.latestSentAt;
     }
   };
 
@@ -365,7 +515,7 @@ export function parseAemetWarningsFromBuffer(
     collect(xmlText);
   }
 
-  return [...deduplicated.values()].sort((a, b) => {
+  const warnings = [...deduplicatedWarnings.values()].sort((a, b) => {
     const sentDiff = a.sentAt.getTime() - b.sentAt.getTime();
     if (sentDiff !== 0) {
       return sentDiff;
@@ -376,4 +526,29 @@ export function parseAemetWarningsFromBuffer(
     }
     return a.areaCode.localeCompare(b.areaCode);
   });
+
+  const transitions = [...deduplicatedTransitions.values()].sort((a, b) => {
+    const sentDiff = a.sentAt.getTime() - b.sentAt.getTime();
+    if (sentDiff !== 0) {
+      return sentDiff;
+    }
+    return a.capIdentifier.localeCompare(b.capIdentifier);
+  });
+
+  return {
+    warnings,
+    transitions,
+    latestSentAt,
+  };
+}
+
+/**
+ * Extrae y normaliza los avisos CAP 1.2 para Malaga desde un `.tar.gz` de AEMET
+ * o directamente desde un buffer XML plano.
+ */
+export function parseAemetWarningsFromBuffer(
+  buffer: Buffer,
+  contentType: string | null,
+): readonly NormalizedWeatherWarning[] {
+  return parseAemetWarningBatchFromBuffer(buffer, contentType).warnings;
 }

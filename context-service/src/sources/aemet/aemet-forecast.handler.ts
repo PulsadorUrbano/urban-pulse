@@ -40,6 +40,28 @@ export class AemetForecastHandler implements SourceIngestionHandler {
     const contentHash = computeSha256(download.buffer);
 
     if (ctx.lastContentHash !== null && ctx.lastContentHash === contentHash) {
+      let dataAsOf: Date | null = ctx.lastDataAsOf ?? download.lastModified;
+      if (dataAsOf === null) {
+        const decodedText = decodeAemetBuffer(
+          download.buffer,
+          download.contentType,
+        );
+        const forecasts = parseAemetForecasts(
+          decodedText,
+          AEMET_DEFAULTS.MUNICIPALITY_CODE,
+        );
+        dataAsOf =
+          forecasts.length > 0
+            ? forecasts.reduce(
+                (latest, slot) =>
+                  slot.issuedAt.getTime() > latest.getTime()
+                    ? slot.issuedAt
+                    : latest,
+                forecasts[0].issuedAt,
+              )
+            : null;
+      }
+
       return {
         status: 'skipped',
         httpStatus: download.httpStatus,
@@ -47,7 +69,7 @@ export class AemetForecastHandler implements SourceIngestionHandler {
         contentHash,
         recordsRead: 0,
         recordsWritten: 0,
-        dataAsOf: download.lastModified ?? ctx.now,
+        dataAsOf,
       };
     }
 

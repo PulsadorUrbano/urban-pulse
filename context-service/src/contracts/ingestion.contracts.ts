@@ -33,6 +33,7 @@ export interface SourceRunContext {
   readonly sourceKey: SourceKey;
   readonly datasetUrl: string;
   readonly lastContentHash: string | null;
+  readonly lastDataAsOf?: Date | null;
   readonly now: Date;
   readonly http: HttpFetcher;
 }
@@ -44,7 +45,7 @@ export interface SourceHandlerResult {
   readonly contentHash?: string;
   readonly recordsRead: number;
   readonly recordsWritten: number;
-  readonly dataAsOf: Date;
+  readonly dataAsOf: Date | null;
 }
 
 export interface SourceIngestionHandler {

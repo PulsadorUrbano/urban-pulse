@@ -17,7 +17,7 @@ import {
   computeRetentionCutoff,
   resolveWeatherRetentionDays,
 } from './aemet-retention.utils.js';
-import { parseAemetWarningsFromBuffer } from './aemet-warning.normalizer.js';
+import { parseAemetWarningBatchFromBuffer } from './aemet-warning.normalizer.js';
 
 /**
  * Handler de ingesta historica para avisos meteorologicos CAP 1.2 AEMET (area 61, filtrado a Malaga).
@@ -66,6 +66,15 @@ export class AemetWarningHandler implements SourceIngestionHandler {
 
     const contentHash = computeSha256(download.buffer);
     if (ctx.lastContentHash !== null && ctx.lastContentHash === contentHash) {
+      let dataAsOf: Date | null = ctx.lastDataAsOf ?? download.lastModified;
+      if (dataAsOf === null) {
+        const parsed = parseAemetWarningBatchFromBuffer(
+          download.buffer,
+          download.contentType,
+        );
+        dataAsOf = parsed.latestSentAt;
+      }
+
       return {
         status: 'skipped',
         httpStatus: download.httpStatus,
@@ -73,20 +82,22 @@ export class AemetWarningHandler implements SourceIngestionHandler {
         contentHash,
         recordsRead: 0,
         recordsWritten: 0,
-        dataAsOf: download.lastModified ?? ctx.now,
+        dataAsOf,
       };
     }
 
-    const warnings = parseAemetWarningsFromBuffer(
+    const batch = parseAemetWarningBatchFromBuffer(
       download.buffer,
       download.contentType,
     );
+    let supersededCount = 0;
 
     await this.prisma.$transaction(async (tx) => {
-      for (const warning of warnings) {
+      for (const warning of batch.warnings) {
         const geomJson =
           warning.geom !== null ? JSON.stringify(warning.geom) : null;
         const rawPayloadJson = JSON.stringify(warning.rawPayload);
+        const capReferences = [...warning.references];
 
         await tx.$executeRaw`
           INSERT INTO "weather_warning" (
@@ -100,6 +111,8 @@ export class AemetWarningHandler implements SourceIngestionHandler {
             "level",
             "headline",
             "description",
+            "msg_type",
+            "cap_references",
             "sent_at",
             "effective_at",
             "onset_at",
@@ -118,6 +131,8 @@ export class AemetWarningHandler implements SourceIngestionHandler {
             ${warning.level},
             ${warning.headline},
             ${warning.description},
+            ${warning.msgType},
+            ${capReferences}::text[],
             ${warning.sentAt},
             ${warning.effectiveAt},
             ${warning.onsetAt},
@@ -138,6 +153,8 @@ export class AemetWarningHandler implements SourceIngestionHandler {
             "level" = EXCLUDED."level",
             "headline" = EXCLUDED."headline",
             "description" = EXCLUDED."description",
+            "msg_type" = EXCLUDED."msg_type",
+            "cap_references" = EXCLUDED."cap_references",
             "sent_at" = EXCLUDED."sent_at",
             "effective_at" = EXCLUDED."effective_at",
             "onset_at" = EXCLUDED."onset_at",
@@ -146,6 +163,25 @@ export class AemetWarningHandler implements SourceIngestionHandler {
             "raw_payload" = EXCLUDED."raw_payload",
             "ingested_at" = EXCLUDED."ingested_at"
         `;
+      }
+
+      for (const transition of batch.transitions) {
+        if (transition.referencedIdentifiers.length === 0) {
+          continue;
+        }
+        const referencedIds = [...transition.referencedIdentifiers];
+        const updated = await tx.$executeRaw`
+          UPDATE "weather_warning"
+          SET
+            "superseded_at" = ${transition.sentAt},
+            "superseded_by" = ${transition.capIdentifier}
+          WHERE "cap_identifier" = ANY(${referencedIds}::text[])
+            AND "cap_identifier" <> ${transition.capIdentifier}
+            AND ("superseded_at" IS NULL OR "superseded_at" > ${transition.sentAt})
+        `;
+        if (typeof updated === 'number' && Number.isFinite(updated)) {
+          supersededCount += updated;
+        }
       }
 
       await tx.weatherWarning.deleteMany({
@@ -157,18 +193,23 @@ export class AemetWarningHandler implements SourceIngestionHandler {
       });
     });
 
+    const warningCapIds = new Set(
+      batch.warnings.map((warning) => warning.capIdentifier),
+    );
+    const transitionsWithoutRow = batch.transitions.filter(
+      (transition) => !warningCapIds.has(transition.capIdentifier),
+    ).length;
+
     const dataAsOf =
-      warnings.length > 0
-        ? warnings[warnings.length - 1].sentAt
-        : (download.lastModified ?? ctx.now);
+      batch.latestSentAt ?? download.lastModified ?? ctx.now;
 
     return {
       status: 'success',
       httpStatus: download.httpStatus,
       attempts: download.attempts,
       contentHash,
-      recordsRead: warnings.length,
-      recordsWritten: warnings.length,
+      recordsRead: batch.warnings.length + transitionsWithoutRow,
+      recordsWritten: batch.warnings.length + supersededCount,
       dataAsOf,
     };
   }

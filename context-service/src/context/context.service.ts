@@ -593,7 +593,9 @@ export class ContextService {
         onset_at AS "onsetAt",
         expires_at AS "expiresAt"
       FROM "weather_warning"
-      WHERE COALESCE(onset_at, effective_at, sent_at) <= ${at}
+      WHERE msg_type IN ('Alert', 'Update')
+        AND superseded_at IS NULL
+        AND COALESCE(onset_at, effective_at, sent_at) <= ${at}
         AND expires_at >= ${at}
         AND (
           geom IS NULL

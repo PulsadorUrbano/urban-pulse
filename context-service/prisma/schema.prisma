@@ -175,10 +175,14 @@ model WeatherWarning {
   level         String?
   headline      String?
   description   String?
+  msgType       String                                   @default("Alert") @map("msg_type")
+  capReferences String[]                                 @default([]) @map("cap_references")
   sentAt        DateTime                                 @map("sent_at") @db.Timestamptz(3)
   effectiveAt   DateTime?                                @map("effective_at") @db.Timestamptz(3)
   onsetAt       DateTime?                                @map("onset_at") @db.Timestamptz(3)
   expiresAt     DateTime                                 @map("expires_at") @db.Timestamptz(3)
+  supersededAt  DateTime?                                @map("superseded_at") @db.Timestamptz(3)
+  supersededBy  String?                                  @map("superseded_by")
   geom          Unsupported("geometry(MultiPolygon, 4326)")?
   rawPayload    Json?                                    @map("raw_payload")
   ingestedAt    DateTime                                 @default(now()) @map("ingested_at") @db.Timestamptz(3)
@@ -186,5 +190,6 @@ model WeatherWarning {
   @@unique([capIdentifier, areaCode])
   @@index([onsetAt, expiresAt])
   @@index([expiresAt(sort: Desc)])
+  @@index([msgType, supersededAt, expiresAt])
   @@map("weather_warning")
 }

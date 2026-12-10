@@ -31,7 +31,7 @@ export class MalagaNeighbourhoodsHandler implements SourceIngestionHandler {
         contentHash,
         recordsRead: 0,
         recordsWritten: 0,
-        dataAsOf: response.lastModified ?? ctx.now,
+        dataAsOf: ctx.lastDataAsOf ?? response.lastModified ?? null,
       };
     }
 

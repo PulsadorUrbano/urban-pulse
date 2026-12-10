@@ -203,6 +203,13 @@ describe('ContextService', () => {
       now,
     );
 
+    const warningsQueryCall = prismaMock.$queryRaw.mock.calls[2];
+    const warningsSql = Array.isArray(warningsQueryCall?.[0])
+      ? (warningsQueryCall[0] as readonly string[]).join('?')
+      : '';
+    expect(warningsSql).toContain("msg_type IN ('Alert', 'Update')");
+    expect(warningsSql).toContain('superseded_at IS NULL');
+
     expect(result.query).toEqual({
       lat: 36.7213,
       lon: -4.4214,

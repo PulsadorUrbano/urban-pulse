@@ -25,7 +25,10 @@ export class MalagaPopulationHandler implements SourceIngestionHandler {
 
     if (ctx.lastContentHash === contentHash) {
       const year = extractPopulationYear(ctx.datasetUrl, response.lastModified);
-      const dataAsOf = response.lastModified ?? new Date(Date.UTC(year, 0, 1));
+      const dataAsOf =
+        ctx.lastDataAsOf ??
+        response.lastModified ??
+        new Date(Date.UTC(year, 0, 1));
       this.logger.log(
         `Sin cambios en padron municipal (ano=${year}, sha256=${contentHash.slice(0, 12)}).`,
       );
