@@ -70,11 +70,106 @@ services:
     networks:
       - urbanpulse_net
 
+  # Auditoría se activa explícitamente; el arranque existente conserva sus servicios.
+  audit-db:
+    profiles: [audit]
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${AUDIT_DB_NAME:-urbanpulse_audit}
+      POSTGRES_USER: ${AUDIT_DB_USER:-audit}
+      POSTGRES_PASSWORD: ${AUDIT_DB_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${AUDIT_DB_PORT:-5433}:5432"
+    volumes:
+      - audit_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      - urbanpulse_net
+
+  rabbitmq:
+    profiles: [audit]
+    image: rabbitmq:4-management-alpine
+    hostname: urbanpulse-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-audit}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-}
+      RABBITMQ_DEFAULT_VHOST: audit
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - ': "$${RABBITMQ_DEFAULT_PASS:?Define RABBITMQ_PASSWORD}"; exec docker-entrypoint.sh rabbitmq-server'
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    networks:
+      - urbanpulse_net
+
+  audit-migrate:
+    profiles: [audit]
+    image: urban-pulse-audit-migrate:local
+    pull_policy: build
+    build:
+      context: ./audit-service
+      target: migrator
+    restart: "no"
+    environment:
+      AUDIT_DATABASE_URL: ${AUDIT_DATABASE_URL:-}
+    depends_on:
+      audit-db:
+        condition: service_healthy
+    networks:
+      - urbanpulse_net
+
+  audit-service:
+    profiles: [audit]
+    image: urban-pulse-audit-service:local
+    pull_policy: build
+    build:
+      context: ./audit-service
+      target: runtime
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      AUDIT_DATABASE_URL: ${AUDIT_DATABASE_URL:-}
+    ports:
+      - "127.0.0.1:${AUDIT_PORT:-3010}:3001"
+    depends_on:
+      audit-migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health/ready', {signal: AbortSignal.timeout(3000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+    networks:
+      - urbanpulse_net
+
 # -------------------------------------------------------------
 # Volúmenes y Redes
 # -------------------------------------------------------------
 volumes:
   pgdata:
+  audit_pgdata:
+  rabbitmq_data:
 
 networks:
   urbanpulse_net:
