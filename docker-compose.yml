@@ -41,6 +41,8 @@ services:
     environment:
       PORT: ${API_PORT:-3000}
       DATABASE_URL: postgres://${DB_USER}:${DB_PASSWORD}@database:5432/${DB_NAME}
+      AUDIT_PUBLISHER_ENABLED: ${AUDIT_PUBLISHER_ENABLED:-false}
+      AUDIT_RABBITMQ_URL: ${AUDIT_RABBITMQ_URL:-}
     ports:
       - "${API_PORT:-3000}:${API_PORT:-3000}" # Acceso directo opcional a la API
     depends_on:

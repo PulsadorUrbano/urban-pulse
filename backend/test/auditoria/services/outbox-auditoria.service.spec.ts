@@ -1,5 +1,8 @@
 import { Test } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../../../src/prisma/prisma.service.js';
+import { DbSyncService } from '../../../src/prisma/db-sync.service.js';
 import type { Prisma } from '../../../src/generated/prisma/client.js';
 import { AuditoriaModule } from '../../../src/auditoria/auditoria.module.js';
 import { OutboxAuditoriaService } from '../../../src/auditoria/services/outbox-auditoria.service.js';
@@ -37,7 +40,14 @@ describe('Outbox transaccional de auditoría', () => {
   it('se resuelve desde su módulo Nest sin acceder a bases ni mensajería', async () => {
     const modulo = await Test.createTestingModule({
       imports: [AuditoriaModule],
-    }).compile();
+    })
+      .overrideProvider(PrismaService)
+      .useValue({})
+      .overrideProvider(DbSyncService)
+      .useValue({})
+      .overrideProvider(ConfigService)
+      .useValue(new ConfigService({ AUDIT_PUBLISHER_ENABLED: 'false' }))
+      .compile();
     expect(modulo.get(OutboxAuditoriaService)).toBeInstanceOf(
       OutboxAuditoriaService,
     );

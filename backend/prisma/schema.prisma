@@ -87,9 +87,15 @@ model EventoOutboxAuditoria {
   evento             Json      @db.JsonB
   fechaCreacion      DateTime  @default(now()) @db.Timestamptz(3)
   fechaPublicacion   DateTime? @db.Timestamptz(3)
+  intentosPublicacion Int @default(0)
+  proximoIntentoPublicacion DateTime @default(now()) @db.Timestamptz(3)
+  tokenPublicacion String? @db.Uuid
+  reservaPublicacionHasta DateTime? @db.Timestamptz(3)
+  ultimoErrorPublicacion String? @db.VarChar(40)
 
   @@unique([incidenciaId, versionIncidencia])
   @@index([fechaPublicacion, fechaCreacion, id])
+  @@index([fechaPublicacion, proximoIntentoPublicacion, fechaCreacion, id], map: "audit_outbox_pendientes_publicacion_idx")
   @@map("audit_outbox")
 }
 

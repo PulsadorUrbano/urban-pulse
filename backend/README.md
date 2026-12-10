@@ -126,6 +126,18 @@ Desde `backend/`:
 
 La configuración unitaria descubre `**/*.spec.ts` y la e2e `**/*.e2e-spec.ts`. 
 
+## Publicación de auditoría
+
+El publicador opcional envía los eventos de `audit_outbox` fuera de la transacción de negocio. Aplica la migración `20261209000000_publicador_outbox_auditoria` antes de activarlo. Conserva los eventos y su identidad al reintentar; pueden llegar repetidos o fuera de orden. Publicado significa confirmado y enrutado por RabbitMQ, no consumido por `audit-service` (pendiente de #262).
+
+Configura `AUDIT_PUBLISHER_ENABLED=true` y `AUDIT_RABBITMQ_URL` en tu entorno. Usa host `localhost` y el puerto publicado para el backend local, o `rabbitmq:5672` dentro de Compose, con vhost `audit`. Los ejemplos están en `backend/.env.example` y `.env.example` raíz. Arranca el broker desde la raíz con `docker compose --profile audit up -d rabbitmq`; el backend puede arrancar antes o continuar si RabbitMQ cae. No se requiere activar `audit-service` para publicar.
+
+Las reservas duran 30 segundos, la conexión/topología y la confirmación tienen un límite de 5 segundos cada una y los reintentos esperan de 1 a 60 segundos con variación acotada. Los tiempos se comparan con el reloj de PostgreSQL. Las reservas abandonadas se recuperan tras su caducidad y la próxima fecha persistida; no hay límite de reintentos ni eliminación automática. Para detener el envío, configura `AUDIT_PUBLISHER_ENABLED=false` y reinicia el backend: los cambios seguirán acumulando su outbox. Conserva la migración y los datos.
+
+Desde `backend/`, `npm run verify:publicador` (o `pnpm run verify:publicador`) comprueba migración, coordinación, fallos y recuperación en PostGIS/RabbitMQ aislados. Requiere Docker Desktop; crea un proyecto/base nuevos con puertos dinámicos y retira sus contenedores al terminar, conservando los volúmenes. No usa la base habitual ni AWS. Incluye una espera real de unos 32 segundos. La pérdida de confirmación se simula ocultando al trabajador una confirmación recibida realmente; el cierre de conexión en vuelo se prueba aparte.
+
+El consumo de mensajes del script solo inspecciona el broker de prueba. Resultados y limitaciones: [plan de #257](../docs/spec/features/26-12-09-publicador-outbox-auditoria/plan.md).
+
 ## Estructura del subproyecto
 
 | Ruta | Contenido |

@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../dist/generated/prisma/client.js';
@@ -15,6 +15,7 @@ import { FotosIncidenciaService } from '../dist/incidents/services/fotos-inciden
 const backend = fileURLToPath(new URL('../', import.meta.url));
 const proyecto = 'urbanpulse-outbox-verificacion';
 const migracionOutbox = '20261208010000_crear_outbox_auditoria';
+const migracionPublicador = '20261209000000_publicador_outbox_auditoria';
 const basePruebas = `outbox_${randomUUID().replaceAll('-', '')}`;
 
 function ejecutar(
@@ -119,7 +120,11 @@ async function verificar() {
     await cp(join(backend, 'prisma/migrations'), carpetaMigraciones, {
       recursive: true,
     });
-    await rm(join(carpetaMigraciones, migracionOutbox), { recursive: true });
+    for (const nombre of [migracionOutbox, migracionPublicador]) {
+      const objetivo = resolve(carpetaMigraciones, nombre);
+      assert.ok(objetivo.startsWith(resolve(temporal) + sep));
+      await rm(objetivo, { recursive: true });
+    }
     const archivoConfig = join(temporal, 'prisma.config.mjs');
     await writeFile(
       archivoConfig,
@@ -158,6 +163,11 @@ async function verificar() {
     await cp(
       join(backend, 'prisma/migrations', migracionOutbox),
       join(carpetaMigraciones, migracionOutbox),
+      { recursive: true },
+    );
+    await cp(
+      join(backend, 'prisma/migrations', migracionPublicador),
+      join(carpetaMigraciones, migracionPublicador),
       { recursive: true },
     );
     await migrar();
@@ -501,7 +511,12 @@ async function verificar() {
     try {
       await compose(['down']);
     } finally {
-      await rm(temporal, { recursive: true, force: true });
+      const objetivo = resolve(temporal);
+      assert.ok(
+        objetivo.startsWith(resolve(tmpdir()) + sep) &&
+          objetivo !== resolve(tmpdir()),
+      );
+      await rm(objetivo, { recursive: true, force: true });
     }
   }
 }

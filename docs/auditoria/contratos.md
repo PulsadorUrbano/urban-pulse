@@ -1,8 +1,8 @@
 # Contratos de auditoría
 
 - Responsable: Artina (`artina09`), con asistencia de Codex.
-- Fecha de revisión: 2026-12-08.
-- Estado: contrato definido en #247; productor, consumidor y consultas pendientes de implementar. Ninguna ruta de auditoría de este documento está disponible todavía.
+- Fecha de revisión: 2026-12-09.
+- Estado: contrato definido en #247; productor transaccional implementado en #251 y publicador verificado en #257. Consumidor y consultas pendientes de implementar. Ninguna ruta de auditoría de este documento está disponible todavía.
 - Referencias: [issue #246](https://github.com/PulsadorUrbano/urban-pulse/issues/246), [spec](../spec/features/08-12-26-infraestructura-auditoria/spec.md), [plan](../spec/features/08-12-26-infraestructura-auditoria/plan.md), [diseño](../disenyo/disenyo.md) y [ADR 0011](../adr/0011-microservicio-auditoria.md).
 - Base revisada: `dev` en `9fbbc59`.
 
@@ -144,6 +144,16 @@ Cambio automático sobre una incidencia validada previamente; se presupone que l
 ```
 
 Se rechazan: `schemaVersion=2`, versión de incidencia cero/fraccionaria, fechas imposibles o sin `Z`, UUID inválido, usuario sin rol, servicio con rol, acción desconocida, valores nulos de prioridad, `before` ausente, `title` en `changes`, un motivo vacío cuando es obligatorio o arrays de imágenes repetidas. Un fallo de base o red es transitorio, no convierte un mensaje válido en inválido.
+
+## Transporte RabbitMQ
+
+El publicador de #257 conserva el JSON original de la outbox. Usa exchange durable `urbanpulse.audit` (`direct`), cola durable classic `urbanpulse.audit.events` y binding `incident.event`, sin TTL ni descarte por capacidad. Declara la topología al conectar; no requiere que exista un consumidor.
+
+Publica JSON UTF-8 con `mandatory=true`, `persistent=true`, `messageId=eventId`, correlación original y `type=action`. Solo marca publicado tras publisher confirm positivo sin `basic.return`. Un ack del broker no acredita consumo ni persistencia en audit-db. El retorno por falta de destino, nack, cierre o timeout conserva el pendiente; los reintentos mantienen UUID, versión y fecha. Puede haber entregas repetidas o fuera de orden.
+
+La conexión es opcional, activada mediante `AUDIT_PUBLISHER_ENABLED=true` y `AUDIT_RABBITMQ_URL`. La caída del broker no bloquea el arranque HTTP ni las escrituras transaccionales. El consumidor de producción y sus confirmaciones pertenecen a #262.
+
+Estado de #257 y verificaciones: [plan del publicador](../spec/features/26-12-09-publicador-outbox-auditoria/plan.md).
 
 ## Consultas previstas a través del backend
 
