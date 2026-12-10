@@ -6,6 +6,7 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { requiereAutenticacionReal } from '../../auth/autenticacion-real.js';
 import type { TokenPayloadVerificado } from '../../auth/token-payload.js';
 import type { profile_role } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -30,7 +31,8 @@ export class AccesoIncidenciasGuard implements CanActivate {
     }>();
     delete request.usuarioIncidencias;
 
-    if (esModoDesarrollo()) {
+    const autenticacionReal = requiereAutenticacionReal(context);
+    if (esModoDesarrollo() && !autenticacionReal) {
       request.usuarioIncidencias = {
         id: DEV_ADMIN_ID,
         role: 'admin',
@@ -81,7 +83,10 @@ export class AccesoIncidenciasGuard implements CanActivate {
     if (
       !(
         roles.includes(usuario.role) ||
-        (roles.length === 1 && roles[0] === 'civic' && usuario.citizen)
+        (!autenticacionReal &&
+          roles.length === 1 &&
+          roles[0] === 'civic' &&
+          usuario.citizen)
       ) ||
       (usuario.role === 'civic' && !usuario.citizen)
     ) {

@@ -50,11 +50,35 @@ Swagger se publica en `http://localhost:3000/`. `GET /health` devuelve `{ "statu
 
 ### Acceso libre para desarrollo
 
-Para ejecutar los endpoints desde Swagger sin iniciar sesión, configura `NODE_ENV=development` y `DEV_MODE=true` en `backend/.env` y reinicia. En Compose, usa el `.env` de la raíz. El modo afecta a todos los clientes HTTP de esa instancia. Omite JWT (incluso tokens inválidos), roles y propiedad. Usa el administrador de desarrollo para auditoría, y el ciudadano de desarrollo como propietario de incidencias nuevas. `/auth/me` devuelve el administrador de desarrollo.
+Con `NODE_ENV=development` y `DEV_MODE=true`, las consultas conservan el acceso de desarrollo para todos los clientes de la instancia. Configúralo en `backend/.env` o en el `.env` de la raíz para Compose y reinicia. `/auth/me` conserva el administrador de desarrollo; esa respuesta no acredita la identidad para una escritura.
 
-Las operaciones escriben en PostgreSQL y S3 normalmente; necesitan su configuración. Se mantienen las validaciones, transiciones legales, límites de fotos e idempotencia. El arranque falla si faltan las identidades de desarrollo o si DEV_MODE=true se usa fuera de development. Swagger indica el modo activo y no exige Bearer. Para restaurar JWT y permisos, configura `DEV_MODE=false` y reinicia. Login y registro conservan sus contratos.
+Crear incidencias, cambiar estado/prioridad/asignación y añadir fotos requieren JWT real y permisos vigentes incluso con DEV_MODE. En Swagger, inicia sesión y usa **Authorize** con ese token. Alta y fotos requieren rol `civic` y vínculo ciudadano; los demás cambios mantienen sus permisos de negocio. Las operaciones escriben en PostgreSQL y S3 normalmente. El arranque falla si faltan las identidades de desarrollo o si DEV_MODE=true se usa fuera de development. Login y registro conservan sus contratos.
 
 Especificación y plan: [acceso libre de desarrollo](docs/spec/features/26-11-29-swagger-dev-mode/spec.md).
+
+### Auditoría mediante outbox
+
+Antes de arrancar esta versión sobre una base existente, aplica sus migraciones desde `backend/`:
+
+```bash
+npx --yes pnpm@10.34.8 exec prisma migrate deploy --config prisma7.config.ts
+```
+
+Incidencia, historiales actuales, contador y evento pendiente se guardan en la misma transacción de la base principal. Si falla la outbox, se revierte el cambio. La primera operación auditada de una incidencia antigua empieza en la versión 1; no se importan historiales. S3 queda fuera de la transacción SQL. El evento de fotos contiene únicamente sus identificadores y un reintento de tanda confirmada no genera otro evento.
+
+La tabla `audit_outbox` conserva pendientes con `fechaPublicacion=null`. Esta entrega no los publica ni necesita RabbitMQ o `audit-service` disponibles para confirmar cambios. El publicador y consumidor se implementarán en issues posteriores; mientras tanto, los pendientes se acumulan sin limpieza automática.
+
+Para verificar migración, rollback y concurrencia con PostgreSQL real, desde `backend/` y con Docker Desktop disponible:
+
+```bash
+npm run verify:outbox
+```
+
+El comando compila y ejecuta los servicios sobre un PostgreSQL aislado del proyecto Compose `urbanpulse-outbox-verificacion`, con puerto local dinámico y una base nueva por ejecución. Usa credenciales de prueba y un doble de S3; no utiliza la base habitual, RabbitMQ ni AWS real. Aplica las migraciones anteriores, inserta datos de prueba, aplica la nueva y comprueba su reaplicación; después verifica eventos, versiones, idempotencia y rollback mediante un fallo SQL inyectado. Retira contenedores/red al finalizar y conserva el volumen y la base de evidencias. No ejecutes simultáneamente dos verificaciones con el mismo proyecto.
+
+Al ejecutar automáticamente `docker compose exec/run`, usar siempre `-T`.
+
+Alcance y resultados: [spec](docs/spec/features/26-12-08-outbox-auditoria/spec.md) y [plan](docs/spec/features/26-12-08-outbox-auditoria/plan.md).
 
 ## API
 
