@@ -1,3 +1,4 @@
+import { OutboxAuditoriaService } from '../../../src/auditoria/services/outbox-auditoria.service.js';
 import {
   BadRequestException,
   ConflictException,
@@ -13,6 +14,52 @@ const actor = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const operador = { id: actor, role: 'admin', ciudadanoId: null } as const;
 
 describe('Asignación manual de prioridad', () => {
+  it('encadena prioridad manual y automática conservando before y operaciones con igual valor', async () => {
+    const fake = crearPrismaIncidenciasFake();
+    const servicioLocal = new IncidentsService(
+      fake.prisma,
+      new OutboxAuditoriaService(),
+    );
+    const creada = await servicioLocal.create(
+      {
+        title: 'Farola apagada',
+        civicId: propietario,
+        latitude: 0,
+        longitude: 0,
+      },
+      { id: propietario, role: 'civic', ciudadanoId: propietario },
+    );
+    await servicioLocal.cambiarEstado(
+      creada.id,
+      { status: 'validated', cause: 'Validada' },
+      operador,
+    );
+    await servicioLocal.cambiarPrioridad(
+      creada.id,
+      { priority: 'medium', cause: 'Manual' },
+      operador,
+    );
+    await servicioLocal.cambiarPrioridadAutomatica(creada.id, {
+      priority: 'medium',
+      cause: 'Automática',
+    });
+    expect(fake.eventos.map((fila) => fila.versionIncidencia)).toEqual([
+      1n,
+      2n,
+      3n,
+      4n,
+    ]);
+    expect(fake.eventos[2].evento).toMatchObject({
+      action: 'incident.priority_changed',
+      actor: { type: 'user', id: actor, role: 'admin' },
+      changes: { priority: { before: 'low', after: 'medium' } },
+    });
+    expect(fake.eventos[3].evento).toMatchObject({
+      actor: { type: 'service', id: 'backend.priority' },
+      changes: { priority: { before: 'medium', after: 'medium' } },
+    });
+    expect(fake.cambiosPrioridad).toHaveLength(2);
+  });
   let modulo: TestingModule;
   let servicio: IncidentsService;
 
@@ -21,6 +68,7 @@ describe('Asignación manual de prioridad', () => {
     modulo = await Test.createTestingModule({
       providers: [
         IncidentsService,
+        OutboxAuditoriaService,
         { provide: PrismaService, useValue: prisma.prisma },
       ],
     }).compile();
@@ -32,13 +80,16 @@ describe('Asignación manual de prioridad', () => {
   });
 
   async function crearValidada() {
-    const creada = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Farola apagada',
-      civicId: propietario,
-    });
+    const creada = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Farola apagada',
+        civicId: propietario,
+      },
+      { id: propietario, role: 'civic', ciudadanoId: propietario },
+    );
     return servicio.cambiarEstado(
       creada.id,
       { status: 'validated', cause: 'Reporte confirmado' },
@@ -52,7 +103,7 @@ describe('Asignación manual de prioridad', () => {
       await servicio.cambiarPrioridad(
         validada.id,
         { priority, cause: `Motivo ${priority}` },
-        actor,
+        operador,
       );
     }
     await expect(
@@ -106,13 +157,16 @@ describe('Asignación manual de prioridad', () => {
   it.each(['reported', 'rejected'] as const)(
     'bloquea una incidencia en estado %s',
     async (status) => {
-      const creada = await servicio.create({
-        category: 'Iluminación',
-        latitude: 36.72,
-        longitude: -4.42,
-        title: 'Banco roto',
-        civicId: propietario,
-      });
+      const creada = await servicio.create(
+        {
+          category: 'Iluminación',
+          latitude: 36.72,
+          longitude: -4.42,
+          title: 'Banco roto',
+          civicId: propietario,
+        },
+        { id: propietario, role: 'civic', ciudadanoId: propietario },
+      );
       if (status === 'rejected') {
         await servicio.cambiarEstado(
           creada.id,
@@ -124,7 +178,7 @@ describe('Asignación manual de prioridad', () => {
         servicio.cambiarPrioridad(
           creada.id,
           { priority: 'high', cause: 'Revisada' },
-          actor,
+          operador,
         ),
       ).rejects.toBeInstanceOf(ConflictException);
       await expect(
@@ -138,7 +192,7 @@ describe('Asignación manual de prioridad', () => {
       servicio.cambiarPrioridad(
         propietario,
         { priority: 'high', cause: 'Revisada' },
-        actor,
+        operador,
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
@@ -149,7 +203,7 @@ describe('Asignación manual de prioridad', () => {
       servicio.cambiarPrioridad(
         creada.id,
         { priority: 'high', cause: '   ' },
-        actor,
+        operador,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
     await expect(servicio.findOne(creada.id, operador)).resolves.toEqual(
@@ -167,7 +221,7 @@ describe('Asignación manual de prioridad', () => {
         servicio.cambiarPrioridad(
           creada.id,
           { priority, cause: 'Revisada' },
-          actor,
+          operador,
         ),
       ),
     );

@@ -11,9 +11,9 @@ export interface LogoutButtonProps {
 export const LOGOUT_BUTTON_SIZE = 44;
 const LOGOUT_ICON_SIZE = 22;
 
-// Botón circular discreto para cerrar sesión; usa colores de tema (no fijos
-// como LocationToggle) para fundirse con el fondo en ambos modos, al ser un
-// control secundario que no debe competir con el botón principal de la pantalla.
+// Botón circular discreto para cerrar sesión: superficie del tema con sombra
+// suave, al ser un control secundario que no debe competir con el botón principal.
+// Su tamaño (clases `h-11 w-11` = 44dp) debe coincidir con LOGOUT_BUTTON_SIZE.
 export function LogoutButton({ onPress, style }: LogoutButtonProps) {
   const theme = useTheme();
 
@@ -22,11 +22,9 @@ export function LogoutButton({ onPress, style }: LogoutButtonProps) {
       accessibilityRole="button"
       accessibilityLabel="Cerrar sesión"
       onPress={onPress}
-      className="items-center justify-center rounded-full active:opacity-70"
-      style={[
-        { width: LOGOUT_BUTTON_SIZE, height: LOGOUT_BUTTON_SIZE, backgroundColor: theme.backgroundElement },
-        style,
-      ]}>
+      className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-md active:opacity-70"
+      style={style}>
+      {/* El icono no admite `className` para el color: se lee del tema */}
       <MaterialIcons name="logout" size={LOGOUT_ICON_SIZE} color={theme.text} />
     </Pressable>
   );

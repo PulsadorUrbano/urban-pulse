@@ -1,14 +1,27 @@
 import { View, type ViewProps } from 'react-native';
 
 import { ThemeColor } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 
 export type ThemedViewProps = ViewProps & {
   type?: ThemeColor;
 };
 
-export function ThemedView({ style, type, ...otherProps }: ThemedViewProps) {
-  const theme = useTheme();
+// Clase de fondo para cada token del tema (las variables CSS resuelven claro/oscuro).
+export const BACKGROUND_COLOR_CLASSES: Record<ThemeColor, string> = {
+  background: 'bg-background',
+  surface: 'bg-surface',
+  backgroundElement: 'bg-element',
+  backgroundSelected: 'bg-selected',
+  border: 'bg-border',
+  brand: 'bg-brand',
+  brandForeground: 'bg-brand-foreground',
+  text: 'bg-foreground',
+  textSecondary: 'bg-muted',
+  error: 'bg-danger',
+};
 
-  return <View style={[{ backgroundColor: theme[type ?? 'background'] }, style]} {...otherProps} />;
+export function ThemedView({ className, type = 'background', ...otherProps }: ThemedViewProps) {
+  const extraClass = className ? ` ${className}` : '';
+
+  return <View className={`${BACKGROUND_COLOR_CLASSES[type]}${extraClass}`} {...otherProps} />;
 }

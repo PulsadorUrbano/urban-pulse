@@ -1,7 +1,9 @@
 import { ActivityIndicator, Pressable, View, type AccessibilityState } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Colors } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+export type PrimaryButtonVariant = 'primary' | 'secondary';
 
 export interface PrimaryButtonProps {
   label: string;
@@ -12,11 +14,17 @@ export interface PrimaryButtonProps {
   accessibilityState?: AccessibilityState;
   // Clases extra para el contenedor pulsable (p. ej. `flex-1` dentro de una fila).
   className?: string;
+  // `primary`: acción principal con el color de marca; `secondary`: acción neutra.
+  variant?: PrimaryButtonVariant;
 }
 
-// Botón primario de la app. Fondo y texto salen siempre de `Colors.light`
-// (fijos en ambos temas, a propósito): se usa `View` de RN y no `ThemedView`
-// para que el fondo no dependa del tema.
+const VARIANT_BACKGROUND_CLASSES: Record<PrimaryButtonVariant, string> = {
+  primary: 'bg-brand',
+  secondary: 'bg-element',
+};
+
+// Botón de acción de la app. Los colores salen de los tokens del tema, así que
+// se adaptan solos al modo claro u oscuro.
 export function PrimaryButton({
   label,
   onPress,
@@ -25,9 +33,12 @@ export function PrimaryButton({
   accessibilityLabel,
   accessibilityState,
   className,
+  variant = 'primary',
 }: PrimaryButtonProps) {
+  const theme = useTheme();
   const disabledClass = disabled ? ' opacity-70' : '';
   const extraClass = className ? ` ${className}` : '';
+  const isPrimary = variant === 'primary';
 
   return (
     <Pressable
@@ -36,14 +47,14 @@ export function PrimaryButton({
       accessibilityState={accessibilityState}
       disabled={disabled}
       onPress={onPress}
-      className={`rounded-3xl active:opacity-70${disabledClass}${extraClass}`}>
+      className={`rounded-control active:opacity-70${disabledClass}${extraClass}`}>
       <View
-        className="items-center justify-center rounded-3xl px-6 py-4"
-        style={{ backgroundColor: Colors.light.background }}>
+        className={`items-center justify-center rounded-control px-6 py-4 ${VARIANT_BACKGROUND_CLASSES[variant]}`}>
         {isLoading ? (
-          <ActivityIndicator />
+          // `ActivityIndicator` no admite `className` para el color: se lee del tema
+          <ActivityIndicator color={isPrimary ? theme.brandForeground : theme.text} />
         ) : (
-          <ThemedText type="smallBold" style={{ color: Colors.light.text }}>
+          <ThemedText type="smallBold" themeColor={isPrimary ? 'brandForeground' : 'text'}>
             {label}
           </ThemedText>
         )}

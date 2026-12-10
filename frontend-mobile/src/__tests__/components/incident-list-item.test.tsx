@@ -41,4 +41,16 @@ describe('IncidentListItem', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(onPress).toHaveBeenCalledWith(incidentSummaryFixture.id);
   });
+
+  it('se muestra como tarjeta del tema con el título en negrita', async () => {
+    await render(<IncidentListItem incident={incidentSummaryFixture} onPress={jest.fn()} />);
+
+    const cardClassName = screen.getByTestId('incident-list-item-card').props.className as string;
+    expect(cardClassName).toContain('bg-surface');
+    expect(cardClassName).toContain('rounded-card');
+    expect(screen.getByText(incidentSummaryFixture.title)).toHaveProp(
+      'className',
+      expect.stringContaining('font-semibold'),
+    );
+  });
 });

@@ -151,6 +151,19 @@ describe('PhotoPicker', () => {
     expect(props.onRemovePhoto).not.toHaveBeenCalled();
   });
 
+  it('«Cancelar» cierra la hoja sin llamar a ningún callback', async () => {
+    const user = userEvent.setup();
+    const { props } = await renderPhotoPicker();
+
+    await user.press(screen.getByLabelText('Añadir imágenes'));
+    expect(screen.getByText('Añadir foto')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.queryByText('Elige la fuente')).not.toBeOnTheScreen();
+    expect(props.onAttachFromCamera).not.toHaveBeenCalled();
+    expect(props.onAttachFromLibrary).not.toHaveBeenCalled();
+  });
+
   it('al cerrar la hoja por el backdrop no queda ningún callback programado tras el retardo', async () => {
     const user = userEvent.setup();
     const { props } = await renderPhotoPicker();
@@ -282,5 +295,30 @@ describe('PhotoPicker', () => {
     await user.press(emptyStateButton);
 
     expect(screen.queryByText('Elige la fuente')).not.toBeOnTheScreen();
+  });
+
+  it('el estado vacío y el recuadro de añadir usan borde discontinuo', async () => {
+    const { renderResult } = await renderPhotoPicker();
+
+    expect(screen.getByLabelText('Añadir imágenes')).toHaveProp(
+      'className',
+      expect.stringContaining('border-dashed'),
+    );
+
+    await renderResult.rerender(
+      <PhotoPicker
+        selectedPhotoUris={[cameraPhotoUri]}
+        isProcessingPhoto={false}
+        errorMessage={null}
+        onAttachFromCamera={jest.fn()}
+        onAttachFromLibrary={jest.fn()}
+        onRemovePhoto={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText('Añadir imagen')).toHaveProp(
+      'className',
+      expect.stringContaining('border-dashed'),
+    );
   });
 });

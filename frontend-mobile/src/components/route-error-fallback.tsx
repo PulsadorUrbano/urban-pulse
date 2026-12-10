@@ -1,6 +1,6 @@
-import { Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PrimaryButton } from '@/components/primary-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 
@@ -22,14 +22,12 @@ export function RouteErrorFallback({ retry }: RouteErrorFallbackProps) {
         <ThemedText themeColor="textSecondary" className="text-center">
           Se ha producido un error inesperado al mostrar esta pantalla. Inténtalo de nuevo.
         </ThemedText>
-        <Pressable
-          accessibilityRole="button"
+        <PrimaryButton
+          label="Reintentar"
           onPress={() => {
             void retry();
           }}
-          className="rounded-full bg-black px-6 py-3 active:opacity-70">
-          <ThemedText className="text-white">Reintentar</ThemedText>
-        </Pressable>
+        />
       </SafeAreaView>
     </ThemedView>
   );

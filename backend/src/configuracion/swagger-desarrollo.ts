@@ -3,9 +3,8 @@ import { esModoDesarrollo } from './modo-desarrollo.js';
 
 export function configurarSwaggerDesarrollo(documento: OpenAPIObject): void {
   if (!esModoDesarrollo()) return;
-  documento.info.description = `${documento.info.description ?? ''}\n\nDEV_MODE activo: acceso sin JWT, rol ni propiedad. Se utiliza el administrador de desarrollo para auditoría y el ciudadano de desarrollo para crear incidencias. Las escrituras son reales.`;
+  documento.info.description = `${documento.info.description ?? ''}\n\nDEV_MODE activo: las consultas conservan el acceso de desarrollo. Las escrituras de incidencias y fotos requieren JWT real y permisos vigentes. Usa Authorize con el token del usuario que realiza el cambio.`;
   documento.security = [];
-  if (documento.components) delete documento.components.securitySchemes;
   for (const ruta of Object.values(documento.paths)) {
     if (!ruta) continue;
     for (const metodo of [
@@ -19,7 +18,14 @@ export function configurarSwaggerDesarrollo(documento: OpenAPIObject): void {
       'trace',
     ] as const) {
       const operacion = ruta[metodo];
-      if (operacion) operacion.security = [];
+      if (
+        operacion &&
+        !(
+          'x-autenticacion-real' in operacion &&
+          operacion['x-autenticacion-real'] === true
+        )
+      )
+        operacion.security = [];
     }
   }
 }

@@ -2,10 +2,9 @@
 import type { ReactNode } from 'react';
 
 import { render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 
 import AppTabs, { CustomTabList, TabButton } from '@/components/app-tabs.web';
-import { Colors } from '@/constants/theme';
 
 // `Tabs`/`TabList`/`TabTrigger` de `expo-router/ui` necesitan un árbol de
 // navegación real (una `Screen` con nombre de archivo resuelto) para saber
@@ -46,24 +45,24 @@ describe('TabButton', () => {
     await render(<TabButton isFocused>Inicio</TabButton>);
 
     const label = screen.getByText('Inicio');
-    expect(StyleSheet.flatten(label.props.style).color).toBe(Colors.light.text);
+    expect(label.props.className).toContain('text-foreground');
 
     const container = label.parent;
     expect(container).not.toBeNull();
     // `ThemedView` recibe `type="backgroundSelected"` cuando `isFocused` es verdadero.
-    expect(StyleSheet.flatten(container?.props.style).backgroundColor).toBe(Colors.light.backgroundSelected);
+    expect(container?.props.className).toContain('bg-selected');
   });
 
   it('sin isFocused usa los colores de pestaña inactiva (fondo neutro y texto secundario)', async () => {
     await render(<TabButton isFocused={false}>Mis incidencias</TabButton>);
 
     const label = screen.getByText('Mis incidencias');
-    expect(StyleSheet.flatten(label.props.style).color).toBe(Colors.light.textSecondary);
+    expect(label.props.className).toContain('text-muted');
 
     const container = label.parent;
     expect(container).not.toBeNull();
     // `ThemedView` recibe `type="backgroundElement"` cuando `isFocused` es falso.
-    expect(StyleSheet.flatten(container?.props.style).backgroundColor).toBe(Colors.light.backgroundElement);
+    expect(container?.props.className).toContain('bg-element');
   });
 });
 

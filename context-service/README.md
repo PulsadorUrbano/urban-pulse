@@ -148,7 +148,7 @@ Las variables locales del microservicio se documentan en [`context-service/.env.
 | Variable | Ámbito | Valor por defecto | Descripción |
 | --- | --- | --- | --- |
 | `PORT` | `context-service/.env` | `3002` | Puerto HTTP de escucha del microservicio. En Compose se inyecta desde `CONTEXT_PORT`. |
-| `DATABASE_URL` | `context-service/.env` | `postgresql://context_user:change-me-context@127.0.0.1:5433/urbanpulse_context?schema=public` | Cadena de conexión PostgreSQL/PostGIS para Prisma. En Compose se construye a partir de `CONTEXT_DB_*`. |
+| `DATABASE_URL` | `context-service/.env` | `postgresql://context_user:change-me-context@127.0.0.1:5434/urbanpulse_context?schema=public` | Cadena de conexión PostgreSQL/PostGIS para Prisma. En Compose se construye a partir de `CONTEXT_DB_*`. |
 | `DB_SYNC` | `context-service/.env` | Vacío (`deploy` en Compose vía `CONTEXT_DB_SYNC`) | Vacío: gestión manual con CLI. `deploy`: ejecuta `prisma migrate deploy` al arrancar. `dbpush`: ejecuta `prisma db push`. |
 | `AEMET_API_KEY` | Raíz y `context-service/.env` | Vacío | Clave opcional de AEMET OpenData (cabecera `api_key`). Si se omite, el servicio arranca con normalidad y las fuentes AEMET quedan marcadas como `stale`. |
 | `INGESTION_SCHEDULER_ENABLED` | `context-service/.env` | `true` | Activa (`true`) o desactiva (`false`) el planificador interno de ingesta periódica. |
@@ -157,7 +157,7 @@ Las variables locales del microservicio se documentan en [`context-service/.env.
 | `CONTEXT_DB_NAME` | `.env` raíz (Compose) | `urbanpulse_context` | Nombre de la base de datos del contenedor `context-db`. |
 | `CONTEXT_DB_USER` | `.env` raíz (Compose) | `context_user` | Usuario PostgreSQL del contenedor `context-db`. |
 | `CONTEXT_DB_PASSWORD` | `.env` raíz (Compose) | `change-me-context` | Contraseña PostgreSQL del contenedor `context-db` (sustituir en local y producción). |
-| `CONTEXT_DB_PORT` | `.env` raíz (Compose) | `5433` | Puerto publicado en `127.0.0.1` para acceso local a `context-db`. |
+| `CONTEXT_DB_PORT` | `.env` raíz (Compose) | `5434` | Puerto publicado en `127.0.0.1` para acceso local a `context-db`. |
 | `CONTEXT_PORT` | `.env` raíz (Compose) | `3002` | Puerto publicado en `127.0.0.1` para `context-service`. |
 | `CONTEXT_DB_SYNC` | `.env` raíz (Compose) | `deploy` | Valor pasado como `DB_SYNC` al contenedor `context-service`. |
 

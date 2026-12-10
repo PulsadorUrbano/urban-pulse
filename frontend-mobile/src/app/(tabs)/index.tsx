@@ -1,13 +1,14 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogoutButton } from '@/components/logout-button';
+import { PrimaryButton } from '@/components/primary-button';
 import { TypewriterText } from '@/components/typewriter-text';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, Spacing } from '@/constants/theme';
 import { useSession } from '@/hooks/use-session';
 import { confirmAction } from '@/utils/confirm-action';
 import { buildGreetings } from '@/utils/greetings';
@@ -52,24 +53,21 @@ export default function HomeScreen() {
   return (
     <ThemedView className="flex-1 flex-row justify-center">
       <SafeAreaView
-        className="flex-1 items-center gap-4 px-6"
-        style={{ paddingBottom: BottomTabInset + Spacing.three, maxWidth: MaxContentWidth }}>
-        <ThemedView className="flex-1 items-center justify-center gap-4 px-6">
+        className="max-w-[800px] flex-1 items-center gap-4 px-6"
+        // El margen inferior depende de la altura de la barra de pestañas de cada plataforma
+        style={{ paddingBottom: BottomTabInset + Spacing.three }}>
+        <View className="flex-1 items-center justify-center gap-4 px-6">
           <TypewriterText type="serifTitle" text={greeting} className="text-center" />
-          <ThemedText type="default" themeColor="textSecondary" className="text-center">
+          <ThemedText type="default" themeColor="brand" className="text-center">
             UrbanPulse
           </ThemedText>
-        </ThemedView>
+        </View>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Registrar incidencia"
+        <PrimaryButton
+          label="Registrar incidencia"
           onPress={() => router.push('/incidents/new')}
-          className="self-stretch rounded-3xl active:opacity-70">
-          <ThemedView type="backgroundElement" className="items-center justify-center rounded-3xl px-6 py-4">
-            <ThemedText type="smallBold">Registrar incidencia</ThemedText>
-          </ThemedView>
-        </Pressable>
+          className="self-stretch"
+        />
       </SafeAreaView>
 
       <LogoutButton
@@ -77,10 +75,7 @@ export default function HomeScreen() {
         style={{
           position: 'absolute',
           zIndex: 10,
-          // Tailwind/NativeWind no dispone de utility para `elevation`
-          // (sombra en Android); se mantiene inline junto a la posición,
-          // que depende de los insets de la safe area.
-          elevation: 10,
+          // La posición depende de los insets de la safe area (dato dinámico)
           top: insets.top + Spacing.two,
           left: insets.left + Spacing.three,
         }}

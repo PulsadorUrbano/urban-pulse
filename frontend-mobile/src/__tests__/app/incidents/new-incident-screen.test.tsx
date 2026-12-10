@@ -361,23 +361,24 @@ describe('NewIncidentScreen', () => {
     expect(screen.getByLabelText('Desactivar ubicación')).toBeOnTheScreen();
   });
 
-  it('aplica los colores finales: Enviar con fondo blanco y texto negro, y el toggle con fondo negro', async () => {
+  it('aplica los colores finales: Enviar y el toggle de ubicación con el color de marca', async () => {
     await renderScreen();
 
-    // El Pressable solo gestiona la opacidad activa; el fondo blanco final
-    // (#ffffff) vive en el `View` interior que contiene el texto "Enviar".
+    // El Pressable solo gestiona la opacidad activa; el fondo de marca vive en
+    // el `View` interior que contiene el texto "Enviar" (clase semántica del tema).
     const submitButton = screen.getByLabelText('Enviar incidencia');
-    expect(submitButton.children[0]).toHaveStyle({ backgroundColor: '#ffffff' });
+    expect(submitButton.children[0]).toHaveProp('className', expect.stringContaining('bg-brand'));
 
-    // El texto "Enviar" (ThemedText) recibe el color final negro (#000000).
-    expect(screen.getByText('Enviar')).toHaveStyle({ color: '#000000' });
+    // El texto "Enviar" (ThemedText) usa el color de texto sobre la marca.
+    expect(screen.getByText('Enviar')).toHaveProp(
+      'className',
+      expect.stringContaining('text-brand-foreground'),
+    );
 
-    // DEBUG temporal: inspeccionar props del host del toggle.
     // El botón de localización (ubicación activada por defecto en los mocks)
-    // usa `bg-black` en className, que debe resolver a #000000 en el estilo.
-    expect(screen.getByLabelText('Desactivar ubicación')).toHaveStyle({
-      backgroundColor: '#000000',
-    });
+    // también usa el color de marca: su capa de marca está visible.
+    expect(screen.getByLabelText('Desactivar ubicación')).toBeOnTheScreen();
+    expect(screen.getByTestId('location-toggle-enabled-layer')).toHaveStyle({ opacity: 1 });
   });
 
   it('al adjuntar una foto y enviar, pasa la URI adjunta como segundo argumento de createIncident', async () => {

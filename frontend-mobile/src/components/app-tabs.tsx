@@ -7,10 +7,12 @@ export default function AppTabs() {
   const colors = Colors[scheme ?? 'light'];
 
   return (
+    // `NativeTabs` solo acepta colores por props (no `className`): se leen del tema
     <NativeTabs
-      backgroundColor={colors.background}
+      backgroundColor={colors.surface}
       indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
+      tintColor={colors.brand}
+      labelStyle={{ selected: { color: colors.brand } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Inicio</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon

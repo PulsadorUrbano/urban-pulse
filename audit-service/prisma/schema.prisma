@@ -1,0 +1,47 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccionAuditoria {
+  creacion          @map("incident.created")
+  cambio_estado     @map("incident.status_changed")
+  cambio_prioridad  @map("incident.priority_changed")
+  cambio_asignacion @map("incident.assignment_changed")
+  imagenes_agregadas @map("incident.images_added")
+}
+
+enum TipoActor {
+  user
+  service
+}
+
+model EventoAuditoria {
+  eventId         String         @id @map("event_id") @db.Uuid
+  schemaVersion   Int            @map("schema_version")
+  incidentId      String         @map("incident_id") @db.Uuid
+  incidentVersion BigInt         @map("incident_version")
+  action          AccionAuditoria
+  actorType       TipoActor      @map("actor_type")
+  actorId         String         @map("actor_id") @db.VarChar(64)
+  actorRole       String?        @map("actor_role") @db.VarChar(32)
+  occurredAt      DateTime       @map("occurred_at") @db.Timestamptz(3)
+  receivedAt      DateTime       @default(now()) @map("received_at") @db.Timestamptz(3)
+  correlationId   String         @map("correlation_id") @db.Uuid
+  reasonText      String?        @map("reason_text") @db.VarChar(1000)
+  reasonTruncated Boolean        @default(false) @map("reason_truncated")
+  changes         Json           @db.JsonB
+
+  @@unique([incidentId, incidentVersion], map: "audit_events_incident_version_key")
+  @@index([occurredAt(sort: Desc), eventId(sort: Desc)], map: "audit_events_time_idx")
+  @@index([incidentId, occurredAt(sort: Desc), eventId(sort: Desc)], map: "audit_events_incident_time_idx")
+  @@index([actorType, actorId, occurredAt(sort: Desc), eventId(sort: Desc)], map: "audit_events_actor_time_idx")
+  @@index([action, occurredAt(sort: Desc), eventId(sort: Desc)], map: "audit_events_action_time_idx")
+  @@map("audit_events")
+}
