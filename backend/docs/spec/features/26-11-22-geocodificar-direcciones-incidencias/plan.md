@@ -3,7 +3,7 @@
 - Objetivo: asociar automáticamente una dirección fiable a las coordenadas de una incidencia sin cambiar los consumidores.
 - Arquitectura: servicio Nest de geocodificación inversa con Nominatim, integrado antes de la transacción actual.
 - Herramientas: Node.js 22, NestJS 12, Prisma 7.10.1, Vitest y `fetch` nativo.
-- Especificación: [Contrato y criterios](../specs/2026-11-22-geocodificar-direcciones-incidencias-spec.md).
+- Especificación: [Contrato y criterios](spec.md).
 - Rama: `feature/210-normalizar-direcciones`.
 - Estado: implementado y verificado, incluido el ajuste de latencia; no desplegado.
 
@@ -23,6 +23,8 @@
 | --- | --- |
 | Número, código postal o distrito ausente | La normalización devuelve `null` sin inventar valores. |
 | Caída del geocodificador | La incidencia se guarda con `location.address: null`. |
+| Respuesta HTTP con cuerpo bloqueado | Timeout cubre `fetch` y `response.json()`; la incidencia se guarda sin dirección. |
+| Espera en cola bloqueada | La solicitud abandona la cola al segundo y nunca llama al proveedor después; la incidencia se guarda sin dirección. |
 | Dirección manual sobrescrita | El servicio de incidencias no consulta al geocodificador cuando recibe `address`. |
 | Repetición de coordenadas | El servicio reutiliza la respuesta cacheada sin repetir `fetch`. |
 | Cambios accidentales en consumidores | Revisar el listado de archivos modificados y confirmar cero cambios frontend. |
@@ -37,6 +39,7 @@
 | Modificar | `.env.example`, `backend/.env.example`, `backend/README.md` | Documentar opciones y límites del proveedor en entorno local y Compose. |
 | Modificar | `database/diagram.dbml`, `backend/prisma/schema.prisma` | Mantener sincronizado el significado de `Address.street`, sin alterar columnas. |
 | Modificar | `backend/docs/spec/endpoint/post-incidents/README.md` | Actualizar el comportamiento observable del endpoint. |
+| Crear | `MSG.md` | Propuesta de título y descripción para la PR, incluido el pendiente de coordinación. |
 | Crear/actualizar | Esta especificación y este plan | Registrar requisitos, tareas y resultados reales. |
 
 ## Tarea 1: servicio de geocodificación
@@ -65,36 +68,47 @@
 - [x] Reducir el tiempo máximo de cola y probar que una consulta vencida no llama al proveedor ni bloquea el alta.
 - [x] Actualizar la especificación y la ficha de `POST /incidents`.
 
+## Revisión de PR y sincronización con `dev` (2026-12-12)
+
+- [x] Resolver el conflicto de `IncidentsModule` conservando mapa, auditoría y geocodificador.
+- [x] Resolver conflictos de `IncidentsService` y pruebas conservando la autenticación y auditoría nuevas de `dev`, además de la geocodificación.
+- [x] Corregir el User-Agent con el identificador de repositorio `PulsadorUrbano/urban-pulse` en el valor por defecto y ambos ejemplos de entorno.
+- [x] Mover esta especificación y el plan a una carpeta de feature conjunta.
+- [ ] Confirmar con el equipo la aceptación del envío de coordenadas a Nominatim; no se registra como confirmado hasta recibir esa respuesta.
+- [x] Añadir cobertura de timeout durante lectura del cuerpo y expiración de espera en cola, incluyendo alta de incidencia sin dirección.
+
+La rama se sincronizó mediante el merge `0ce7abb6` con la punta actual de `origin/dev` (`168fcd0f`). Los archivos frontend que aparecen por el merge provienen de esa rama; no se modificaron como parte de este feature. La comparación neta contra `origin/dev` no muestra cambios bajo `frontend-mobile/` ni `frontend-web/`.
+
 ## Comprobaciones finales
 
 | Comprobación | Comando | Resultado real |
 | --- | --- | --- |
-| Unitarias | `pnpm.cmd test` desde `backend/` | Correcto: 29 archivos y 360 pruebas |
-| Compilación | `pnpm.cmd run build` desde `backend/` | Correcta; generó Prisma Client 7.10.1 y compiló Nest |
-| Lint | `pnpm.cmd run lint` desde `backend/` | Código 0; conserva dos advertencias previas en pruebas de seed y autenticación |
-| Formato | `pnpm.cmd exec prettier --check` sobre los TypeScript modificados | Correcto |
-| Diff | `git diff --check` desde la raíz | Correcto; Git mostró avisos de normalización LF/CRLF de Windows |
+| Unitarias | `pnpm.cmd test` desde `backend/` | Correcto: 39 archivos, 564 pruebas |
+| Compilación | `pnpm.cmd run build` desde `backend/` | Correcto; Prisma Client generado y Nest compilado |
+| Lint | `pnpm.cmd run lint` desde `backend/` | Código 0; dos advertencias preexistentes en pruebas de seed y autenticación |
+| Formato | `pnpm.cmd exec prettier --check` sobre TypeScript afectados | Correcto |
+| Diff | `git diff --check` desde la raíz | Correcto para los cambios propios; Git advierte normalización LF/CRLF en Windows |
 
 - [x] Revisar que el contrato y los modelos documentados coinciden con el código.
-- [x] Confirmar que ningún archivo de `frontend-mobile/` o `frontend-web/` se modificó.
+- [x] Comparar el diff de feature contra el `origin/dev` integrado y confirmar que no quedan cambios propios en frontends.
 
 ## Confirmación de implementación
 
-- Estado final: Implementado y verificado mediante las comprobaciones aplicables.
-- Fecha de revisión: 2026-11-22.
-- Resultado entregado: geocodificación inversa best-effort en la creación, persistencia por el modelo existente, pruebas y documentación actualizadas.
+- Estado final: Implementado y verificado técnicamente; confirmación de coordinación pendiente.
+- Fecha de revisión: 2026-12-12.
+- Resultado entregado: geocodificación inversa best-effort, timeouts completos, documentación reorganizada, mensaje de PR y merge de `dev` con conflictos resueltos.
 
 | Criterio de aceptación | Evidencia concreta | Resultado |
 | --- | --- | --- |
-| 1 | `test/incidents/services/incidents.service.spec.ts`: dirección automática persistida | Cumplido |
-| 2 | `test/incidents/services/incidents.service.spec.ts`: dirección manual evita consulta | Cumplido |
-| 3 | Pruebas de normalización y fallo externo; alta permanece exitosa | Cumplido |
-| 4 | Solo comentario semántico en `schema.prisma`; sin migraciones estructurales ni cambios frontend | Cumplido |
-| 5 | 360 unitarias, build, lint y formato ejecutados | Cumplido |
+| 1 | `test/incidents/services/incidents.service.spec.ts`: dirección automática persistida, verificada tras el merge | Cumplido |
+| 2 | `test/incidents/services/incidents.service.spec.ts`: dirección manual evita consulta, verificada tras el merge | Cumplido |
+| 3 | Pruebas de respuesta incompleta, fallo externo y timeout del cuerpo; el alta permanece exitosa | Cumplido |
+| 4 | Merge `0ce7abb6`, esquema Prisma sin cambios estructurales y diff frontend vacío frente a `origin/dev` | Cumplido |
+| 5 | `incidents.service.spec.ts` comprueba alta sin dirección en cola vencida y cuerpo JSON bloqueado; suite 564/564 | Cumplido |
 
-- Comprobaciones: `pnpm.cmd test` (360/360); `pnpm.cmd run build` (correcto); `pnpm.cmd run lint` (código 0, dos advertencias previas ajenas); Prettier (correcto); `git diff --check` (correcto).
-- Decisiones y desviaciones: no se añadieron columnas ni migraciones; `Address.street` representa la línea completa con vía y número. Se restauraron dependencias desde el lockfile congelado para ejecutar las verificaciones, sin cambios en manifiestos ni lockfile.
-- Limitaciones y pendientes: no se hizo una consulta real a Nominatim. La frecuencia y caché son por proceso; varias réplicas requieren limitación compartida o usar otra instancia/proveedor. Los fallos o resultados sin número, código postal o distrito reconocido dejan `address` en `null`.
+- Comprobaciones: `pnpm.cmd test` (564/564); `pnpm.cmd run build` (correcto); `pnpm.cmd run lint` (código 0, dos advertencias previas); Prettier (correcto); `git diff --check` (correcto para cambios propios).
+- Decisiones y desviaciones: no se añadieron columnas ni migraciones; `Address.street` representa la línea completa con vía y número. Se restauró `amqplib` incluido en el lockfile de `dev` antes de compilar; no se modificaron manifiestos ni lockfile en esta revisión.
+- Limitaciones y pendientes: no se contactó con Nominatim en las pruebas. La coordinación del envío de coordenadas al tercero debe confirmarla el equipo. La frecuencia y caché son por proceso; varias réplicas requieren limitación compartida o un proveedor/servicio propio.
 
 ### Verificación del ajuste de cola (2026-11-30)
 

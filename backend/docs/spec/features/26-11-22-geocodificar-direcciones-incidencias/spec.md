@@ -4,9 +4,9 @@
 - Asistente de IA: OpenCode.
 - Modelo de IA que creó la especificación: opencode-go/gpt-6-luna.
 - Rama: `feature/210-normalizar-direcciones`.
-- Última actualización: 2026-11-30.
-- Estado: implementado y verificado mediante pruebas unitarias, compilación y lint; no se contactó al proveedor real.
-- Plan: [Plan de implementación](../plans/2026-11-22-geocodificar-direcciones-incidencias-plan.md).
+- Última actualización: 2026-12-12.
+- Estado: implementado y verificado técnicamente; pendiente la confirmación de coordinación con el equipo.
+- Plan: [Plan de implementación](plan.md).
 - Referencias: issue #210; modelo existente de direcciones y ubicaciones.
 
 ## Objetivo y decisiones vigentes
@@ -15,7 +15,7 @@ Al crear una incidencia con coordenadas, el backend intenta asociar una direcci�
 
 - Alcance confirmado: geocodificación inversa best-effort dentro del backend, persistencia de la dirección existente y documentación del contrato.
 - Decisiones confirmadas: una dirección enviada explícitamente tiene prioridad; en su ausencia, Nominatim se consulta antes de abrir la transacción de Prisma. La resolución requiere vía, número, código postal español de cinco dígitos y distrito de Málaga reconocido. La espera en la cola de limitación se acota a un segundo para no prolongar el POST si hay consultas pendientes.
-- Suposiciones por validar: el volumen de uso es bajo y compatible con el servicio público de Nominatim; la caché y el límite por proceso son apropiados mientras exista una sola instancia. El envío de coordenadas exactas a este tercero queda documentado; no se envían el título, la descripción ni la identidad.
+- Suposiciones por validar: el volumen de uso es bajo y compatible con el servicio público de Nominatim; la caché y el límite por proceso son apropiados mientras exista una sola instancia. El envío de coordenadas exactas a este tercero queda documentado; no se envían el título, la descripción ni la identidad. Queda pendiente confirmar con el equipo la aceptación de enviar las coordenadas al proveedor.
 - Fuera de alcance: cambios en `frontend-mobile/` o `frontend-web/`, nueva ruta HTTP, migración o cambio estructural del modelo, edición de coordenadas y garantía de dirección para resultados incompletos.
 
 ## Contexto verificado
@@ -63,7 +63,7 @@ No se añade entidad ni campo: la relación actual cubre la necesidad y permite 
 
 ## Diseño mínimo
 
-`GeocodificacionInversaService` envía únicamente las coordenadas a Nominatim usando `fetch` de Node, establece `User-Agent` y `Accept-Language`, limita la frecuencia a una solicitud por segundo por proceso, espera como máximo un segundo en la cola, deduplica peticiones concurrentes por coordenada y cachea resultados en memoria por 24 horas. Si se supera el tiempo máximo de cola, omite la consulta y la incidencia se crea sin dirección. El tiempo de espera del proveedor está limitado por configuración. `NOMINATIM_ENDPOINT`, `NOMINATIM_USER_AGENT` y `NOMINATIM_TIMEOUT_MS` se documentan en ambos ejemplos de entorno: `backend/.env.example` para ejecución local y `.env.example` en la raíz para Compose. El número, distrito y código postal se validan antes de construir `IncidentAddress`. La consulta ocurre fuera de la transacción; la dirección resuelta se reutiliza con el `upsert` ya existente. Si los datos se presentan directamente a usuarios, debe mostrarse la atribución requerida por OpenStreetMap.
+`GeocodificacionInversaService` envía únicamente las coordenadas a Nominatim usando `fetch` de Node, establece `User-Agent` y `Accept-Language`, limita la frecuencia a una solicitud por segundo por proceso, abandona la cola al superar un segundo, deduplica peticiones concurrentes por coordenada y cachea resultados en memoria por 24 horas. Una solicitud que abandona la cola no se ejecuta después. El timeout externo se mantiene activo durante la petición y la lectura del cuerpo JSON; un timeout o error se trata como ausencia de dirección. `NOMINATIM_ENDPOINT`, `NOMINATIM_USER_AGENT` y `NOMINATIM_TIMEOUT_MS` se documentan en ambos ejemplos de entorno: `backend/.env.example` para ejecución local y `.env.example` en la raíz para Compose. El número, distrito y código postal se validan antes de construir `IncidentAddress`. La consulta ocurre fuera de la transacción; la dirección resuelta se reutiliza con el `upsert` ya existente. Si los datos se presentan directamente a usuarios, debe mostrarse la atribución requerida por OpenStreetMap.
 
 ## Criterios de aceptación
 
@@ -72,7 +72,8 @@ No se añade entidad ni campo: la relación actual cubre la necesidad y permite 
 3. Una respuesta incompleta, un distrito no reconocido, un timeout o un error externo no impiden guardar la incidencia y producen `address: null`.
 4. No se cambian Prisma estructuralmente, las migraciones ni los frontends.
 5. Los casos de mapeo, caché, fallo y persistencia se verifican con pruebas unitarias y dobles; no se hacen peticiones reales al proveedor.
-6. La espera en la cola de limitación no supera un segundo; si vence, la incidencia se crea sin dirección.
+6. La espera en la cola de limitación no supera un segundo; si vence, la incidencia se crea sin dirección y la consulta descartada no se ejecuta posteriormente.
+7. El timeout sigue activo durante la lectura de `response.json()`; si el cuerpo no termina, la incidencia se crea sin dirección.
 
 ## Documentación de endpoints
 
