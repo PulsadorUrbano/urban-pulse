@@ -20,6 +20,7 @@ describe('Asignación manual de prioridad', () => {
     const fake = crearPrismaIncidenciasFake();
     const servicioLocal = new IncidentsService(
       fake.prisma,
+      crearGeocodificadorInversoFalso(),
       new OutboxAuditoriaService(),
     );
     const creada = await servicioLocal.create(

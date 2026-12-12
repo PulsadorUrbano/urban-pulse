@@ -5,7 +5,7 @@ import type { IncidentAddress } from '../incident.js';
 
 const DIRECCION_NOMINATIM = 'https://nominatim.openstreetmap.org/reverse';
 const USER_AGENT_POR_DEFECTO =
-  'UrbanPulse/1.0 (https://github.com/PulsadorUrbano/UrbanPulse)';
+  'UrbanPulse/1.0 (https://github.com/PulsadorUrbano/urban-pulse)';
 const INTERVALO_MINIMO_MS = 1_000;
 const ESPERA_MAXIMA_COLA_MS = 1_000;
 const DURACION_CACHE_MS = 24 * 60 * 60 * 1_000;
@@ -32,6 +32,13 @@ const distritoPorNombre: Readonly<Record<string, AddressDistrict>> = {
 interface EntradaCache {
   direccion: IncidentAddress | null;
   caducaEn: number;
+}
+
+interface ConsultaPendiente {
+  latitude: number;
+  longitude: number;
+  encoladaEn: number;
+  resolver: (direccion: IncidentAddress | null | undefined) => void;
 }
 
 function esRegistro(valor: unknown): valor is Record<string, unknown> {
@@ -97,8 +104,9 @@ export class GeocodificacionInversaService {
     string,
     Promise<IncidentAddress | null>
   >();
-  private colaSolicitudes: Promise<void> = Promise.resolve();
-  private ultimaSolicitudEnviada = 0;
+  private readonly solicitudesPendientes: ConsultaPendiente[] = [];
+  private procesadorColaActivo = false;
+  private ultimaSolicitudEnviada: number | null = null;
 
   constructor(config: ConfigService) {
     this.endpoint =
@@ -131,72 +139,103 @@ export class GeocodificacionInversaService {
     return consulta;
   }
 
-  private async consultar(
+  private consultar(
     latitude: number,
     longitude: number,
   ): Promise<IncidentAddress | null | undefined> {
+    return new Promise((resolver) => {
+      this.solicitudesPendientes.push({
+        latitude,
+        longitude,
+        encoladaEn: Date.now(),
+        resolver,
+      });
+      this.iniciarProcesadorCola();
+    });
+  }
+
+  private iniciarProcesadorCola(): void {
+    if (this.procesadorColaActivo) return;
+    this.procesadorColaActivo = true;
+    void this.procesarCola().finally(() => {
+      this.procesadorColaActivo = false;
+      if (this.solicitudesPendientes.length > 0) {
+        this.iniciarProcesadorCola();
+      }
+    });
+  }
+
+  private async procesarCola(): Promise<void> {
+    while (this.solicitudesPendientes.length > 0) {
+      const consulta = this.solicitudesPendientes.shift();
+      if (!consulta) continue;
+
+      const esperaMs =
+        this.ultimaSolicitudEnviada === null
+          ? 0
+          : Math.max(
+              0,
+              this.ultimaSolicitudEnviada + INTERVALO_MINIMO_MS - Date.now(),
+            );
+      const esperaDisponibleMs =
+        ESPERA_MAXIMA_COLA_MS - (Date.now() - consulta.encoladaEn);
+
+      if (esperaDisponibleMs < 0 || esperaMs > esperaDisponibleMs) {
+        consulta.resolver(undefined);
+        continue;
+      }
+
+      if (esperaMs > 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, esperaMs));
+      }
+      if (Date.now() - consulta.encoladaEn > ESPERA_MAXIMA_COLA_MS) {
+        consulta.resolver(undefined);
+        continue;
+      }
+
+      this.ultimaSolicitudEnviada = Date.now();
+      void this.consultarProveedor(consulta.latitude, consulta.longitude).then(
+        consulta.resolver,
+        () => consulta.resolver(undefined),
+      );
+    }
+  }
+
+  private async consultarProveedor(
+    latitude: number,
+    longitude: number,
+  ): Promise<IncidentAddress | null | undefined> {
+    const url = new URL(this.endpoint);
+    url.searchParams.set('format', 'jsonv2');
+    url.searchParams.set('addressdetails', '1');
+    url.searchParams.set('zoom', '18');
+    url.searchParams.set('lat', String(latitude));
+    url.searchParams.set('lon', String(longitude));
+
+    const abortController = new AbortController();
+    const timeout = setTimeout(
+      () => abortController.abort(),
+      this.tiempoEsperaMs,
+    );
     try {
-      const respuesta = await this.consultarConLimite(latitude, longitude);
-      if (!respuesta) return undefined;
-      if (!respuesta.ok) throw new Error('Respuesta HTTP no satisfactoria');
+      const respuesta = await fetch(url, {
+        headers: {
+          'User-Agent': this.userAgent,
+          'Accept-Language': 'es',
+        },
+        signal: abortController.signal,
+      });
+      if (!respuesta.ok) {
+        throw new Error('Respuesta HTTP no satisfactoria');
+      }
       return normalizarRespuestaNominatim(await respuesta.json());
     } catch {
       this.logger.warn(
         'No se pudo resolver la dirección de una ubicación mediante Nominatim.',
       );
       return undefined;
-    }
-  }
-
-  private async consultarConLimite(
-    latitude: number,
-    longitude: number,
-  ): Promise<Response | null> {
-    const encoladoEn = Date.now();
-    const anterior = this.colaSolicitudes;
-    let liberar = () => {};
-    this.colaSolicitudes = new Promise<void>((resolve) => {
-      liberar = resolve;
-    });
-    await anterior;
-
-    try {
-      if (Date.now() - encoladoEn > ESPERA_MAXIMA_COLA_MS) return null;
-      const esperaMs = Math.max(
-        0,
-        this.ultimaSolicitudEnviada + INTERVALO_MINIMO_MS - Date.now(),
-      );
-      if (esperaMs > 0) {
-        await new Promise<void>((resolve) => setTimeout(resolve, esperaMs));
-      }
-      if (Date.now() - encoladoEn > ESPERA_MAXIMA_COLA_MS) return null;
-      this.ultimaSolicitudEnviada = Date.now();
-
-      const url = new URL(this.endpoint);
-      url.searchParams.set('format', 'jsonv2');
-      url.searchParams.set('addressdetails', '1');
-      url.searchParams.set('zoom', '18');
-      url.searchParams.set('lat', String(latitude));
-      url.searchParams.set('lon', String(longitude));
-
-      const abortController = new AbortController();
-      const timeout = setTimeout(
-        () => abortController.abort(),
-        this.tiempoEsperaMs,
-      );
-      try {
-        return await fetch(url, {
-          headers: {
-            'User-Agent': this.userAgent,
-            'Accept-Language': 'es',
-          },
-          signal: abortController.signal,
-        });
-      } finally {
-        clearTimeout(timeout);
-      }
     } finally {
-      liberar();
+      clearTimeout(timeout);
     }
   }
 

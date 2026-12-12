@@ -89,7 +89,6 @@ describe('GeocodificacionInversaService', () => {
     const servicio = new GeocodificacionInversaService(
       crearConfiguracion({
         NOMINATIM_ENDPOINT: 'https://geocoder.test/reverse',
-        NOMINATIM_USER_AGENT: 'UrbanPulse/test',
       }),
     );
 
@@ -109,7 +108,8 @@ describe('GeocodificacionInversaService', () => {
     expect(url.searchParams.get('lat')).toBe('36.7213');
     expect(url.searchParams.get('lon')).toBe('-4.4214');
     expect(opciones.headers).toMatchObject({
-      'User-Agent': 'UrbanPulse/test',
+      'User-Agent':
+        'UrbanPulse/1.0 (https://github.com/PulsadorUrbano/urban-pulse)',
       'Accept-Language': 'es',
     });
   });
@@ -138,29 +138,9 @@ describe('GeocodificacionInversaService', () => {
     expect(fetchFalso).toHaveBeenCalledTimes(1);
   });
 
-  it('omite una consulta que supera un segundo en la cola', async () => {
+  it('abandona la cola al vencer el segundo y no ejecuta después la consulta omitida', async () => {
     vi.useFakeTimers();
-    let indicarInicio!: () => void;
-    let terminarFetch!: (respuesta: Response) => void;
-    const inicioFetch = new Promise<void>((resolve) => {
-      indicarInicio = resolve;
-    });
-    const fetchFalso = vi.fn(
-      () =>
-        new Promise<Response>((resolve) => {
-          terminarFetch = resolve;
-          indicarInicio();
-        }),
-    );
-    vi.stubGlobal('fetch', fetchFalso);
-    const servicio = new GeocodificacionInversaService(crearConfiguracion());
-
-    const primeraConsulta = servicio.resolver(36.7213, -4.4214);
-    await inicioFetch;
-    const consultaEnCola = servicio.resolver(36.7214, -4.4215);
-
-    await vi.advanceTimersByTimeAsync(1_001);
-    terminarFetch({
+    const fetchFalso = vi.fn(async () => ({
       ok: true,
       json: async () => ({
         address: {
@@ -170,15 +150,27 @@ describe('GeocodificacionInversaService', () => {
           borough: 'Centro',
         },
       }),
-    } as Response);
+    }));
+    vi.stubGlobal('fetch', fetchFalso);
+    const servicio = new GeocodificacionInversaService(crearConfiguracion());
 
-    await expect(primeraConsulta).resolves.toEqual({
+    await expect(servicio.resolver(36.7213, -4.4214)).resolves.toMatchObject({
       street: 'Calle Larios, 12',
-      zipCode: '29005',
-      district: 'centro',
     });
-    await expect(consultaEnCola).resolves.toBeNull();
-    expect(fetchFalso).toHaveBeenCalledTimes(1);
+    const consultaPermitida = servicio.resolver(36.7214, -4.4215);
+    const consultaOmitida = servicio.resolver(36.7215, -4.4216);
+    const consultaPosterior = servicio.resolver(36.7216, -4.4217);
+
+    await vi.advanceTimersByTimeAsync(1_001);
+    await expect(consultaPermitida).resolves.toMatchObject({
+      street: 'Calle Larios, 12',
+    });
+    await expect(consultaOmitida).resolves.toBeNull();
+    await expect(consultaPosterior).resolves.toBeNull();
+    expect(fetchFalso).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(1_001);
+    expect(fetchFalso).toHaveBeenCalledTimes(2);
   });
 
   it('devuelve null y no lanza cuando falla la consulta externa', async () => {
@@ -193,20 +185,39 @@ describe('GeocodificacionInversaService', () => {
     await expect(servicio.resolver(36.7213, -4.4214)).resolves.toBeNull();
   });
 
-  it('cancela la consulta externa cuando vence el tiempo configurado', async () => {
-    const fetchFalso = vi.fn(
-      (_url: URL, opciones: RequestInit) =>
-        new Promise<Response>((_resolve, reject) => {
-          opciones.signal?.addEventListener('abort', () => {
-            reject(new Error('consulta agotó el tiempo'));
+  it('mantiene el timeout activo mientras se consume el cuerpo JSON', async () => {
+    vi.useFakeTimers();
+    let indicarLectura!: () => void;
+    const lecturaIniciada = new Promise<void>((resolve) => {
+      indicarLectura = resolve;
+    });
+    let senal: AbortSignal | undefined;
+    const fetchFalso = vi.fn(async (_url: URL, opciones: RequestInit) => {
+      senal = opciones.signal as AbortSignal;
+      return {
+        ok: true,
+        json: () => {
+          indicarLectura();
+          return new Promise<unknown>((_resolve, reject) => {
+            senal?.addEventListener(
+              'abort',
+              () => reject(new Error('lectura del cuerpo cancelada')),
+              { once: true },
+            );
           });
-        }),
-    );
+        },
+      };
+    });
     vi.stubGlobal('fetch', fetchFalso);
     const servicio = new GeocodificacionInversaService(
       crearConfiguracion({ NOMINATIM_TIMEOUT_MS: '250' }),
     );
 
-    await expect(servicio.resolver(36.7213, -4.4214)).resolves.toBeNull();
+    const resolucion = servicio.resolver(36.7213, -4.4214);
+    await lecturaIniciada;
+    await vi.advanceTimersByTimeAsync(251);
+
+    await expect(resolucion).resolves.toBeNull();
+    expect(senal?.aborted).toBe(true);
   });
 });

@@ -27,9 +27,11 @@ describe('IncidentsService', () => {
   function crearConfiguracionGeocodificador(timeoutMs = '250'): ConfigService {
     return {
       get: (clave: string) => {
-        if (clave === 'NOMINATIM_ENDPOINT') return 'https://geocoder.test/reverse';
+        if (clave === 'NOMINATIM_ENDPOINT')
+          return 'https://geocoder.test/reverse';
         if (clave === 'NOMINATIM_TIMEOUT_MS') return timeoutMs;
-        if (clave === 'NOMINATIM_USER_AGENT') return 'PulsadorUrbano/urban-pulse';
+        if (clave === 'NOMINATIM_USER_AGENT')
+          return 'PulsadorUrbano/urban-pulse';
         return undefined;
       },
     } as ConfigService;
@@ -357,7 +359,11 @@ describe('IncidentsService', () => {
     );
 
     const primeraCreacion = service.create(input, propietario);
-    for (let intento = 0; intento < 20 && fetchFalso.mock.calls.length === 0; intento += 1) {
+    for (
+      let intento = 0;
+      intento < 20 && fetchFalso.mock.calls.length === 0;
+      intento += 1
+    ) {
       await Promise.resolve();
     }
     expect(fetchFalso).toHaveBeenCalledTimes(1);
