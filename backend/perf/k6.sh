@@ -196,7 +196,7 @@ if [[ ! "$BASE_URL" =~ ^https?://[^[:space:]]+$ ]]; then
   exit 1
 fi
 
-ids_disponibles=(health categories incidents assignment_options auth_me)
+ids_disponibles=(health categories incidents assignment_options incident_map auth_me)
 INCIDENT_ID="${INCIDENT_ID:-}"
 if [[ "$ejecutar_baseline" == true && -z "$INCIDENT_ID" ]]; then
   INCIDENT_ID="$(preguntar 'ID UUID de incidencia (opcional; habilita detalle e historial)' '')"
@@ -396,18 +396,6 @@ if [[ "$ejecutar_stress" == true ]]; then
     *) printf 'Modo no válido.\n' >&2; exit 1 ;;
   esac
 
-  if [[ "$MODE" == mixed || "$MODE" == map ]]; then
-    CIVIC_ID="$(preguntar 'CIVIC_ID propio (necesario para token ciudadano; opcional para admin)' "$CIVIC_ID")"
-    CIVIC_ID="$(recortar "$CIVIC_ID")"
-    if [[ -n "$CIVIC_ID" ]] && ! uuid_valido "$CIVIC_ID"; then
-      printf 'Error: CIVIC_ID no parece un UUID válido.\n' >&2
-      exit 1
-    fi
-  fi
-  if [[ "$MODE" == mixed && -z "$CIVIC_ID" ]]; then
-    printf 'El modo mixed necesita CIVIC_ID propio para la consulta de un ciudadano.\n' >&2
-    exit 1
-  fi
   if [[ "$ejecutar_scale" == true && ( "$MODE" == create || "$MODE" == mixed ) ]]; then
     printf 'No se pueden combinar stress create/mixed y scale: requieren JWT de roles distintos (ciudadano y administración). Ejecútalos por separado.\n' >&2
     exit 1
@@ -424,7 +412,7 @@ if [[ "$ejecutar_stress" == true ]]; then
   PEAK_S="$(pedir_entero 'Duración del pico, segundos' "$PEAK_S" 1)"
   FALL_S="$(pedir_entero 'Bajada, segundos' "$FALL_S" 1)"
   RECOVERY_S="$(pedir_entero 'Recuperación, segundos' "$RECOVERY_S" 1)"
-  [[ "$MODE" == map || "$MODE" == mixed ]] && MAP_LIMIT="$(pedir_entero 'Límite de lectura (MAP_LIMIT)' "$MAP_LIMIT" 1 100)"
+  [[ "$MODE" == map || "$MODE" == mixed ]] && MAP_LIMIT="$(pedir_entero 'Límite de lectura (MAP_LIMIT)' "$MAP_LIMIT" 1 1000)"
   PREALLOCATED_VUS="$(pedir_entero 'VUs preasignados' "$PREALLOCATED_VUS" 1)"
   MAX_VUS="$(pedir_entero 'VUs máximos' "$MAX_VUS" "$PREALLOCATED_VUS")"
   SLO_P95="$(pedir_entero 'SLO p95, milisegundos' "$SLO_P95" 1)"
@@ -499,7 +487,7 @@ if [[ "$necesita_token" == true && -z "$TOKEN" ]]; then
   if [[ "$ejecutar_scale" == true ]]; then
     printf 'La prueba scale requiere un usuario admin o administrative.\n'
   elif [[ "$ejecutar_stress" == true && ( "$MODE" == create || "$MODE" == mixed ) ]]; then
-    printf 'Los modos create y mixed requieren un ciudadano activo; mixed también requiere CIVIC_ID propio.\n'
+    printf 'Los modos create y mixed requieren un ciudadano activo; mixed consulta /incidents/map con el mismo JWT.\n'
   elif [[ "$ejecutar_route" == true ]]; then
     case "$ROUTE" in
       incident_create|incident_images) printf 'Esta ruta requiere un ciudadano activo y la incidencia debe pertenecerle.\n' ;;

@@ -1,5 +1,6 @@
 import exec from 'k6/execution';
 import { ENDPOINTS, call, validateEndpoint } from './lib/common.js';
+import { evaluarRecuperacion } from './lib/evaluar-recuperacion.js';
 
 const MODE = __ENV.MODE || 'mixed';
 const SLO_P95 = Number(__ENV.SLO_P95 || 500);
@@ -49,8 +50,8 @@ if (
 ) {
   throw new Error('MAX_VUS debe ser un entero igual o mayor que PREALLOCATED_VUS.');
 }
-if (!Number.isInteger(MAP_LIMIT) || MAP_LIMIT < 1 || MAP_LIMIT > 100) {
-  throw new Error('MAP_LIMIT debe estar entre 1 y 100.');
+if (!Number.isInteger(MAP_LIMIT) || MAP_LIMIT < 1 || MAP_LIMIT > 1000) {
+  throw new Error('MAP_LIMIT debe estar entre 1 y 1000.');
 }
 
 const ops = MODE === 'mixed' ? ['create', 'map'] : [MODE];
@@ -58,9 +59,9 @@ const fases = ['normal', 'pico', 'recuperacion'];
 const duracionPico = SURGE_S + PEAK_S + FALL_S;
 const duracionTotal = NORMAL_S + duracionPico + RECOVERY_S;
 
-const endpointIncidencias = ENDPOINTS.find((endpoint) => endpoint.id === 'incidents');
-if (!endpointIncidencias) {
-  throw new Error('No se encuentra GET /incidents en el catálogo de pruebas.');
+const endpointMapa = ENDPOINTS.find((endpoint) => endpoint.id === 'incident_map');
+if (!endpointMapa) {
+  throw new Error('No se encuentra GET /incidents/map en el catálogo de pruebas.');
 }
 
 const endpointCreate = {
@@ -70,12 +71,8 @@ const endpointCreate = {
   requiereToken: true,
 };
 const endpointMap = {
-  id: 'incidents_map_proxy',
-  method: 'GET',
-  path:
-    __ENV.MAP_PATH ||
-    endpointIncidencias.path.replace(/([?&])limit=\d+/, `$1limit=${MAP_LIMIT}`),
-  requiereToken: true,
+  ...endpointMapa,
+  path: endpointMapa.path.replace(/([?&])limit=\d+/, `$1limit=${MAP_LIMIT}`),
 };
 
 if (ops.includes('create')) validateEndpoint(endpointCreate);
@@ -177,8 +174,7 @@ export function handleSummary(data) {
   salida += `Tasas base: creación ${BASE.create} req/s, lectura ${BASE.map} req/s. `;
   salida += `Fases: normal ${NORMAL_S}s, subida ${SURGE_S}s, pico ${PEAK_S}s, `;
   salida += `bajada ${FALL_S}s, recuperación ${RECOVERY_S}s. Total ${duracionTotal}s.\n\n`;
-  salida += `Lectura evaluada: GET ${endpointMap.path}. La API actual no tiene una ruta de mapa; `;
-  salida += 'esta lectura es el listado de incidencias y no representa una consulta geoespacial.\n\n';
+  salida += `Lectura evaluada: GET ${endpointMap.path}, consulta geoespacial de /incidents/map con bbox y zoom.\n\n`;
   salida += '| operación | fase | req/s | p50 (ms) | p95 (ms) | p99 (ms) | peticiones | errores | error % |\n';
   salida += '|---|---|---:|---:|---:|---:|---:|---:|---:|\n';
 
@@ -187,11 +183,19 @@ export function handleSummary(data) {
     fases.forEach((fase) => {
       const duracion = metricas(data, 'http_req_duration', op, fase);
       const peticiones = metricas(data, 'http_reqs', op, fase).count || 0;
-      const tasaErrores = metricas(data, 'http_req_failed', op, fase).rate || 0;
+      const tasaErroresMedida = metricas(
+        data,
+        'http_req_failed',
+        op,
+        fase,
+      ).rate;
+      const tasaErrores = Number.isFinite(tasaErroresMedida)
+        ? tasaErroresMedida
+        : 0;
       const porcentajeErrores = Math.round(tasaErrores * peticiones);
       estadisticas[`${op}:${fase}`] = {
         p95: duracion['p(95)'],
-        tasaErrores,
+        tasaErrores: tasaErroresMedida,
       };
       salida += `| ${op} | ${fase} | ${(peticiones / duracionesFase[fase]).toFixed(1)} | `;
       salida += `${formato(duracion.med)} | ${formato(duracion['p(95)'])} | `;
@@ -209,14 +213,14 @@ export function handleSummary(data) {
     const recuperacion = estadisticas[`${op}:recuperacion`];
     const descartadas =
       data.metrics[`dropped_iterations{scenario:${op}}`]?.values.count || 0;
-    const puedeComparar =
-      Number.isFinite(normal.p95) &&
-      normal.p95 > 0 &&
-      Number.isFinite(recuperacion.p95);
-    const recupera =
-      puedeComparar &&
-      recuperacion.p95 <= normal.p95 * 1.2 &&
-      recuperacion.tasaErrores <= Math.max(normal.tasaErrores, SLO_ERR);
+    const evaluacion = evaluarRecuperacion(
+      normal,
+      recuperacion,
+      SLO_P95,
+      SLO_ERR,
+    );
+    const puedeComparar = evaluacion.puedeComparar;
+    const recupera = evaluacion.recuperada;
     const ratioPico =
       puedeComparar && Number.isFinite(pico.p95)
         ? `${(pico.p95 / normal.p95).toFixed(1)}x`
@@ -226,7 +230,7 @@ export function handleSummary(data) {
       : '-';
     salida += `| ${op} | ${ratioPico} | ${ratioRecuperacion} | ${descartadas} | ${recupera ? 'Sí' : 'No'} |\n`;
   });
-  salida += '\nSe considera recuperado si p95 vuelve a ≤ 1.2x la fase normal y la tasa de errores no supera el máximo entre la tasa normal y el SLO.\n';
+  salida += `\nSe considera recuperado si la fase normal cumple p95 < ${SLO_P95} ms y errores < ${(SLO_ERR * 100).toFixed(2)} %, la recuperación también cumple ambos SLO y su p95 vuelve a ≤ 1.2x la fase normal.\n`;
   salida += 'Las incidencias creadas durante la prueba quedan persistidas; no se eliminan automáticamente.\n';
 
   return {

@@ -4,6 +4,7 @@ import { ENDPOINTS, call, validateEndpoint } from './lib/common.js';
 const DATASET_SIZE = Number(__ENV.DATASET_SIZE);
 const INDEX_VARIANT = __ENV.INDEX_VARIANT || 'actual';
 const FILTER_CIVIC_ID = __ENV.FILTER_CIVIC_ID || '';
+const ORDER = __ENV.ORDER || 'newest';
 const PAGE_SIZE = Number(__ENV.PAGE_SIZE || 100);
 const VUS = Number(__ENV.VUS || 10);
 const DURATION_S = Number(__ENV.DURATION_S || 60);
@@ -16,6 +17,9 @@ if (!Number.isSafeInteger(DATASET_SIZE) || DATASET_SIZE < 1) {
 }
 if (!/^[a-zA-Z0-9_-]+$/.test(INDEX_VARIANT)) {
   throw new Error('INDEX_VARIANT solo puede contener letras, números, guiones y _.');
+}
+if (!['newest', 'oldest'].includes(ORDER)) {
+  throw new Error('ORDER debe ser newest u oldest.');
 }
 if (
   !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -50,7 +54,7 @@ const operaciones = [
 ];
 
 function construirRuta(civicId, cursor) {
-  const parametros = [`limit=${PAGE_SIZE}`];
+  const parametros = [`limit=${PAGE_SIZE}`, `order=${ORDER}`];
   if (civicId) parametros.push(`civicId=${encodeURIComponent(civicId)}`);
   if (cursor) parametros.push(`cursor=${encodeURIComponent(cursor)}`);
   return `/incidents?${parametros.join('&')}`;
@@ -61,6 +65,7 @@ function etiquetas(operacion) {
     operation: operacion,
     dataset_size: String(DATASET_SIZE),
     index_variant: INDEX_VARIANT,
+    order: ORDER,
   };
 }
 
@@ -136,7 +141,7 @@ const formato = (valor) =>
 
 export function handleSummary(data) {
   let salida = `\n## Escalabilidad de consultas: ${DATASET_SIZE} incidencias\n\n`;
-  salida += `Variante de índice: ${INDEX_VARIANT}. Equipo: ${BENCHMARK_HOST}. Revisión: ${REVISION}.\n`;
+  salida += `Variante de índice: ${INDEX_VARIANT}. Orden: ${ORDER}. Equipo: ${BENCHMARK_HOST}. Revisión: ${REVISION}.\n`;
   salida += `Configuración: ${VUS} VUs, ${DURATION_S}s por operación, pausa ${GAP_S}s, página ${PAGE_SIZE}.\n\n`;
   salida += 'El tamaño es el valor indicado por quien ejecuta la prueba; el endpoint no expone un total y el script no cuenta ni modifica filas.\n\n';
   salida += '| operación | consulta | req/s | p50 (ms) | p95 (ms) | p99 (ms) | peticiones | errores | error % |\n';
@@ -155,12 +160,12 @@ export function handleSummary(data) {
   });
 
   salida += '\n### Alcance del contrato actual\n\n';
-  salida += '- Las consultas ordenan por `createdAt DESC, id ASC`; el orden no se puede cambiar por parámetro, por lo que se mide dentro de cada consulta de listado.\n';
+  salida += `- Todas las consultas envían \`order=${ORDER}\`: fecha de creación ${ORDER === 'newest' ? 'descendente' : 'ascendente'} e ID ascendente para desempates.\n`;
   salida += '- No existe un endpoint de estadísticas agregadas; esa operación no se ejecuta ni se simula.\n';
   salida += '- El cursor se obtiene antes de iniciar los escenarios y no forma parte de las latencias medidas.\n';
   salida += '- `INDEX_VARIANT` es una etiqueta declarada, no una comprobación del índice instalado en PostgreSQL.\n';
 
-  const nombre = `scale_${DATASET_SIZE}_${INDEX_VARIANT}`;
+  const nombre = `scale_${DATASET_SIZE}_${INDEX_VARIANT}_${ORDER}`;
   return {
     stdout: salida,
     [`${nombre}.md`]: salida,
