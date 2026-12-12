@@ -6,9 +6,13 @@ import type { BackendUser } from '../../types/user';
 
 const useIncidentList = vi.hoisted(() => vi.fn());
 const useIncidentCategories = vi.hoisted(() => vi.fn());
+const useMapIncidents = vi.hoisted(() => vi.fn());
+const mapPanel = vi.hoisted(() => vi.fn());
 
 vi.mock('../../hooks/use-incident-list', () => ({ useIncidentList }));
 vi.mock('../../hooks/use-incident-categories', () => ({ useIncidentCategories }));
+vi.mock('../../hooks/use-map-incidents', () => ({ useMapIncidents }));
+vi.mock('../../components/incident-map-panel', () => ({ IncidentMapPanel: mapPanel }));
 
 const user: BackendUser = {
   id: 'usuario-prueba',
@@ -22,6 +26,8 @@ const user: BackendUser = {
 beforeEach(() => {
   useIncidentList.mockReset();
   useIncidentCategories.mockReset();
+  useMapIncidents.mockReset().mockReturnValue({ data: null, loading: false, error: null, retry: vi.fn() });
+  mapPanel.mockReset().mockReturnValue(null);
   useIncidentCategories.mockReturnValue({
     items: [{ id: 'cat-1', name: 'Iluminación', createdAt: '2026-11-25T10:00:00Z' }],
     loading: false, error: null, retry: vi.fn(),
@@ -55,6 +61,8 @@ it.each(['admin', 'administrative'] as const)('carga el listado con el token par
   });
   expect(useIncidentCategories).toHaveBeenCalledExactlyOnceWith(true);
   expect(list).toContain('Farola apagada');
+  expect(useMapIncidents).toHaveBeenCalledWith(expect.objectContaining({ role }), 'token-prueba', null, {});
+  expect(mapPanel).toHaveBeenCalled();
 });
 
 it.each(['department', 'team', 'technician', 'analyst'] as const)(
@@ -69,6 +77,8 @@ it.each(['department', 'team', 'technician', 'analyst'] as const)(
     expect(list).toContain('El listado de incidencias está disponible para administración');
     expect(list).not.toContain('Farola apagada');
     expect(list).not.toContain('Cargar más');
+    expect(useMapIncidents).toHaveBeenCalledWith(expect.objectContaining({ role }), null, null, {});
+    expect(mapPanel).not.toHaveBeenCalled();
   },
 );
 
@@ -97,4 +107,20 @@ it('muestra la carga de categorías sin bloquear la lista de incidencias', () =>
   expect(list).toContain('Cargando categorías');
   expect(list).toContain('aria-busy="true"');
   expect(list).toContain('Farola apagada');
+});
+
+it('mantiene listado y paginación aunque la consulta del mapa falle', () => {
+  useMapIncidents.mockReturnValue({ data: null, loading: false, error: 'Mapa no disponible', retry: vi.fn() });
+  const list = renderList('admin');
+  expect(list).toContain('Farola apagada');
+  expect(list).toContain('Cargar más');
+  expect(mapPanel.mock.calls.at(-1)?.[0]).toMatchObject({ error: 'Mapa no disponible' });
+});
+
+it('un fallo del listado no impide representar el resultado del mapa', () => {
+  const data = { mode: 'clusters', items: [], limit: 500, truncated: false };
+  useIncidentList.mockReturnValue({ items: [], loading: false, error: 'Listado no disponible', hasMore: false });
+  useMapIncidents.mockReturnValue({ data, loading: false, error: null, retry: vi.fn() });
+  expect(renderList('admin')).toContain('Listado no disponible');
+  expect(mapPanel.mock.calls.at(-1)?.[0]).toMatchObject({ data, error: null });
 });

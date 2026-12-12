@@ -137,3 +137,24 @@ export function getRegionForZoom(
     longitudeDelta,
   };
 }
+
+// Incidencias que contiene un cluster, en el orden en que las devuelve supercluster.
+export function getClusterIncidents(
+  index: IncidentClusterIndex,
+  clusterId: number,
+): MapIncident[] {
+  const leaves = index.supercluster.getLeaves(clusterId, Infinity);
+  const clusterIncidents: MapIncident[] = [];
+  for (const leaf of leaves) {
+    const incident = index.incidentsById.get(leaf.properties.incidentId);
+    if (incident) clusterIncidents.push(incident);
+  }
+  return clusterIncidents;
+}
+
+// Indica si al pulsar un cluster se debe mostrar la lista de sus incidencias en
+// vez de acercar el mapa: cuando solo se separaría en el zoom máximo (o nunca,
+// porque están en la misma coordenada) o cuando acercar no aumentaría el zoom.
+export function shouldListClusterIncidents(expansionZoom: number, currentZoom: number): boolean {
+  return expansionZoom >= MAX_ZOOM || expansionZoom <= currentZoom;
+}

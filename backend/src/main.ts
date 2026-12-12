@@ -27,6 +27,7 @@ async function bootstrap() {
     cors: { origin: ['http://localhost:8081', 'http://127.0.0.1:8081'] },
   });
   app.use(registrarPeticion);
+  app.enableShutdownHooks();
 
   const config = new DocumentBuilder()
     .setTitle('Urban Pulse Backend API')

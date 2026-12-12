@@ -15,12 +15,13 @@ export const DEFAULT_INCIDENT_STATUS: IncidentStatus = 'reported';
 export type IncidentPriority = 'low' | 'medium' | 'high' | 'urgent';
 
 // Datos del formulario necesarios para crear una incidencia. Según el contrato
-// de la PR #185 del backend, la categoría (del catálogo activo) y las
-// coordenadas son obligatorias; ya no se admiten categorías de texto libre.
+// de la PR #185 del backend, las coordenadas son obligatorias. La categoría es
+// opcional (`null` = sin categoría) y, si se elige, viene del catálogo activo;
+// no se admiten categorías de texto libre.
 export interface CreateIncidentInput {
   title: string;
   description: string;
-  categoryId: string;
+  categoryId: string | null;
   latitude: number;
   longitude: number;
   accuracy: number | null;
@@ -31,7 +32,8 @@ export interface CreateIncidentInput {
 export interface BackendCreateIncidentPayload {
   title: string;
   description?: string;
-  categoryId: string;
+  // Se omite si la incidencia no tiene categoría.
+  categoryId?: string;
   latitude: number;
   longitude: number;
   accuracy?: number;

@@ -5,7 +5,7 @@
 - Modelo de IA: identificador exacto no disponible en la sesión.
 - Rama: `feature/mapa-incidencias-backend`.
 - Estado: implementación con verificación pendiente; consultar el [plan](plan.md).
-- Referencias: [ADR 0009](../../../../../docs/adr/0009-arquitectura-dashboard-mapa-indicadores.md), [DD-001](../../../../../docs/disenyo/disenyo-dashboard.md).
+- Referencias: [ADR 0009](../../../../../docs/adr/0009-arquitectura-dashboard-mapa-indicadores.md), [DD-001](../../../../../docs/disenyo/disenyo.md#dashboard-municipal).
 
 ## Objetivo y decisiones vigentes
 

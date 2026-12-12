@@ -2,7 +2,7 @@
 
 - Estado: Propuesto, pendiente de revisión.
 - Fecha de registro: 2026-11-30.
-- Relacionados: [Diseño de auditoría](../disenyo/disenyo-auditoria.md), [arquitectura del proyecto](../architecture.md), [unificación de incidencias](0008-unificacion-incidencias.md).
+- Relacionados: [Diseño de auditoría](../disenyo/disenyo.md#auditoría), [arquitectura del proyecto](../architecture.md), [unificación de incidencias](0008-unificacion-incidencias.md).
 
 ## Contexto
 
@@ -10,7 +10,7 @@ El backend guarda cambios de estado, prioridad y asignación en la base de datos
 
 La gestión de incidencias debe poder continuar si auditoría o la mensajería no están disponibles temporalmente. También hay que evitar que una caída del backend deje un cambio confirmado sin su evento de auditoría. El UUID de la incidencia debe mantenerse entre servicios.
 
-La funcionalidad todavía no está implementada. Los contratos, el dashboard y el plan de verificación se detallan en el [DD-005](../disenyo/disenyo-auditoria.md).
+La funcionalidad todavía no está implementada. Los contratos, el dashboard y el plan de verificación se detallan en el [DD-005](../disenyo/disenyo.md#auditoría).
 
 ## Decisión propuesta
 

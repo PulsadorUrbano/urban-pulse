@@ -12,8 +12,9 @@ export interface IncidentValidationErrors {
   location?: string;
 }
 
-// Valores del formulario que se validan antes de enviar. La categoría debe
-// venir del catálogo activo y la ubicación es obligatoria (contrato PR #185).
+// Valores del formulario que se validan antes de enviar. La categoría es
+// opcional (si se elige, viene del catálogo activo) y la ubicación es
+// obligatoria (contrato PR #185).
 export interface IncidentFormValues {
   title: string;
   description: string;
@@ -57,12 +58,13 @@ const descriptionSchema = z
     }
   });
 
-// Esquema de la categoría: obligatoria y siempre del catálogo (por id).
+// Esquema de la categoría: opcional (`null` = sin categoría). Si se envía un
+// id, no puede estar vacío: siempre viene del catálogo.
 const categorySchema = z
   .string()
   .nullable()
   .superRefine((value, ctx) => {
-    if (value == null || value.trim().length === 0) {
+    if (value !== null && value.trim().length === 0) {
       ctx.addIssue({ code: 'custom', message: 'Elige una categoría del catálogo.' });
     }
   });
@@ -98,9 +100,9 @@ export interface IncidentWarningInput {
   description: string;
 }
 
-// Valida el formulario normalizando los valores con trim(). Título, categoría
-// del catálogo y ubicación son obligatorios; la descripción es opcional, pero
-// si se escribe debe alcanzar la longitud mínima.
+// Valida el formulario normalizando los valores con trim(). Título y ubicación
+// son obligatorios; la categoría es opcional y la descripción también, pero si
+// se escribe debe alcanzar la longitud mínima.
 // Es una función pura: no muta la entrada ni produce efectos secundarios.
 // Traduce el resultado de los esquemas Zod a IncidentValidationErrors,
 // conservando solo el primer error de cada campo.

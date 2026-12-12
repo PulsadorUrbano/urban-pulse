@@ -5,6 +5,8 @@ server {
     index index.html;
 
     location /api/ {
+        # Hasta 8 fotos de 5 MiB, más el contenido multipart; el backend valida cada archivo.
+        client_max_body_size 42m;
         proxy_pass http://backend:${API_PORT}/;
         proxy_http_version 1.1;
         proxy_set_header Host $host;

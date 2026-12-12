@@ -2,15 +2,19 @@
 
 ## Servicios
 
-El `docker-compose.yml` de la raíz define PostgreSQL/PostGIS, backend y frontend web. La aplicación móvil se ejecuta mediante el procedimiento de su README. Para configurar el almacenamiento de fotos en S3, consulta la [guía de conexión](conexion-s3-fotos.md).
+El `docker-compose.yml` de la raíz define PostgreSQL/PostGIS, backend y frontend web. El perfil opcional `audit` añade auditoría, su base independiente, RabbitMQ y una tarea de migración. La aplicación móvil se ejecuta mediante el procedimiento de su README. Para configurar el almacenamiento de fotos en S3, consulta la [guía de conexión](conexion-s3-fotos.md).
 
 | Servicio | Configuración | Acceso y almacenamiento |
 | --- | --- | --- |
 | `database` | `imresamu/postgis:16-3.5-bookworm`, contenedor `urbanpulse_db`. | `database:5432` desde la red de Compose y `127.0.0.1:5432` desde el equipo local. Volumen `pgdata` en `/var/lib/postgresql/data`. |
 | `backend` | Construcción desde `backend/Dockerfile`, contenedor `urbanpulse_backend`. | Puerto `API_PORT` publicado en el mismo puerto. |
 | `frontend-web` | Construcción desde `frontend-web/Dockerfile`, contenedor `urbanpulse_frontend_web`; build con Node.js y servicio estático con Nginx. | Puerto 80 del contenedor publicado como `WEB_PORT` (8080 por defecto); `/api/` se redirige al backend interno. |
+| `audit-db` | Perfil `audit`, PostgreSQL 16 Alpine y credenciales `AUDIT_DB_*`. | `audit-db:5432` interno; `127.0.0.1:${AUDIT_DB_PORT:-5433}` local; volumen `audit_pgdata`. |
+| `rabbitmq` | Perfil `audit`, imagen `rabbitmq:4-management-alpine`, vhost `audit`. | AMQP local 5672 y administración 15672 por defecto, solo `127.0.0.1`; volumen `rabbitmq_data`. |
+| `audit-migrate` | Perfil `audit`, target `migrator` de `audit-service/Dockerfile`. | Tarea de una ejecución; aplica migraciones y termina. |
+| `audit-service` | Perfil `audit`, target `runtime` de `audit-service/Dockerfile`. | Puerto interno 3001 y local `127.0.0.1:${AUDIT_PORT:-3010}`; salud y preparación de base. |
 
-Los servicios utilizan `restart: always` y la red bridge `urbanpulse_net`. El backend depende de que PostgreSQL supere su healthcheck; el frontend espera a que el backend se inicie.
+Los servicios existentes utilizan `restart: always`; los nuevos usan `unless-stopped`, excepto la migración, que no se reinicia automáticamente. Comparten la red bridge `urbanpulse_net`. El backend depende de que PostgreSQL supere su healthcheck; el frontend espera a que el backend se inicie.
 
 El Dockerfile del backend usa dos etapas con `node:22-alpine`. La primera instala las dependencias y ejecuta `pnpm run build` para generar el cliente Prisma y compilar la API. La segunda instala las dependencias de producción, copia la compilación, el esquema, las migraciones y la configuración de Prisma, y arranca con `pnpm run start:prod`.
 
@@ -87,6 +91,48 @@ docker compose ps
 docker compose logs --tail=100 database backend
 docker compose logs -f backend
 ```
+
+## Auditoría opcional
+
+El arranque habitual no activa auditoría ni requiere sus variables nuevas. Para habilitarla, incorpora a tu `.env` local las variables `AUDIT_DB_*`, `AUDIT_DATABASE_URL`, `AUDIT_PORT` y `RABBITMQ_*` de `.env.example`, sin sobrescribir las variables existentes. Sustituye las contraseñas de ejemplo por valores propios e independientes de la base principal.
+
+`AUDIT_DATABASE_URL` debe apuntar a `audit-db:5432` y coincidir con el usuario, contraseña y base de `AUDIT_DB_*`. Codifica los caracteres reservados del usuario/contraseña dentro de la URL; `AUDIT_DB_PASSWORD` conserva la contraseña original. La base y RabbitMQ rechazan el arranque sin contraseña. La API y el migrador reciben solo su URL de auditoría; no heredan las credenciales de JWT, S3 ni de la base principal.
+
+Desde la raíz:
+
+```bash
+docker compose --profile audit config --quiet
+docker compose --profile audit up -d --build --wait audit-service
+docker compose --profile audit ps -a
+```
+
+El comando inicia solo auditoría y sus dependencias. Primero espera a que `audit-db` acepte conexiones, después ejecuta `audit-migrate`, y solo inicia `audit-service` si la migración termina correctamente y RabbitMQ supera su healthcheck. Una migración fallida impide el inicio de la API. El migrador conserva Prisma CLI y herramientas de construcción; la imagen de ejecución contiene únicamente dependencias de producción y código compilado. Ambos usan el usuario `node`.
+
+Con los valores de ejemplo:
+
+| Acceso | Dirección |
+| --- | --- |
+| Salud del proceso | `http://127.0.0.1:3010/health` |
+| Preparación de base y tabla | `http://127.0.0.1:3010/health/ready` |
+| PostgreSQL de auditoría local | `127.0.0.1:5433` |
+| AMQP local | `127.0.0.1:5672`, vhost `audit` |
+| Administración RabbitMQ | `http://127.0.0.1:15672` |
+
+El healthcheck del contenedor consulta `/health/ready`. Si la base cae, `/health` sigue respondiendo y preparación devuelve `503`; no indica que el historial esté completo ni que exista un consumidor activo. La topología de colas, confirmaciones, reintentos y autenticación de consultas se incorporará en las siguientes issues.
+
+Para volver a aplicar migraciones pendientes y revisar los servicios:
+
+```bash
+docker compose --profile audit run --rm audit-migrate
+docker compose --profile audit logs --tail=100 audit-service audit-migrate audit-db rabbitmq
+docker compose --profile audit stop audit-service rabbitmq audit-db
+```
+
+Los volúmenes de auditoría y RabbitMQ son independientes de `pgdata` y se conservan al reiniciar o recrear contenedores. El hostname del broker es estable para conservar su identidad en el volumen. Las credenciales de inicialización no cambian las de un volumen ya creado: modificar `.env` no rota automáticamente usuarios o contraseñas. No elimines volúmenes para resolver un error de acceso.
+
+Para ejecutar auditoría fuera de Docker, inicia `audit-db` y `rabbitmq` con el perfil y configura `audit-service/.env` con una URL a `127.0.0.1:AUDIT_DB_PORT`, en vez de `audit-db:5432`. Después aplica migraciones e inicia el servicio según su [README](../audit-service/README.md).
+
+La [verificación de infraestructura](development.md#comprobaciones) construye y comprueba estos servicios en un proyecto separado. Las evidencias ejecutadas y pendientes se registran en el [plan](spec/features/08-12-26-infraestructura-auditoria/plan.md).
 
 ## Parada y persistencia
 

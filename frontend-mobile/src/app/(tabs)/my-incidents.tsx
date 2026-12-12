@@ -1,20 +1,24 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef } from 'react';
-import { ActivityIndicator, FlatList, Pressable } from 'react-native';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { ActivityIndicator, FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Card } from '@/components/card';
 import { IncidentListItem } from '@/components/incident-list-item';
+import { PrimaryButton } from '@/components/primary-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth } from '@/constants/theme';
 import { useMyIncidents } from '@/hooks/use-my-incidents';
 import { useSession } from '@/hooks/use-session';
+import { useTheme } from '@/hooks/use-theme';
 import type { IncidentSummary } from '@/types/incident';
 
 export default function MyIncidentsScreen() {
   // Los hooks se llaman siempre antes de cualquier return condicional, igual
   // que en HomeScreen: el guard de sesión de abajo no puede saltarse esto.
   const { user, token, isRestoringSession } = useSession();
+  const theme = useTheme();
   const { incidents, isLoading, errorMessage, backendFallbackNotice, reload } = useMyIncidents(
     user?.civicId ?? null,
     token,
@@ -55,54 +59,56 @@ export default function MyIncidentsScreen() {
 
   return (
     <ThemedView className="flex-1 flex-row justify-center">
-      <SafeAreaView className="flex-1 w-full" style={{ maxWidth: MaxContentWidth }}>
-        <ThemedView className="flex-1 gap-4 px-6 pt-6">
+      <SafeAreaView className="w-full max-w-[800px] flex-1">
+        <View className="flex-1 gap-4 px-6 pt-6">
           <ThemedText type="subtitle">Mis incidencias</ThemedText>
 
           {backendFallbackNotice ? (
-            <ThemedView type="backgroundElement" className="rounded-2xl px-4 py-2">
+            <Card>
               <ThemedText type="small" themeColor="error" className="text-center">
                 {backendFallbackNotice}
               </ThemedText>
-            </ThemedView>
+            </Card>
           ) : null}
 
           {isLoading && incidents.length === 0 ? (
-            <ThemedView className="flex-1 items-center justify-center">
-              <ActivityIndicator />
-            </ThemedView>
+            <View className="flex-1 items-center justify-center">
+              {/* `ActivityIndicator` no admite `className` para el color: se lee del tema */}
+              <ActivityIndicator color={theme.brand} />
+            </View>
           ) : errorMessage ? (
-            <ThemedView className="flex-1 items-center justify-center gap-4">
+            <View className="flex-1 items-center justify-center gap-4">
               <ThemedText type="small" themeColor="error" className="text-center">
                 {errorMessage}
               </ThemedText>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Reintentar"
-                onPress={reload}
-                className="active:opacity-70 rounded-3xl">
-                <ThemedView
-                  type="backgroundElement"
-                  className="items-center justify-center rounded-3xl px-6 py-3">
-                  <ThemedText type="smallBold">Reintentar</ThemedText>
-                </ThemedView>
-              </Pressable>
-            </ThemedView>
+              <PrimaryButton label="Reintentar" variant="secondary" onPress={reload} />
+            </View>
           ) : incidents.length === 0 ? (
-            <ThemedView className="flex-1 items-center justify-center">
-              <ThemedText themeColor="textSecondary" className="text-center">
-                Todavía no has registrado ninguna incidencia.
-              </ThemedText>
-            </ThemedView>
+            <View className="flex-1 items-center justify-center">
+              <Card testID="my-incidents-empty-state" className="items-center gap-3 px-6 py-8">
+                {/* Icono decorativo: el texto ya explica el estado vacío */}
+                <MaterialIcons
+                  name="inbox"
+                  size={40}
+                  color={theme.textSecondary}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                />
+                <ThemedText themeColor="textSecondary" className="text-center">
+                  Todavía no has registrado ninguna incidencia.
+                </ThemedText>
+              </Card>
+            </View>
           ) : (
             <FlatList
               data={incidents}
               keyExtractor={(incident) => incident.id}
               renderItem={renderIncidentItem}
-              contentContainerClassName="gap-3 pb-6"
+              // Margen horizontal mínimo para que no se recorte la sombra de las tarjetas
+              contentContainerClassName="gap-3 px-1 pb-6"
             />
           )}
-        </ThemedView>
+        </View>
       </SafeAreaView>
     </ThemedView>
   );

@@ -1,8 +1,9 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Pressable, View } from 'react-native';
 
 import { IncidentStatusBadge } from '@/components/incident-status-badge';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { useTheme } from '@/hooks/use-theme';
 import { type IncidentSummary } from '@/types/incident';
 
 export interface IncidentListItemProps {
@@ -24,22 +25,34 @@ function formatIncidentDate(isoDate: string): string {
 // Fila presentacional de una incidencia en el listado "Mis incidencias".
 // No navega por sí misma: delega en onPress, igual que LogoutButton.
 export function IncidentListItem({ incident, onPress }: IncidentListItemProps) {
+  const theme = useTheme();
+
   return (
     <Pressable
       accessibilityRole="button"
       onPress={() => onPress(incident.id)}
       className="active:opacity-70">
-      <ThemedView type="backgroundElement" className="flex-row items-center justify-between rounded-xl px-4 py-3">
-        <View className="flex-1 pr-3">
-          <ThemedText type="default" style={{ fontWeight: '600' }} numberOfLines={1}>
+      <View
+        testID="incident-list-item-card"
+        className="flex-row items-center gap-3 rounded-card bg-surface px-4 py-4 shadow-sm">
+        <View className="flex-1">
+          <ThemedText type="default" className="font-semibold" numberOfLines={1}>
             {incident.title}
           </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" style={{ fontWeight: '400' }} className="mt-1">
+          <ThemedText type="small" themeColor="textSecondary" className="mt-1">
             {formatIncidentDate(incident.createdAt)}
           </ThemedText>
         </View>
         <IncidentStatusBadge status={incident.status} />
-      </ThemedView>
+        {/* Chevron decorativo: indica que la fila abre el detalle */}
+        <MaterialIcons
+          name="chevron-right"
+          size={22}
+          color={theme.textSecondary}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
+      </View>
     </Pressable>
   );
 }

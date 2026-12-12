@@ -19,7 +19,7 @@ describe('Ruta y protección del mapa municipal', () => {
     ).toBe('map');
   });
 
-  it('exige JWT y autorización municipal sin habilitar al ciudadano', () => {
+  it('exige JWT y autorización municipal o ciudadana vinculada', () => {
     const ruta = Object.getOwnPropertyDescriptor(
       MapaIncidenciasController.prototype,
       'consultar',
@@ -35,6 +35,7 @@ describe('Ruta y protección del mapa municipal', () => {
       'department',
       'team',
       'technician',
+      'civic',
     ]);
   });
 });

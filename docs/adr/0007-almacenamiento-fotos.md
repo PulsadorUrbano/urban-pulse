@@ -2,7 +2,7 @@
 
 - Estado: Propuesto, pendiente de revisión.
 - Fecha de registro: 2026-11-27.
-- Relacionados: [Diseño del servicio de imágenes](../disenyo/disenyo-fotos.md), [conexión de fotos con S3](../conexion-s3-fotos.md).
+- Relacionados: [Diseño del servicio de imágenes](../disenyo/disenyo.md#servicio-de-imágenes), [conexión de fotos con S3](../conexion-s3-fotos.md).
 
 ## Contexto
 

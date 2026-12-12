@@ -63,6 +63,7 @@ model Incident {
   status            IncidentStatus     @default(reported)
   priority          IncidentPriority   @default(low)
   createdAt         DateTime           @default(now())
+  versionAuditoria  BigInt             @default(0)
   location          IncidentLocation?
   cambiosEstado     CambioEstado[]
   cambiosPrioridad  CambioPrioridad[]
@@ -76,6 +77,26 @@ model Incident {
   @@index([urbanAssetId])
   @@index([teamId])
   @@index([technicianId, teamId])
+}
+
+// Referencias históricas sin cascada de borrado. El cuerpo conserva el contrato v1.
+model EventoOutboxAuditoria {
+  id                 String    @id @db.Uuid
+  incidenciaId       String    @db.Uuid
+  versionIncidencia  BigInt
+  evento             Json      @db.JsonB
+  fechaCreacion      DateTime  @default(now()) @db.Timestamptz(3)
+  fechaPublicacion   DateTime? @db.Timestamptz(3)
+  intentosPublicacion Int @default(0)
+  proximoIntentoPublicacion DateTime @default(now()) @db.Timestamptz(3)
+  tokenPublicacion String? @db.Uuid
+  reservaPublicacionHasta DateTime? @db.Timestamptz(3)
+  ultimoErrorPublicacion String? @db.VarChar(40)
+
+  @@unique([incidenciaId, versionIncidencia])
+  @@index([fechaPublicacion, fechaCreacion, id])
+  @@index([fechaPublicacion, proximoIntentoPublicacion, fechaCreacion, id], map: "audit_outbox_pendientes_publicacion_idx")
+  @@map("audit_outbox")
 }
 
 model Category {

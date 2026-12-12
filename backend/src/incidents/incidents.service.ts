@@ -9,7 +9,8 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { esModoDesarrollo } from '../configuracion/modo-desarrollo.js';
+import { OutboxAuditoriaService } from '../auditoria/services/outbox-auditoria.service.js';
+import type { ActorAuditoria } from '../auditoria/types/evento-auditoria.js';
 import type {
   AddressModel,
   CambioAsignacionModel,
@@ -57,9 +58,21 @@ export class IncidentsService {
       GeocodificacionInversaService,
       'resolver'
     >,
+    private readonly auditoria: OutboxAuditoriaService,
   ) {}
 
-  async create(input: CreateIncidentInput): Promise<Incident> {
+  async create(
+    input: CreateIncidentInput,
+    usuario: UsuarioIncidencias,
+  ): Promise<Incident> {
+    if (
+      usuario.role !== 'civic' ||
+      !usuario.ciudadanoId ||
+      usuario.id.toLowerCase() !== usuario.ciudadanoId.toLowerCase() ||
+      usuario.ciudadanoId.toLowerCase() !== input.civicId.toLowerCase()
+    ) {
+      throw new ForbiddenException('Se requiere el ciudadano autenticado');
+    }
     if (input.latitude === undefined || input.longitude === undefined) {
       throw new BadRequestException('La ubicación es obligatoria');
     }
@@ -152,7 +165,7 @@ export class IncidentsService {
               })
             ).id
           : null;
-        return tx.incident.create({
+        const incidencia = await tx.incident.create({
           data: {
             ...datos,
             cambiosEstado: {
@@ -176,6 +189,24 @@ export class IncidentsService {
           },
           include: incluirAgregado,
         });
+        await this.auditoria.registrar(
+          tx,
+          id,
+          this.auditoria.actorUsuario(usuario),
+          {
+            action: 'incident.created',
+            changes: {
+              status: { before: null, after: incidencia.status },
+              priority: { before: null, after: incidencia.priority },
+              categoryId: { before: null, after: incidencia.categoryId },
+              urbanAssetId: { before: null, after: incidencia.urbanAssetId },
+              departmentId: { before: null, after: incidencia.departmentId },
+              teamId: { before: null, after: incidencia.teamId },
+              technicianId: { before: null, after: incidencia.technicianId },
+            },
+          },
+        );
+        return incidencia;
       });
     } catch {
       // Un fallo de commit puede dejar la transacción confirmada. Consultar antes de informar del error.
@@ -282,7 +313,16 @@ export class IncidentsService {
         },
         orderBy: [{ createdAt: ascendente ? 'asc' : 'desc' }, { id: 'asc' }],
         take: limit + 1,
-        select: { id: true, title: true, status: true, createdAt: true },
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          createdAt: true,
+          categoryId: true,
+          urbanAssetId: true,
+          categoria: { select: { name: true } },
+          location: { select: { latitude: true, longitude: true } },
+        },
       });
     } catch {
       throw this.errorPersistencia('consultar incidencias');
@@ -306,12 +346,29 @@ export class IncidentsService {
         : null;
 
     return {
-      items: visibles.map(({ id, title, status, createdAt }) => ({
-        id,
-        title,
-        status,
-        createdAt: createdAt.toISOString(),
-      })),
+      items: visibles.map(
+        ({
+          id,
+          title,
+          status,
+          createdAt,
+          categoryId,
+          urbanAssetId,
+          categoria,
+          location,
+        }) => ({
+          id,
+          title,
+          status,
+          createdAt: createdAt.toISOString(),
+          categoryId,
+          category: categoria?.name ?? null,
+          urbanAssetId,
+          location: location
+            ? { latitude: location.latitude, longitude: location.longitude }
+            : null,
+        }),
+      ),
       limit,
       pagina,
       nextCursor,
@@ -421,6 +478,7 @@ export class IncidentsService {
     let resultado: IncidenciaConAgregado | null;
     try {
       resultado = await this.prisma.$transaction(async (tx) => {
+        await this.auditoria.bloquear(tx, id);
         const actual = await tx.incident.findUnique({
           where: { id },
           select: {
@@ -548,6 +606,34 @@ export class IncidentsService {
               motivo: comentarios ?? 'Asignación de incidencia',
             },
           });
+        await this.auditoria.registrar(
+          tx,
+          id,
+          this.auditoria.actorUsuario(usuario),
+          {
+            action: 'incident.assignment_changed',
+            changes: {
+              departmentId: {
+                before: actual.departmentId,
+                after: departmentId,
+              },
+              teamId: { before: actual.teamId, after: teamId },
+              technicianId: {
+                before: actual.technicianId,
+                after: technicianId,
+              },
+              ...(actual.status !== 'assigned'
+                ? {
+                    status: {
+                      before: actual.status,
+                      after: 'assigned' as const,
+                    },
+                  }
+                : {}),
+            },
+          },
+          comentarios,
+        );
         return tx.incident.findUnique({
           where: { id },
           include: incluirAgregado,
@@ -577,6 +663,7 @@ export class IncidentsService {
     const id = idIncidencia.toLowerCase();
     try {
       const resultado = await this.prisma.$transaction(async (tx) => {
+        await this.auditoria.bloquear(tx, id);
         const actual = await tx.incident.findUnique({ where: { id } });
         if (!actual) throw new NotFoundException('La incidencia no existe');
         const destinos: Record<PrismaIncident['status'], readonly string[]> = {
@@ -608,7 +695,7 @@ export class IncidentsService {
           : actual.status === 'reported' || actual.status === 'closed'
             ? administracion
             : administracion || departamento;
-        if (!permitida && !esModoDesarrollo())
+        if (!permitida)
           throw new ForbiddenException('No puede realizar esta transición');
         const cambios = await tx.incident.updateMany({
           where: {
@@ -632,6 +719,18 @@ export class IncidentsService {
             motivo: entrada.cause.trim(),
           },
         });
+        await this.auditoria.registrar(
+          tx,
+          id,
+          this.auditoria.actorUsuario(usuario),
+          {
+            action: 'incident.status_changed',
+            changes: {
+              status: { before: actual.status, after: entrada.status },
+            },
+          },
+          entrada.cause,
+        );
         return tx.incident.findUnique({
           where: { id },
           include: incluirAgregado,
@@ -683,22 +782,34 @@ export class IncidentsService {
   async cambiarPrioridad(
     idIncidencia: string,
     entrada: CambiarPrioridadIncidenciaInput,
-    idActor: string,
+    usuario: UsuarioIncidencias,
   ): Promise<Incident> {
-    return this.guardarCambioPrioridad(idIncidencia, entrada, idActor, true);
+    if (!['admin', 'administrative'].includes(usuario.role))
+      throw new ForbiddenException('No puede cambiar la prioridad');
+    return this.guardarCambioPrioridad(
+      idIncidencia,
+      entrada,
+      this.auditoria.actorUsuario(usuario),
+      true,
+    );
   }
 
   async cambiarPrioridadAutomatica(
     idIncidencia: string,
     entrada: CambiarPrioridadIncidenciaInput,
   ): Promise<Incident> {
-    return this.guardarCambioPrioridad(idIncidencia, entrada, null, false);
+    return this.guardarCambioPrioridad(
+      idIncidencia,
+      entrada,
+      { type: 'service', id: 'backend.priority' },
+      false,
+    );
   }
 
   private async guardarCambioPrioridad(
     idIncidencia: string,
     entrada: CambiarPrioridadIncidenciaInput,
-    idActor: string | null,
+    actor: ActorAuditoria,
     esManual: boolean,
   ): Promise<Incident> {
     if (
@@ -713,7 +824,7 @@ export class IncidentsService {
     const cambio: CambioPrioridadModel = {
       id: randomUUID(),
       incidenciaId: id,
-      actorId: idActor?.toLowerCase() ?? null,
+      actorId: actor.type === 'user' ? actor.id : null,
       nuevaPrioridad: entrada.priority,
       motivo: entrada.cause.trim(),
       esManual,
@@ -723,6 +834,9 @@ export class IncidentsService {
     let resultado: IncidenciaConAgregado | null;
     try {
       resultado = await this.prisma.$transaction(async (tx) => {
+        await this.auditoria.bloquear(tx, id);
+        const anterior = await tx.incident.findUnique({ where: { id } });
+        if (!anterior) throw new NotFoundException('La incidencia no existe');
         const actualizadas = await tx.incident.updateMany({
           where: { id, status: 'validated' },
           data: { priority: entrada.priority },
@@ -738,6 +852,18 @@ export class IncidentsService {
           );
         }
         await tx.cambioPrioridad.create({ data: cambio });
+        await this.auditoria.registrar(
+          tx,
+          id,
+          actor,
+          {
+            action: 'incident.priority_changed',
+            changes: {
+              priority: { before: anterior.priority, after: entrada.priority },
+            },
+          },
+          entrada.cause,
+        );
         return tx.incident.findUnique({
           where: { id },
           include: incluirAgregado,

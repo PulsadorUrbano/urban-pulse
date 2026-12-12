@@ -1,0 +1,46 @@
+{
+  "name": "@urban-pulse/audit-service",
+  "version": "0.0.1",
+  "description": "Microservicio de auditoría de UrbanPulse.",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=10.34.8"
+  },
+  "packageManager": "pnpm@10.34.8",
+  "scripts": {
+    "build": "prisma generate --config prisma7.config.ts && nest build",
+    "start": "prisma generate --config prisma7.config.ts && nest start",
+    "start:dev": "prisma generate --config prisma7.config.ts && nest start --watch",
+    "start:prod": "node dist/main.js",
+    "prisma:generate": "prisma generate --config prisma7.config.ts",
+    "prisma:validate": "prisma validate --config prisma7.config.ts",
+    "migrate:deploy": "prisma migrate deploy --config prisma7.config.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --type-aware src/ test/",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify:infra": "node scripts/verificar-infraestructura.mjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.0.1",
+    "@nestjs/core": "^12.0.1",
+    "@nestjs/platform-express": "^12.0.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "dotenv": "^18.0.7",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.0.0",
+    "@types/node": "^24.0.0",
+    "oxlint": "^1.58.0",
+    "oxlint-tsgolint": "^7.0.2001",
+    "prisma": "7.10.1",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.2"
+  }
+}

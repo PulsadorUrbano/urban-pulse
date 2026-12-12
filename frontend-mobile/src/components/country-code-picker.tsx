@@ -3,6 +3,7 @@ import { FlatList, Modal, Pressable, useWindowDimensions, View } from 'react-nat
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { FIELD_CONTAINER_CLASSES } from '@/components/text-field';
 import { COUNTRIES } from '@/constants/countries';
 import type { Country } from '@/types/country';
 
@@ -38,7 +39,7 @@ export function CountryCodePicker({ selectedCountry, onSelectCountry }: CountryC
 
   return (
     <>
-      <ThemedView type="backgroundElement" className="flex-row items-center rounded-2xl px-4 py-1">
+      <View className={`flex-row items-center px-4 ${FIELD_CONTAINER_CLASSES}`}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Cambiar prefijo de país, actual: ${selectedCountry.name} ${selectedCountry.dialCode}`}
@@ -48,7 +49,7 @@ export function CountryCodePicker({ selectedCountry, onSelectCountry }: CountryC
             {selectedCountry.flagEmoji} {selectedCountry.isoCode} {selectedCountry.dialCode}
           </ThemedText>
         </Pressable>
-      </ThemedView>
+      </View>
 
       <Modal transparent animationType="slide" visible={isSheetVisible} onRequestClose={closeSheet}>
         <Pressable
@@ -60,7 +61,9 @@ export function CountryCodePicker({ selectedCountry, onSelectCountry }: CountryC
               de un Pressable vacío, no compite con el gesto de scroll de la lista. */}
           <View onStartShouldSetResponder={() => true}>
             <ThemedView
+              type="surface"
               className="gap-2 rounded-t-3xl px-6 pb-8 pt-6"
+              // La altura máxima depende del tamaño de la ventana (dato dinámico)
               style={{ maxHeight: windowHeight * SHEET_MAX_HEIGHT_RATIO }}>
               <ThemedText type="smallBold" className="mb-1">
                 Elige un país

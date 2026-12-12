@@ -19,22 +19,28 @@ export class BackendContractError extends Error {
   }
 }
 
-// Envuelve `fetch` con un timeout usando AbortController. Si la petición se
-// aborta por superar el tiempo límite, se traduce a un RequestTimeoutError.
+// Combina la cancelación del llamador con el timeout, sin confundir sus motivos.
 export async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},
   timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
 ): Promise<Response> {
+  const externalSignal = init.signal;
+  externalSignal?.throwIfAborted();
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  // La señal externa debe seguir cancelando la lectura del cuerpo tras recibir las cabeceras.
+  const signal = externalSignal ? AbortSignal.any([externalSignal, controller.signal]) : controller.signal;
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
 
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    return await fetch(url, { ...init, signal });
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      throw new RequestTimeoutError();
-    }
+    externalSignal?.throwIfAborted();
+    if (timedOut) throw new RequestTimeoutError();
     throw error;
   } finally {
     clearTimeout(timeoutId);

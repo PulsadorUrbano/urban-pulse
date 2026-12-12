@@ -29,10 +29,13 @@ export class MapaIncidenciasController {
     'department',
     'team',
     'technician',
+    'civic',
   ])
   @ApiOperation({
     summary:
-      'Consultar el mapa municipal por ventana visible y ámbito del usuario',
+      'Consultar el mapa por ventana visible y ámbito municipal o ciudadano',
+    description:
+      'Un ciudadano vinculado puede consultar incidencias de cualquier autor. Los roles municipales conservan su ámbito. No habilita detalle, fotos ni escritura ajenos.',
   })
   @ApiQuery({ name: 'bbox', required: true, example: '-4.5,36.6,-4.3,36.8' })
   @ApiQuery({
@@ -51,12 +54,35 @@ export class MapaIncidenciasController {
   })
   @ApiQuery({ name: 'status', required: false, type: String })
   @ApiQuery({
+    name: 'statuses',
+    required: false,
+    type: String,
+    example: 'reported,validated,rejected,assigned,in_progress,reopened',
+    description:
+      'CSV de 1 a 8 estados válidos únicos. Incompatible con status. Se filtra antes de agrupar.',
+  })
+  @ApiQuery({
     name: 'priority',
     required: false,
     enum: ['low', 'medium', 'high'],
   })
   @ApiQuery({ name: 'categoryId', required: false, type: String })
+  @ApiQuery({
+    name: 'categoryIds',
+    required: false,
+    type: String,
+    description:
+      'CSV de 1 a 100 UUID únicos, normalizados a minúsculas. Incompatible con categoryId.',
+  })
   @ApiQuery({ name: 'from', required: false, example: '2026-11-01' })
+  @ApiQuery({
+    name: 'since',
+    required: false,
+    type: String,
+    example: '2026-11-27T15:30:00.000Z',
+    description:
+      'Instante ISO UTC canónico con milisegundos, inclusivo. Incompatible con from. Si se envía to, debe ser anterior al inicio UTC del día siguiente a to.',
+  })
   @ApiQuery({ name: 'to', required: false, example: '2026-11-30' })
   @ApiResponse({
     status: 200,
@@ -65,7 +91,8 @@ export class MapaIncidenciasController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Parámetros inválidos o desconocidos.',
+    description:
+      'Parámetros inválidos, desconocidos o pares excluyentes: status/statuses, categoryId/categoryIds y from/since.',
   })
   @ApiResponse({
     status: 401,
@@ -73,7 +100,7 @@ export class MapaIncidenciasController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Rol ciudadano o ámbito municipal inactivo.',
+    description: 'Ciudadano sin perfil vinculado o ámbito municipal inactivo.',
   })
   @ApiResponse({
     status: 503,

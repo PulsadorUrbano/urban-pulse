@@ -5,21 +5,21 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Card } from '@/components/card';
 import { CountryCodePicker } from '@/components/country-code-picker';
 import { FallbackNoticeCard } from '@/components/fallback-notice-card';
 import { PasswordInput } from '@/components/password-input';
 import { PrimaryButton } from '@/components/primary-button';
 import { PasswordStrengthMeter } from '@/components/password-strength-meter';
+import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { DEFAULT_COUNTRY } from '@/constants/countries';
 import { MOCK_FALLBACK_NOTICE } from '@/constants/messages';
-import { MaxContentWidth } from '@/constants/theme';
 import { type RegisterSuccess, useRegister } from '@/hooks/use-register';
 import { useSession } from '@/hooks/use-session';
 import { useTheme } from '@/hooks/use-theme';
@@ -48,7 +48,7 @@ export default function RegisterScreen() {
   if (isRestoringSession) {
     return (
       <ThemedView className="flex-1 flex-row justify-center">
-        <ActivityIndicator testID="session-restoring-indicator" />
+        <ActivityIndicator testID="session-restoring-indicator" color={theme.brand} />
       </ThemedView>
     );
   }
@@ -118,7 +118,7 @@ export default function RegisterScreen() {
   if (autoLoginFailedNotice) {
     return (
       <ThemedView className="flex-1 flex-row justify-center">
-        <SafeAreaView className="flex-1 px-6" style={{ maxWidth: MaxContentWidth }}>
+        <SafeAreaView className="max-w-[800px] flex-1 px-6">
           <FallbackNoticeCard
             message="Tu cuenta se ha creado, pero no se pudo iniciar sesión automáticamente. Inicia sesión."
             buttonLabel="Iniciar sesión"
@@ -132,7 +132,7 @@ export default function RegisterScreen() {
   if (pendingFallbackRegister) {
     return (
       <ThemedView className="flex-1 flex-row justify-center">
-        <SafeAreaView className="flex-1 px-6" style={{ maxWidth: MaxContentWidth }}>
+        <SafeAreaView className="max-w-[800px] flex-1 px-6">
           <FallbackNoticeCard
             message={MOCK_FALLBACK_NOTICE}
             buttonLabel="Continuar"
@@ -145,71 +145,51 @@ export default function RegisterScreen() {
 
   return (
     <ThemedView className="flex-1 flex-row justify-center">
-      <SafeAreaView className="flex-1 px-6" style={{ maxWidth: MaxContentWidth }}>
+      <SafeAreaView className="max-w-[800px] flex-1 px-6">
         <KeyboardAvoidingView
           className="flex-1 justify-center gap-6"
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <ThemedView className="items-center justify-center px-6 gap-4">
+          <View className="items-center justify-center gap-4 px-6">
             <ThemedText type="title" className="text-center">
               Crear cuenta
             </ThemedText>
             <ThemedText className="text-center" themeColor="textSecondary">
               Únete a UrbanPulse para reportar incidencias en tu ciudad.
             </ThemedText>
-          </ThemedView>
+          </View>
 
-          <View className="gap-3 self-stretch">
-            <TextInput
+          <Card className="gap-3 self-stretch">
+            <TextField
               value={username}
               onChangeText={setUsername}
               placeholder="Nombre de usuario"
-              placeholderTextColor={theme.textSecondary}
               autoCapitalize="none"
               autoCorrect={false}
               editable={areInputsEditable}
               accessibilityLabel="Nombre de usuario"
-              className="rounded-2xl border px-4 py-2 text-[16px]"
-              style={{
-                color: theme.text,
-                borderColor: theme.backgroundSelected,
-                opacity: areInputsEditable ? 1 : 0.5,
-              }}
             />
 
-            <TextInput
+            <TextField
               value={email}
               onChangeText={setEmail}
               placeholder="Correo electrónico"
-              placeholderTextColor={theme.textSecondary}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
               editable={areInputsEditable}
               accessibilityLabel="Correo electrónico"
-              className="rounded-2xl border px-4 py-2 text-[16px]"
-              style={{
-                color: theme.text,
-                borderColor: theme.backgroundSelected,
-                opacity: areInputsEditable ? 1 : 0.5,
-              }}
             />
 
             <View className="flex-row gap-2">
               <CountryCodePicker selectedCountry={selectedCountry} onSelectCountry={setSelectedCountry} />
-              <TextInput
+              <TextField
                 value={phoneNumber}
                 onChangeText={setPhoneNumber}
                 placeholder="Teléfono (opcional)"
-                placeholderTextColor={theme.textSecondary}
                 keyboardType="phone-pad"
                 editable={areInputsEditable}
                 accessibilityLabel="Teléfono"
-                className="flex-1 rounded-2xl border px-4 py-2 text-[16px]"
-                style={{
-                  color: theme.text,
-                  borderColor: theme.backgroundSelected,
-                  opacity: areInputsEditable ? 1 : 0.5,
-                }}
+                className="flex-1"
               />
             </View>
 
@@ -251,9 +231,9 @@ export default function RegisterScreen() {
               accessibilityLabel="Ya tienes cuenta, inicia sesión"
               onPress={() => router.back()}
               className="self-start active:opacity-70">
-              <ThemedText type="link">¿Ya tienes cuenta? Inicia sesión</ThemedText>
+              <ThemedText type="link" themeColor="brand">¿Ya tienes cuenta? Inicia sesión</ThemedText>
             </Pressable>
-          </View>
+          </Card>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </ThemedView>

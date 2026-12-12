@@ -1,8 +1,9 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, Text } from 'react-native';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { ActivityIndicator, FlatList, Modal, Pressable, Text, View } from 'react-native';
 
+import { PrimaryButton } from '@/components/primary-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -33,6 +34,14 @@ export const SHEET_DISMISS_DELAY_MS = 350;
 
 // Origen de la foto elegido en la hoja inferior.
 type PhotoSource = 'camera' | 'library';
+
+// Datos de cada opción de origen que se muestra en la hoja.
+interface PhotoSourceOption {
+  source: PhotoSource;
+  label: string;
+  hint: string;
+  iconName: ComponentProps<typeof MaterialIcons>['name'];
+}
 
 // Fila horizontal de fotos adjuntas con recuadro de añadir al final. Componente
 // 100% presentacional: recibe el estado y los callbacks del hook que lo use.
@@ -118,7 +127,7 @@ export function PhotoPicker({
   const renderPhotoTile = (uri: string) => (
     <ThemedView
       type="backgroundElement"
-      className="overflow-hidden rounded-2xl"
+      className="overflow-hidden rounded-control"
       style={{ width: PHOTO_TILE_SIZE, height: PHOTO_TILE_SIZE }}>
       <Image
         source={{ uri }}
@@ -143,8 +152,8 @@ export function PhotoPicker({
     </ThemedView>
   );
 
-  // Estado vacío (sin fotos adjuntas): un único recuadro pulsable centrado con
-  // un "+" grande y un texto de invitación a añadir imágenes.
+  // Estado vacío (sin fotos adjuntas): un recuadro con borde discontinuo, el
+  // "+" en color de marca y un texto de invitación a añadir imágenes.
   const renderEmptyState = () => (
     <Pressable
       accessibilityRole="button"
@@ -152,13 +161,14 @@ export function PhotoPicker({
       accessibilityState={{ disabled: isAddTileDisabled }}
       disabled={isAddTileDisabled}
       onPress={openSheet}
-      className={`items-center justify-center gap-2 active:opacity-70${
+      className={`items-center justify-center gap-2 rounded-card border-2 border-dashed border-border px-4 py-6 active:opacity-70${
         isAddTileDisabled ? ' opacity-70' : ''
       }`}>
+      {/* Indicador e icono reciben el color como prop: se lee del tema */}
       {isProcessingPhoto ? (
-        <ActivityIndicator />
+        <ActivityIndicator color={theme.brand} />
       ) : (
-        <MaterialIcons name="add" size={48} color={theme.textSecondary} />
+        <MaterialIcons name="add-a-photo" size={36} color={theme.brand} />
       )}
       <ThemedText type="small" themeColor="textSecondary" className="text-center">
         ¿Desea añadir imágenes?
@@ -166,9 +176,9 @@ export function PhotoPicker({
     </Pressable>
   );
 
-  // Recuadro de añadir: un único "+" centrado que abre la hoja inferior de
-  // origen de la foto. Sin borde ni fondo para alinearse visualmente con las
-  // miniaturas; mientras se procesa una foto muestra el indicador de carga.
+  // Recuadro de añadir: un "+" centrado con borde discontinuo, del mismo tamaño
+  // y esquinas que las miniaturas, que abre la hoja inferior de origen de la
+  // foto; mientras se procesa una foto muestra el indicador de carga.
   const renderAddTile = () => (
     <Pressable
       accessibilityRole="button"
@@ -176,15 +186,42 @@ export function PhotoPicker({
       accessibilityState={{ disabled: isAddTileDisabled }}
       disabled={isAddTileDisabled}
       onPress={openSheet}
-      className={`items-center justify-center active:opacity-70${
+      className={`items-center justify-center rounded-control border-2 border-dashed border-border active:opacity-70${
         isAddTileDisabled ? ' opacity-70' : ''
       }`}
       style={{ width: PHOTO_TILE_SIZE, height: PHOTO_TILE_SIZE }}>
       {isProcessingPhoto ? (
-        <ActivityIndicator />
+        <ActivityIndicator color={theme.brand} />
       ) : (
-        <MaterialIcons name="add" size={30} color={theme.textSecondary} />
+        <MaterialIcons name="add" size={30} color={theme.brand} />
       )}
+    </Pressable>
+  );
+
+  // Opción de origen en la hoja: casilla con el icono en un círculo de marca,
+  // el nombre y una pista, a juego con las casillas de categoría.
+  const renderSourceOption = ({ source, label, hint, iconName }: PhotoSourceOption) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => handleSelectSource(source)}
+      className="flex-1 active:opacity-70">
+      <View className="items-center gap-2 rounded-control border border-border bg-surface px-3 py-5">
+        <View className="h-14 w-14 items-center justify-center rounded-full bg-brand/10">
+          {/* Icono decorativo: el nombre ya identifica la opción */}
+          <MaterialIcons
+            name={iconName}
+            size={28}
+            color={theme.brand}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
+        </View>
+        <ThemedText type="smallBold">{label}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" className="text-center">
+          {hint}
+        </ThemedText>
+      </View>
     </Pressable>
   );
 
@@ -227,26 +264,33 @@ export function PhotoPicker({
           className="flex-1 justify-end bg-black/40">
           {/* El Pressable vacío evita que los toques dentro del panel cierren la hoja. */}
           <Pressable onPress={() => undefined}>
-            <ThemedView className="gap-2 rounded-t-3xl px-6 pb-8 pt-6">
-              <ThemedText type="smallBold" className="mb-1">
-                Elige la fuente
-              </ThemedText>
+            <ThemedView type="surface" className="gap-4 rounded-t-3xl px-6 pb-8 pt-3">
+              {/* Asa decorativa de la hoja inferior */}
+              <View className="h-1 w-10 self-center rounded-full bg-border" />
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Cámara"
-                onPress={() => handleSelectSource('camera')}
-                className="active:opacity-70 py-6">
-                <ThemedText type="default">Cámara</ThemedText>
-              </Pressable>
+              <View className="gap-1">
+                <ThemedText type="smallBold">Añadir foto</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Elige la fuente
+                </ThemedText>
+              </View>
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Galería"
-                onPress={() => handleSelectSource('library')}
-                className="active:opacity-70 py-6">
-                <ThemedText type="default">Galería</ThemedText>
-              </Pressable>
+              <View className="flex-row gap-3">
+                {renderSourceOption({
+                  source: 'camera',
+                  label: 'Cámara',
+                  hint: 'Haz una foto ahora',
+                  iconName: 'photo-camera',
+                })}
+                {renderSourceOption({
+                  source: 'library',
+                  label: 'Galería',
+                  hint: 'Elige de tus fotos',
+                  iconName: 'photo-library',
+                })}
+              </View>
+
+              <PrimaryButton label="Cancelar" variant="secondary" onPress={closeSheet} />
             </ThemedView>
           </Pressable>
         </Pressable>

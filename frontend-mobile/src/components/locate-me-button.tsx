@@ -1,7 +1,7 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import {
   areLocationServicesEnabled,
@@ -9,6 +9,10 @@ import {
   requestLocationPermission,
 } from '@/services/device-location';
 import type { LocationCoordinates } from '@/types/location';
+
+// Diámetro del botón (clases `h-12 w-12` = 48dp); el mapa lo usa para colocar
+// la rueda del modo zen. Si cambia, hay que cambiar también las clases.
+export const LOCATE_ME_BUTTON_SIZE = 48;
 
 export interface LocateMeButtonProps {
   onLocate: (coords: LocationCoordinates) => void;
@@ -53,13 +57,13 @@ export function LocateMeButton({ onLocate }: LocateMeButtonProps) {
       accessibilityState={{ disabled: isLocating, busy: isLocating }}
       disabled={isLocating}
       onPress={handlePress}
-      className="h-12 w-12 items-center justify-center rounded-full active:opacity-70"
-      style={{ backgroundColor: theme.backgroundElement }}
+      className="h-12 w-12 items-center justify-center rounded-full bg-surface shadow-md active:opacity-70"
       testID="locate-me-button">
+      {/* Indicador e icono reciben el color como prop: se lee del tema */}
       {isLocating ? (
-        <ActivityIndicator color={theme.text} testID="locate-me-loading" />
+        <ActivityIndicator color={theme.brand} testID="locate-me-loading" />
       ) : (
-        <ThemedText type="subtitle">◎</ThemedText>
+        <MaterialIcons name="my-location" size={22} color={theme.brand} />
       )}
     </Pressable>
   );

@@ -135,7 +135,7 @@ const fullInput: CreateIncidentInput = {
   accuracy: 10,
 };
 
-// Input mínimo: sin descripción y sin precisión (categoría y coordenadas son obligatorias).
+// Input mínimo: sin descripción y sin precisión (las coordenadas son obligatorias).
 const minimalInput: CreateIncidentInput = {
   title: 'Farola fundida',
   description: '',
@@ -330,6 +330,12 @@ describe('createIncident', () => {
         latitude: 40.4168,
         longitude: -3.7038,
       });
+    });
+
+    it('sin categoría omite categoryId (el backend guarda null)', async () => {
+      await createIncident({ ...fullInput, categoryId: null }, BACKEND_AUTHOR);
+
+      expect(readSentJsonBody(0)).not.toHaveProperty('categoryId');
     });
 
     it('omite description cuando solo tiene espacios en blanco', async () => {
@@ -554,6 +560,18 @@ describe('createIncident', () => {
         status: DEFAULT_INCIDENT_STATUS,
         createdAt: FIXED_NOW_ISO,
       });
+    });
+
+    it('sin categoría guarda categoryId null en el mock', async () => {
+      routeFetchByEndpoint({
+        backend: new RequestTimeoutError(),
+        mock: jsonResponse({ id: MOCK_CREATED_INCIDENT_ID }, 201),
+      });
+
+      const { incident } = await createIncident({ ...fullInput, categoryId: null }, BACKEND_AUTHOR);
+
+      expect(readSentJsonBody(1)).toMatchObject({ categoryId: null, category: null });
+      expect(incident.categoryId).toBeNull();
     });
 
     it('ensambla la incidencia con el id del mock, las coordenadas del input y description vacía como null', async () => {

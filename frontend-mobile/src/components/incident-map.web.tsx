@@ -6,6 +6,9 @@ import type { LocationCoordinates } from '@/types/location';
 export interface IncidentMapProps {
   incidents: MapIncident[];
   onSelectIncident: (incident: MapIncident) => void;
+  // Se llama al pulsar un cluster que el zoom ya no puede separar (incidencias
+  // en el mismo punto o casi). Sin él, el cluster siempre acerca el mapa.
+  onSelectIncidentGroup?: (incidents: MapIncident[]) => void;
   focusCoordinates?: LocationCoordinates | null;
 }
 

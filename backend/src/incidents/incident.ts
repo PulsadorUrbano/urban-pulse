@@ -66,7 +66,12 @@ export interface OpcionesAsignacion {
 export type ResumenIncidencia = Pick<
   Incident,
   'id' | 'title' | 'status' | 'createdAt'
->;
+> & {
+  categoryId?: string | null;
+  category?: string | null;
+  urbanAssetId?: string | null;
+  location?: { latitude: number; longitude: number } | null;
+};
 
 export interface FiltrosListadoIncidencias {
   status?: Incident['status'];

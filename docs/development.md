@@ -7,6 +7,7 @@ Cada aplicación tiene su propio manifiesto y lockfile. No hay instalación ni s
 | Componente | Gestor | Lockfile | Instalación |
 | --- | --- | --- | --- |
 | Backend | pnpm | `pnpm-lock.yaml` | `pnpm install --frozen-lockfile` |
+| Auditoría | pnpm | `pnpm-lock.yaml` | `pnpm install --frozen-lockfile` desde `audit-service/` |
 | Web | npm | `package-lock.json` | `npm ci` |
 | Móvil | pnpm | `pnpm-lock.yaml` | `pnpm install --frozen-lockfile` |
 
@@ -32,6 +33,7 @@ Para contribuir, crea la rama adecuada según [CONTRIBUTING.md](../CONTRIBUTING.
 | Interfaz web | Vite y navegador; API para las solicitudes de autenticación. | [Web](../frontend-web/README.md). |
 | Aplicación ciudadana | Expo, navegador o dispositivo, y backend o mock para los flujos de datos. | [Móvil](../frontend-mobile/README.md). |
 | Aplicación web en contenedores | Docker Compose con PostgreSQL/PostGIS, backend y panel web. | [Despliegue](deployment.md). |
+| Base del microservicio de auditoría | Node.js y PostgreSQL propio; RabbitMQ preparado en Compose. | [Auditoría](../audit-service/README.md) y [perfil Compose](deployment.md#auditoría-opcional). |
 
 Cada README contiene los comandos de instalación, arranque y calidad de su componente. Si partes de una base de datos vacía en Compose, sigue los [pasos de primera ejecución](deployment.md#primera-ejecución-con-una-base-de-datos-vacía) para aplicar las migraciones antes de iniciar el backend. Para el flujo simulado móvil, inicia su servidor mock antes de utilizarlo. Compose espera a que la base de datos esté saludable para iniciar la API.
 
@@ -82,10 +84,16 @@ Para combinar una aplicación local con un servicio en contenedor, utiliza una d
 
 ## Comprobaciones
 
+El publicador del backend se verifica desde `backend/` mediante `npm run verify:publicador`. Usa PostGIS/RabbitMQ, proyecto y base nuevos, puertos dinámicos y volúmenes separados que se conservan. Comprueba reservas concurrentes, publicación persistente, broker caído, mensajes sin destino y recuperación con posibles duplicados. El consumidor de producción corresponde a #262. Para activar/desactivar y configurar el publicador, consulta el [README del backend](../backend/README.md#publicación-de-auditoría); resultados en el [plan de #257](spec/features/26-12-09-publicador-outbox-auditoria/plan.md).
+
+Para auditoría, utiliza los comandos de su [README](../audit-service/README.md). La infraestructura se comprueba desde `audit-service/` con `npm run verify:infra` (equivalente a `pnpm run verify:infra`): construye las imágenes en un proyecto Compose de prueba separado, comprueba migración/reaplicación, duplicados, solo adición, salud y recuperación tras caída de la base, y persistencia de configuración del broker tras reinicio. No prueba todavía el flujo completo de eventos.
+
+La prueba usa el proyecto `urbanpulse-audit-verificacion` y los puertos locales 43190, 54330, 56730 y 15673. Requiere Docker Desktop disponible desde la terminal. Al finalizar retira los contenedores/red del proyecto de prueba y conserva sus volúmenes para poder inspeccionarlos. No utiliza los volúmenes de la aplicación ni modifica archivos `.env`.
+
 - Comprueba `node --version` y la versión de npm o pnpm antes de instalar.
 - Utiliza el lockfile del componente y la instalación de la tabla inicial.
 - Para comprobar la API, consulta Swagger y `/health` según el [README del backend](../backend/README.md).
 - Para probar en un teléfono, sigue la preparación de red y dispositivo del [README móvil](../frontend-mobile/README.md).
 - Ejecuta las comprobaciones de calidad del componente según [contribución](../CONTRIBUTING.md).
 
-Los procedimientos se han contrastado por lectura de manifiestos, scripts y configuración. No se han ejecutado instalaciones, servicios ni suites de aplicación durante esta revisión documental.
+Los procedimientos originales se contrastaron por lectura de manifiestos, scripts y configuración. Las comprobaciones posteriores de auditoría y sus limitaciones se registran en su [plan](spec/features/08-12-26-infraestructura-auditoria/plan.md).

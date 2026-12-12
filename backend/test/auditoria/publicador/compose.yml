@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: imresamu/postgis:16-3.5-bookworm
+    environment:
+      POSTGRES_USER: publicador_check
+      POSTGRES_PASSWORD: publicador_check_password
+      POSTGRES_DB: publicador_check
+    ports:
+      - '127.0.0.1::5432'
+    volumes:
+      - publicador_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U publicador_check -d publicador_check']
+      interval: 2s
+      timeout: 2s
+      retries: 45
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: publicador-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: publicador_check
+      RABBITMQ_DEFAULT_PASS: publicador_check_password
+      RABBITMQ_DEFAULT_VHOST: audit
+    ports:
+      - '127.0.0.1::5672'
+    volumes:
+      - publicador_rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ['CMD-SHELL', 'rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity']
+      interval: 3s
+      timeout: 10s
+      retries: 45
+      start_period: 15s
+volumes:
+  publicador_pgdata:
+  publicador_rabbitmq_data:

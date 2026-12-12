@@ -233,4 +233,12 @@ describe('LocateMeButton', () => {
       expect(onLocate).toHaveBeenCalledWith(SAMPLE_COORDINATES);
     });
   });
+
+  it('es un botón redondo de superficie con sombra', async () => {
+    await renderLocateMeButton();
+
+    expect(getLocateButton()).toHaveProp('className', expect.stringContaining('bg-surface'));
+    expect(getLocateButton()).toHaveProp('className', expect.stringContaining('shadow-md'));
+    expect(screen.queryByText('◎')).not.toBeOnTheScreen();
+  });
 });

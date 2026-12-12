@@ -2,6 +2,7 @@
 import {
   NEUTRAL_CATEGORY_COLOR,
   getCategoryColor,
+  getCategoryTintColor,
 } from '@/utils/map/category-colors';
 
 const HEX_COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
@@ -68,5 +69,12 @@ describe('getCategoryColor', () => {
 
   it('define el color neutro como gris válido fuera de la paleta', () => {
     expect(NEUTRAL_CATEGORY_COLOR).toMatch(HEX_COLOR_PATTERN);
+  });
+
+  it('getCategoryTintColor añade al color de la categoría una opacidad del 15 %', () => {
+    expect(getCategoryTintColor('Alumbrado público')).toBe(
+      `${getCategoryColor('Alumbrado público')}26`,
+    );
+    expect(getCategoryTintColor(null)).toBe(`${NEUTRAL_CATEGORY_COLOR}26`);
   });
 });

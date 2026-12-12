@@ -18,7 +18,7 @@ El cursor conserva todos los filtros normalizados y `civicId`; cada petición de
 
 ## Respuesta
 
-200 con el array de resúmenes existente, para conservar compatibilidad. Cada resumen contiene id (UUID), title, status y createdAt (ISO). Las cabeceras `X-Page` y `X-Limit` indican la página y su tamaño; la primera página es 0. Si hay más resultados, `X-Next-Cursor` y `Link: rel="next"` permiten continuar; `Link` conserva los filtros. Orden: fecha de creación descendente con `newest` o ascendente con `oldest`; id ascendente para empates. No incluye civicId, ubicación, imágenes, historial ni motivos de cambios.
+200 con el array de resúmenes existente. Cada resumen contiene id (UUID), title, status, createdAt (ISO), categoryId, category, urbanAssetId y location (latitude y longitude). Los cuatro últimos campos pueden ser null. Las cabeceras `X-Page` y `X-Limit` indican la página y su tamaño; la primera página es 0. Si hay más resultados, `X-Next-Cursor` y `Link: rel="next"` permiten continuar; `Link` conserva los filtros. Orden: fecha de creación descendente con `newest` o ascendente con `oldest`; id ascendente para empates. No incluye civicId, dirección, imágenes, historial ni motivos de cambios.
 
 ~~~json
 [
@@ -26,7 +26,11 @@ El cursor conserva todos los filtros normalizados y `civicId`; cada petición de
     "id": "00000000-0000-4000-8000-000000000001",
     "title": "Farola apagada",
     "status": "reported",
-    "createdAt": "2026-11-09T10:00:00.000Z"
+    "createdAt": "2026-11-09T10:00:00.000Z",
+    "categoryId": null,
+    "category": null,
+    "urbanAssetId": null,
+    "location": { "latitude": 36.72, "longitude": -4.42 }
   }
 ]
 ~~~

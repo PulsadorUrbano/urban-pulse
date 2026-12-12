@@ -1,3 +1,5 @@
+import { toTintColor } from '@/utils/color';
+
 // Color neutro para incidencias sin categoría.
 export const NEUTRAL_CATEGORY_COLOR = '#6B7280';
 
@@ -16,7 +18,7 @@ const CATEGORY_COLOR_PALETTE: readonly string[] = [
 ];
 
 // Normaliza el nombre: minúsculas, sin tildes y sin espacios en los extremos.
-function normalizeCategoryName(categoryName: string): string {
+export function normalizeCategoryName(categoryName: string): string {
   return categoryName
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -41,4 +43,9 @@ export function getCategoryColor(categoryName: string | null): string {
   return CATEGORY_COLOR_PALETTE[
     hashString(normalizedName) % CATEGORY_COLOR_PALETTE.length
   ];
+}
+
+// Versión clarita (15 % de opacidad) del color de la categoría, para rellenos.
+export function getCategoryTintColor(categoryName: string | null): string {
+  return toTintColor(getCategoryColor(categoryName));
 }

@@ -2,7 +2,7 @@
 
 - Estado: Propuesto, pendiente de revisión.
 - Fecha de registro: 2026-11-27.
-- Relacionados: [Diseño de unificación de incidencias](../disenyo/disenyo-unificacion-incidencias.md).
+- Relacionados: [Diseño de unificación de incidencias](../disenyo/disenyo.md#unificación-de-incidencias).
 
 ## Contexto
 
