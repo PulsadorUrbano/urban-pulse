@@ -3,7 +3,7 @@
 - Desarrolladora responsable: Artina (`artina09`).
 - Asistente de IA: Codex; modelo GPT-6, versión exacta no expuesta.
 - Rama: `feature/consultas-auditoria`, desde `feature/consumidor-auditoria` en `ae0de8fc893c524a913320f5c45b73f0e3662e5d`.
-- Estado: aprobado por Artina el 2026-12-13 («adelante»); implementación en curso.
+- Estado: implementado; unitarias y verificaciones reales de consultas y consumidor completadas el 2026-12-13. Chequeo global de tipos backend pendiente por error previo ajeno; evidencia y límites en el plan.
 - Última actualización: 2026-12-13.
 - Plan: [plan.md](plan.md).
 - Referencias: [#267](https://github.com/PulsadorUrbano/urban-pulse/issues/267), subissues [#268](https://github.com/PulsadorUrbano/urban-pulse/issues/268), [#269](https://github.com/PulsadorUrbano/urban-pulse/issues/269), [#270](https://github.com/PulsadorUrbano/urban-pulse/issues/270), [#271](https://github.com/PulsadorUrbano/urban-pulse/issues/271) y [#272](https://github.com/PulsadorUrbano/urban-pulse/issues/272); [contratos](../../../auditoria/contratos.md), [diseño](../../../disenyo/disenyo.md), [ADR 0011](../../../adr/0011-microservicio-auditoria.md), [consumidor](../26-12-13-consumidor-auditoria/spec.md).
@@ -41,7 +41,7 @@ Acotar ActorAuditoria a los roles históricos v1, con estrechamiento explícito 
 
 Cada uno de los tres métodos lleva AUTENTICACION_REAL=true, JwtAuthGuard, guard específico de auditoría y Swagger Bearer con x-autenticacion-real=true. La metadata debe estar en cada manejador porque el helper existente no consulta la clase. El guard lee exclusivamente id/role/isActive de users por identidad verificada; el rol de las claims no autoriza. Usuario ausente/inactivo: 401; activo distinto de admin/auditor: 403; fallo o timeout de DB: 503. Reutilizar autenticación existente sin alterar el comportamiento global de otras rutas.
 
-Acotar la lectura de autenticación a 1 segundo con transacción/consulta y espera de conexión limitadas para este flujo, sin cambiar el pool global de otros módulos. Decisión de implementación #269: usar pool Prisma dedicado a identidad (máximo 2 conexiones, connectionTimeoutMillis/query_timeout/statement_timeout de 1000 ms); la espera de adquisición y ejecución se acotan por separado, con máximo nominal de unos 2 segundos, sin Promise.race ni cambios del pool de negocio. La transacción sobre el pool compartido no garantiza el timeout de conexión del adaptador.
+Acotar la lectura de autenticación con límites separados de 1000 ms para conexión y SQL, sin cambiar el pool global de otros módulos. Decisión de implementación #269: usar pool Prisma dedicado a identidad (máximo 2 conexiones, connectionTimeoutMillis/query_timeout/statement_timeout de 1000 ms); la espera de adquisición y ejecución se acotan por separado, con máximo nominal de unos 2 segundos, sin Promise.race ni cambios del pool de negocio. La transacción sobre el pool compartido no garantiza el timeout de conexión del adaptador.
 
 ### Entrada interna y secretos
 
@@ -115,7 +115,7 @@ Todos los errores de estas rutas, incluidos guards y validadores, siguen `{statu
 | 404 | AUDIT_EVENT_NOT_FOUND | Evento de auditoría no encontrado. |
 | 503 | AUDIT_UNAVAILABLE | Auditoría no disponible temporalmente. |
 
-Errores inesperados de consulta se convierten en 503 seguro; no publicar mensajes del proveedor. No registrar authorization, JWT, tokens internos, cursores, filtros de identidad, motivos, cuerpos, SQL, URLs internas, trazas ni datos personales. Conservar el logger HTTP de plantilla de ruta/estado/duración; evitar que excepciones capturadas disparen logs crudos. Sin escrituras HTTP de auditoría.
+Errores inesperados de consulta se convierten en 503 seguro; no publicar mensajes del proveedor. No registrar authorization, JWT, tokens internos, cursores, filtros de identidad, motivos, cuerpos, SQL, URLs internas, trazas ni datos personales. Conservar el logger HTTP de plantilla de ruta/estado/duración; evitar que excepciones capturadas disparen logs crudos. Decisión de privacidad #272 tras revisar @nestjs/observe 0.3.7 instalado: excluir únicamente /audit y sus subrutas de captura/tracing HTTP automático con http.ignore, porque los snapshots pueden incluir originalUrl y sus filtros/cursores. No ampliar observabilidad ni cambiar las demás rutas; verificar esta política con unitarias sin conectar telemetría. Sin escrituras HTTP de auditoría.
 
 ## Modelos y objetos Prisma
 

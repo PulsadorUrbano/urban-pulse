@@ -1,6 +1,6 @@
 # GET /audit/events/:eventId
 
-- Estado: implementado en #270; HTTP aislado pendiente de #272.
+- Estado: implementado en #270; HTTP aislado completado por Artina en #272.
 - Revisión: 2026-12-13.
 - Finalidad: recuperar evento v1 original con primera fecha SQL receivedAt.
 - Acceso: JWT real y usuario activo admin/auditor según base principal, incluso con DEV_MODE.

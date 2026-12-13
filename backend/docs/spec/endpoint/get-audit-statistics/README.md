@@ -1,6 +1,6 @@
 # GET /audit/statistics
 
-- Estado: implementado en #271; verificación HTTP aislada pendiente de #272.
+- Estado: implementado en #271; verificación HTTP aislada completada por Artina en #272.
 - Revisión: 2026-12-13.
 - Finalidad: indicadores calculados sobre todos los eventos persistidos que cumplen filtros.
 - Acceso: JWT real, usuario activo y rol actual admin/auditor incluso con DEV_MODE.

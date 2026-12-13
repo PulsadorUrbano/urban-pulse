@@ -1,4 +1,9 @@
-import { Catch, HttpException, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
+import {
+  Catch,
+  HttpException,
+  type ArgumentsHost,
+  type ExceptionFilter,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
 const ERRORES: Record<number, readonly [string, string]> = {
@@ -10,7 +15,12 @@ const ERRORES: Record<number, readonly [string, string]> = {
 };
 export function cuerpoError(estado: number, correlationId: string) {
   const [code, message] = ERRORES[estado] ?? ERRORES[503];
-  return { statusCode: estado in ERRORES ? estado : 503, code, message, correlationId };
+  return {
+    statusCode: estado in ERRORES ? estado : 503,
+    code,
+    message,
+    correlationId,
+  };
 }
 export interface PeticionConsulta {
   originalUrl: string;
@@ -19,14 +29,17 @@ export interface PeticionConsulta {
   correlationId?: string;
 }
 export function correlacion(peticion: PeticionConsulta): string {
-  return peticion.correlationId ??= randomUUID();
+  return (peticion.correlationId ??= randomUUID());
 }
 @Catch()
 export class ErroresAuditoriaFilter implements ExceptionFilter {
   catch(error: unknown, contexto: ArgumentsHost): void {
     const http = contexto.switchToHttp();
     const peticion = http.getRequest<PeticionConsulta>();
-    const respuesta = http.getResponse<{ setHeader(nombre: string, valor: string): void; status(estado: number): { json(cuerpo: unknown): void } }>();
+    const respuesta = http.getResponse<{
+      setHeader(nombre: string, valor: string): void;
+      status(estado: number): { json(cuerpo: unknown): void };
+    }>();
     const estado = error instanceof HttpException ? error.getStatus() : 503;
     const cuerpo = cuerpoError(estado, correlacion(peticion));
     respuesta.setHeader('Cache-Control', 'no-store');

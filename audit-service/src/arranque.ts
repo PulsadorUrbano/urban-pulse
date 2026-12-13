@@ -9,10 +9,17 @@ export async function arrancar(
 ): Promise<void> {
   const configuracion = validarEntorno(entorno);
   let consultas;
-  try { consultas = configurarConsultas(entorno); }
-  catch { throw new Error('Configuración de consultas de auditoría no válida.'); }
+  try {
+    consultas = configurarConsultas(entorno);
+  } catch {
+    throw new Error('Configuración de consultas de auditoría no válida.');
+  }
   const aplicacion = await NestFactory.create(
-    AppModule.configurar(configuracion.databaseUrl, configuracion.consumo, consultas),
+    AppModule.configurar(
+      configuracion.databaseUrl,
+      configuracion.consumo,
+      consultas,
+    ),
     { abortOnError: false },
   );
   aplicacion.enableShutdownHooks();

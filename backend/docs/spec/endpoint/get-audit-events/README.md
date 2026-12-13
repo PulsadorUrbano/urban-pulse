@@ -1,6 +1,6 @@
 # GET /audit/events
 
-- Estado: implementado en #270; verificación HTTP aislada pendiente de #272.
+- Estado: implementado en #270; verificación HTTP aislada completada por Artina en #272.
 - Revisión: 2026-12-13.
 - Finalidad: historial resumido persistido en audit-db.
 - Acceso: JWT real y usuario activo con rol actual admin/auditor, también con DEV_MODE.

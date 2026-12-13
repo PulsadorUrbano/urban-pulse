@@ -22,10 +22,17 @@ export const DEV_AUDITOR_ID = 'e740dd54-d3b8-48a5-baca-9aa4f310d183';
 function contrasenaAuditor(config: ConfigService): string | null {
   const activacion = config.get<string>('DEV_AUDITOR_ENABLED');
   if (activacion === undefined || activacion === 'false') return null;
-  if (activacion !== 'true') throw new Error('DEV_AUDITOR_ENABLED debe ser true o false.');
+  if (activacion !== 'true')
+    throw new Error('DEV_AUDITOR_ENABLED debe ser true o false.');
   const password = config.get<string>('DEV_AUDITOR_PASSWORD');
-  if (typeof password !== 'string' || password.trim().length < 12 || Buffer.byteLength(password, 'utf8') > 72) {
-    throw new Error('DEV_AUDITOR_PASSWORD requiere entre 12 caracteres y 72 bytes UTF-8.');
+  if (
+    typeof password !== 'string' ||
+    password.trim().length < 12 ||
+    Buffer.byteLength(password, 'utf8') > 72
+  ) {
+    throw new Error(
+      'DEV_AUDITOR_PASSWORD requiere entre 12 caracteres y 72 bytes UTF-8.',
+    );
   }
   return password;
 }
@@ -73,9 +80,7 @@ export class DevSeedService implements OnModuleInit {
       }
     } catch (error) {
       if (esModoDesarrollo()) throw error;
-      this.logger.warn(
-        'No se pudieron crear los usuarios de desarrollo.',
-      );
+      this.logger.warn('No se pudieron crear los usuarios de desarrollo.');
     }
   }
 

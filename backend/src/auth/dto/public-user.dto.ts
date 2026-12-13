@@ -16,13 +16,23 @@ export class PublicUserDto {
   email!: string;
 
   @ApiProperty({
-    enum: ['administrative', 'department', 'team', 'technician', 'civic', 'admin', 'analyst', 'auditor'],
+    enum: [
+      'administrative',
+      'department',
+      'team',
+      'technician',
+      'civic',
+      'admin',
+      'analyst',
+      'auditor',
+    ],
     example: 'civic',
   })
   role!: profile_role;
 
   @ApiProperty({
-    description: 'Teléfono del ciudadano; null si no lo ha indicado o no es ciudadano',
+    description:
+      'Teléfono del ciudadano; null si no lo ha indicado o no es ciudadano',
     example: '+34612345678',
     nullable: true,
     type: String,
