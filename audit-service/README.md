@@ -1,6 +1,6 @@
 # Servicio de auditoría
 
-Microservicio independiente de UrbanPulse con NestJS, TypeScript y Prisma. Incluye arranque, configuración validada, salud y modelo de eventos con migraciones propias. La recepción de mensajes y las consultas públicas de auditoría siguen pendientes de sus issues.
+Microservicio independiente de UrbanPulse con NestJS, TypeScript y Prisma. Incluye configuración, salud, migraciones y consumidor RabbitMQ opcional con validación estricta, persistencia, conciliación de duplicados y recuperación. Las consultas públicas de auditoría siguen pendientes.
 
 Referencias: [contratos](../docs/auditoria/contratos.md), [spec](../docs/spec/features/08-12-26-infraestructura-auditoria/spec.md) y [plan](../docs/spec/features/08-12-26-infraestructura-auditoria/plan.md).
 
@@ -27,7 +27,7 @@ Si `pnpm` no está instalado globalmente, sustituirlo por `npx --yes pnpm@10.34.
 
 Completa `AUDIT_DATABASE_URL` con una base PostgreSQL propia, accesible y vacía antes de ejecutar la migración. El ejemplo usa el puerto local 5433; la infraestructura Compose se incorpora en #250. Codifica los caracteres reservados de las credenciales en la URL (por ejemplo, `@` como `%40`). No reutilices `DATABASE_URL` ni las credenciales del backend.
 
-La configuración se valida antes de crear la aplicación. Los errores propios indican la variable y la regla sin imprimir el valor recibido. La conexión es diferida: una caída de PostgreSQL no impide que el proceso arranque y responda a `/health`, pero deja `/health/ready` en `503`. No se requieren variables de RabbitMQ hasta implementar el consumidor.
+La configuración se valida antes de crear la aplicación. Los errores propios indican la variable y la regla sin imprimir el valor recibido. La conexión es diferida: una caída de PostgreSQL no impide que el proceso arranque y responda a `/health`, pero deja `/health/ready` en `503`. RabbitMQ solo requiere configuración si se activa el consumidor.
 
 El proceso escucha en `0.0.0.0` para admitir su posterior ejecución en contenedor. No habilita CORS ni sirve una interfaz web. Para terminar el desarrollo local, usar `Ctrl+C`.
 
@@ -47,7 +47,7 @@ Solo confirma que el proceso responde. No consulta PostgreSQL, RabbitMQ ni compr
 
 El modelo `EventoAuditoria` se guarda en `audit_events`: UUID de evento e incidencia, actor discriminado, acción, versiones, fechas UTC con milisegundos, correlación, motivo opcional y cambios JSONB. Las acciones Prisma se traducen a los valores del contrato mediante `@map`. `incidentVersion` es `BigInt` en Prisma; al exponer el contrato se convertirá al entero seguro definido en la versión 1. No devolver directamente un `BigInt` mediante JSON.
 
-La migración impone identidad única de evento y de pareja incidencia/versión, índices de tiempo/incidencia/actor/acción y restricciones básicas de versión, actor y motivo. Un trigger rechaza UPDATE, DELETE y TRUNCATE del historial. Esta protección no sustituye los permisos de administración ni la validación completa del evento que incorporará el consumidor. No hay relaciones con tablas de la base principal.
+La migración impone identidad única de evento y de pareja incidencia/versión, índices de tiempo/incidencia/actor/acción y restricciones básicas de versión, actor y motivo. Un trigger rechaza UPDATE, DELETE y TRUNCATE del historial. Esta protección se combina con la validación completa del consumidor; no sustituye los permisos de administración. No hay relaciones con tablas de la base principal.
 
 `pnpm run migrate:deploy` aplica las migraciones versionadas de `prisma/migrations/`; repetirlo no reaplica una migración completada. No se ejecutan `db push`, semillas ni migraciones al arrancar la API. `pnpm run build` genera y compila el cliente Prisma sin necesitar conexión a PostgreSQL; la URL sigue siendo obligatoria para iniciar el servicio o aplicar migraciones.
 
@@ -75,3 +75,44 @@ La [guía de despliegue](../docs/deployment.md#auditoría-opcional) describe las
 Desde la raíz, `docker compose --profile audit up -d --build --wait audit-service` prepara base y broker, aplica las migraciones y arranca la API. La URL de ejemplo local pasa a `http://127.0.0.1:3010/health`; el puerto publicado es configurable con `AUDIT_PORT`.
 
 Desde esta carpeta, `npm run verify:infra` comprueba la infraestructura real en el proyecto separado `urbanpulse-audit-verificacion`, con sus propios datos y credenciales de prueba. Verifica reaplicación de migraciones, eventos duplicados, inmutabilidad, salud, caída/recuperación y persistencia. Retira sus contenedores al terminar y conserva los volúmenes. Requiere Docker accesible y los puertos 43190, 54330, 56730 y 15673 disponibles; no escribe en la base principal ni modifica `.env`.
+
+## Consumidor y recuperación
+
+Configurar `AUDIT_CONSUMER_ENABLED=true` y `AUDIT_RABBITMQ_URL=amqp://usuario:contraseña@127.0.0.1:5672/audit` en el entorno local, codificando caracteres reservados. En Compose se configura en el `.env` raíz con host `rabbitmq`. No usar credenciales de ejemplo en despliegues compartidos. El valor inicial es false; desactivado no abre AMQP. Un broker inaccesible no bloquea el arranque HTTP. La configuración mal formada sí falla antes de arrancar, sin imprimir la URL.
+
+Consume `urbanpulse.audit.events` y `urbanpulse.audit.retry` con ack manual y prefetch 1 por consumidor, hasta dos procesamientos en vuelo por instancia. Valida UTF-8/JSON sin claves duplicadas y el contrato v1, incluidos tipos exactos, actores, UUID, fechas, cambios y propiedades AMQP. No consulta la base principal ni corrige entradas inválidas. Solo confirma después del commit o de conciliar un duplicado idéntico. `receivedAt` lo asigna SQL al insertar por primera vez y no cambia al repetir.
+
+Las restricciones SQL resuelven duplicados concurrentes. La igualdad compara todo el evento por contenido semántico, sin depender del orden de propiedades; conserva el orden de arrays. UUID alterado o UUID alternativo para incidencia/versión existente se conservan como conflictos sin sobrescribir. Acepta versiones desordenadas; la función interna de huecos calcula intervalos ausentes hasta la máxima observada, sin endpoint ni garantía de cobertura futura.
+
+| Situación | Destino |
+| --- | --- |
+| Error SQL/red transitorio | Retry: hasta tres reintentos, esperando 1, 5 y 30 segundos. |
+| Contrato/transporte inválido o conflicto | Failed directamente. |
+| Reintentos agotados | Failed con código REINTENTOS_AGOTADOS. |
+
+Retry y failed son colas classic durables nuevas, enlazadas al exchange `urbanpulse.audit` por `incident.retry` e `incident.failed`. No se cambian los argumentos de la cola principal. Ninguna usa TTL, DLX ni descarte por capacidad. Los traslados conservan los bytes e identificadores originales y requieren publisher confirm sin basic.return antes del ack del original. Si falla el traslado o queda incierto, el original se recupera al cerrar la sesión; reconecta con espera. Es posible una copia repetida, que debe contrastarse con el original.
+
+La espera de retry se conserva en cabeceras operativas, junto al contador; al reiniciar respeta la fecha, sin depender de un temporizador perdido. Un consumidor espera con la entrega sin ack y no bloquea el principal. El presupuesto es por cadena: caídas entre procesamiento y ack pueden repetir un intento. Los relojes deben estar sincronizados; se admite un margen de 5 segundos sobre la espera máxima de 30. El servicio cierra consumidores y da hasta 5 segundos a operaciones en curso antes de cortar AMQP y después desconectar Prisma. Durabilidad local depende del broker/volumen y su capacidad; no equivale a alta disponibilidad.
+
+### Reenvío individual de fallidos
+
+El log de conservación muestra únicamente código y `failure-id` SHA-256, sin cuerpo ni motivo. Con la misma URL AMQP, desde audit-service/ y tras `npm run build`, sustituir HUELLA por los 64 caracteres del fallo:
+
+```bash
+npm run audit:reenviar -- --failure-id HUELLA
+npm run audit:reenviar -- --failure-id HUELLA --confirmar HUELLA
+```
+
+La primera invocación inspecciona; no publica ni confirma entregas. La segunda reenvía una sola entrega coincidente tras reparar la causa, conserva cuerpo/identidad y abre un nuevo ciclo de procesamiento con hasta tres reintentos. Si vuelve a fallar, permanece en failed con reenvíos=1 y la herramienta rechaza un segundo ciclo de esa cadena. Un conflicto seguirá siendo conflicto; no se puede reparar editando el historial ni el cuerpo desde la CLI.
+
+Examina como máximo 100 entregas, mantiene las ajenas sin ack y las devuelve al cerrar. `NO_ENCONTRADO_EN_LOTE` (salida 2) no significa que el fallo no exista: puede estar después del lote o en uso. No hay opción all ni purga ni consumidor automático de failed. Puede cambiar el orden de esa cola. En error de argumentos, presupuesto o transporte sale con código 1; si la confirmación fue incierta no se presume ausencia de publicación y se admiten duplicados. Copias de un mismo fallo pueden ser seleccionadas por invocaciones concurrentes: no hay exclusión global, pero el historial permanece protegido. La herramienta necesita permisos AMQP sobre estas colas/exchange; no usa JWT ni permisos de dashboard.
+
+Al terminar espera el cierre ordenado de los canales (máximo 5 segundos), para que el broker procese el ack del seleccionado o recupere los no confirmados antes de cortar el socket. Si ese cierre falla o vence, puede haber reentrega: el éxito de publicación no equivale a garantía de una única retirada del origen.
+
+Para desactivar, poner `AUDIT_CONSUMER_ENABLED=false` y reiniciar/recrear solo audit-service; no borrar colas ni volúmenes. El productor puede continuar acumulando mensajes. Evidencias y límites en el [plan de #262](../docs/spec/features/26-12-13-consumidor-auditoria/plan.md).
+
+### Verificación aislada del consumidor
+
+Desde audit-service/, `npm run verify:consumidor` compila y ejecuta el recorrido real de PostgreSQL/RabbitMQ. Requiere Docker Desktop y utiliza un proyecto/base nuevos con puertos dinámicos y volúmenes conservados. No usa la base principal ni las bases habituales de auditoría. Incluye caídas/reinicios y una espera real de 30 segundos, por lo que tarda varios minutos.
+
+El script comprueba duplicados concurrentes, conflictos, huecos, dos procesos consumidores, SIGKILL después de un commit SQL real y antes del ack, caída de audit-db, espera persistida y agotamiento, traslados sin destino, corte del socket, reenvío incierto, límite de 100 entregas y persistencia de las tres colas tras reiniciar RabbitMQ. Los fallos de confirmación ocultada y de ack interrumpido son puntos controlados del verificador, no particiones de red. Los procesos y puntos de prueba están en scripts/, fuera de src/ y de la imagen productiva. Toda entrega inspeccionada se contrasta con un cuerpo e identidad conocidos; no se exige entrega exactamente una vez.

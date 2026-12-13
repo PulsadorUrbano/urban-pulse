@@ -7,7 +7,7 @@
 - Herramientas: Node.js 24.14.0 y npm 11.9.0 observados en el asistente; proyecto compatible con Node >=22, pnpm 10.34.8, NestJS 12, Prisma 7.10.1 y Vitest 4.1.2. Añadir amqplib 0.10.9 y @types/amqplib 0.10.8 propios del servicio tras aprobación.
 - Especificación: [spec.md](spec.md).
 - Rama: `feature/consumidor-auditoria`, desde `origin/dev` en `e13ded05acb3495244622b547da8ec840b5c0ff0`.
-- Estado: aprobado por Artina el 2026-12-13; implementación en curso.
+- Estado: aprobado, implementado y verificado para el alcance de #262 el 2026-12-13.
 
 ## Restricciones generales
 
@@ -136,18 +136,18 @@ Commit previsto: `test: verificar recuperación del consumidor de auditoría (#2
 
 **Criterios cubiertos:** 1–9, según caso; no sustituir unitarias del parser por unas pocas fixtures reales.
 
-- [ ] Crear Compose aislado PostgreSQL 16/RabbitMQ, nombres únicos, puertos dinámicos y credenciales de prueba; sin usar .env habituales ni eliminar volúmenes. Consultar puertos nuevamente tras reinicios.
-- [ ] Aplicar migración y reaplicar sobre historial previo; verificar trigger UPDATE/DELETE/TRUNCATE y restricciones únicas intactos.
-- [ ] Ejecutar dos consumidores reales con duplicados simultáneos, eventos con claves JSON reordenadas, conflictos de UUID y versión; comprobar exactamente una fila y receivedAt intacto.
-- [ ] Publicar versiones 3/1/2, observar huecos y su desaparición. Contrastar cuerpos/identidades conocidos, sin asumir siguiente entrega única u orden global.
-- [ ] Detener audit-service con pendiente y reiniciarlo; detener audit-db, agotar reintentos en un caso y recuperar antes del agotamiento en otro; después reenviar el agotado explícitamente.
-- [ ] Interrumpir un proceso hijo después del commit real y antes del ack mediante punto de prueba externo/controlado; demostrar redelivery y conciliación. No añadir interruptores peligrosos de prueba al arranque productivo.
-- [ ] Reiniciar RabbitMQ con pendientes en principal/retry/failed, verificar durabilidad y espera/contador tras reinicio.
-- [ ] Probar binding de retry/failed ausente, canal cerrado, confirmación real ocultada al consumidor y caída tras traslado antes de ack; verificar que el original no se retira sin prueba de conservación. Distinguir puntos simulados de corte de conexión real.
-- [ ] Probar CLI en inspección, huella inexistente, lote de 100, mensajes ajenos, reenvío confirmado y destino sin binding; simular fallo de confirmación/ack y validar duplicados conocidos.
-- [ ] Verificar un segundo ciclo manual rechazado y ausencia de consumidor automático de failed. Conservar cuerpo original incluso para UTF-8/JSON inválido.
-- [ ] Ejecutar comprobaciones finales y documentar evidencia nueva por criterio; si Docker está bloqueado, pedir el comando concreto a Artina y continuar el trabajo independiente sin cerrar como verificado.
-- [ ] Revisar diff completo contra la base dev, confirmar alcance y preparar título/descripción detallada de PR y comandos de push para Artina; no ejecutarlos.
+- [x] Crear Compose aislado PostgreSQL 16/RabbitMQ, nombres únicos, puertos dinámicos y credenciales de prueba; sin usar .env habituales ni eliminar volúmenes. Consultar puertos nuevamente tras reinicios.
+- [x] Aplicar migración y reaplicar sobre historial previo; verificar trigger UPDATE/DELETE/TRUNCATE y restricciones únicas intactos.
+- [x] Ejecutar dos consumidores reales con duplicados simultáneos, eventos con claves JSON reordenadas, conflictos de UUID y versión; comprobar exactamente una fila y receivedAt intacto.
+- [x] Publicar versiones 3/1/2, observar huecos y su desaparición. Contrastar cuerpos/identidades conocidos, sin asumir siguiente entrega única u orden global.
+- [x] Detener audit-service con pendiente y reiniciarlo; detener audit-db, agotar reintentos en un caso y recuperar antes del agotamiento en otro; después reenviar el agotado explícitamente.
+- [x] Interrumpir un proceso hijo después del commit real y antes del ack mediante punto de prueba externo/controlado; demostrar redelivery y conciliación. No añadir interruptores peligrosos de prueba al arranque productivo.
+- [x] Reiniciar RabbitMQ con pendientes en principal/retry/failed, verificar durabilidad y espera/contador tras reinicio.
+- [x] Probar binding de retry/failed ausente, canal cerrado, confirmación real ocultada al consumidor y caída tras traslado antes de ack; verificar que el original no se retira sin prueba de conservación. Distinguir puntos simulados de corte de conexión real.
+- [x] Probar CLI en inspección, huella inexistente, lote de 100, mensajes ajenos, reenvío confirmado y destino sin binding; simular fallo de confirmación/ack y validar duplicados conocidos.
+- [x] Verificar un segundo ciclo manual rechazado y ausencia de consumidor automático de failed. Conservar cuerpo original incluso para UTF-8/JSON inválido.
+- [x] Ejecutar comprobaciones finales y documentar evidencia nueva por criterio; si Docker está bloqueado, pedir el comando concreto a Artina y continuar el trabajo independiente sin cerrar como verificado.
+- [x] Revisar diff completo contra la base dev, confirmar alcance y preparar título/descripción detallada de PR y comandos de push para Artina; no ejecutarlos.
 
 ## Comprobaciones y resultados
 
@@ -164,23 +164,59 @@ Fecha de preparación: 2026-12-13. Esta tabla distingue explícitamente las ejec
 | Docker actual | Asistente: docker version --format '{{.Server.Version}}' | No disponible: no existe la tubería dockerDesktopLinuxEngine. No se arrancaron servicios ni se tocaron bases. |
 | Fuentes técnicas | Asistente: documentación oficial enlazada en spec | Consultadas confirms, seguridad DLX y API amqplib. |
 | Documentos | Asistente: resolución de enlaces relativos, ausencia de marcadores de plantilla y caracteres de sustitución; git diff --check y git diff --no-index --check contra /dev/null para ambos archivos nuevos | Correctos. Git avisa de conversión futura LF a CRLF; no hay errores de espacios. La primera búsqueda genérica de marcadores coincidió con el formato literal de docker version; corregida la comprobación para distinguirlo de marcadores de plantilla. |
-| Baseline del servicio | audit-service/: npm test / npm run build / npm run lint / npm run typecheck | Pendiente de aprobación; no necesario para crear texto. |
-| Unitarias finales | audit-service/: pnpm test | Pendiente de implementación. |
-| Compilación y tipos | audit-service/: pnpm run build y pnpm run typecheck | Pendiente de implementación. |
-| Lint | audit-service/: pnpm run lint | Pendiente de implementación. |
-| Prisma | audit-service/: pnpm run prisma:validate | Pendiente de implementación. |
-| Compose | config --quiet raíz con/sin perfil audit usando ejemplos y Compose de prueba | Pendiente de implementación. |
-| Recorrido real | audit-service/: npm run verify:consumidor | Pendiente de implementación y Docker; no atribuir al asistente ejecuciones futuras de Artina. |
+| Baseline del servicio | Asistente, audit-service/: npm test / npm run build / npm run lint | Nueva ejecución: 5 suites/39 pruebas, compilación y lint correctos. |
+| Unitarias actuales | Asistente, audit-service/: npm test | 11 suites/194 pruebas correctas tras revisión de reconexión, cierre ordenado de CLI, los cinco mapeos Prisma y motivo truncado en blanco. |
+| Compilación y tipos | Asistente, audit-service/: npm run build y npm run typecheck | Correctos tras los últimos cambios de producción. |
+| Lint | Asistente, audit-service/: npm run lint | Correcto, sin avisos tras los últimos cambios. |
+| Prisma | Asistente, audit-service/: npm run prisma:validate | Correcto; no se modifica el modelo ni se añade migración. |
+| Compose | Asistente: config --quiet raíz con/sin perfil audit usando .env.example y Compose de prueba | Correctos. No se arrancó el entorno habitual. |
+| Sintaxis | Asistente: node --check scripts/verificar-consumidor.mjs y consumidor-prueba.mjs | Correcta; importaciones compiladas disponibles. |
+| Inyección y cierre Nest | Asistente: createApplicationContext de AppModule desactivado y close, usando clases compiladas | Correctos, sin consultas SQL ni conexiones AMQP. |
+| Prueba TCP de handshake | Asistente: servidor TCP local efímero y cliente amqplib real | Bloqueada: connect EACCES al socket local, cero conexiones aceptadas. El rechazo temprano NO acredita el timeout de handshake; esa cancelación se cubre con dobles, no con una conexión real desde este entorno. |
+| Recorrido real del asistente | audit-service/: npm run verify:consumidor | Compila, pero se detiene antes de crear recursos: tubería dockerDesktopLinuxEngine inexistente. |
+| Primer recorrido de Artina | audit-service/: npm run verify:consumidor, proyecto urbanpulse-consumidor-27319486cc | Parcial: correctos los casos enumerados al final; fallo en aserción de segundo ciclo de CLI. No acredita los casos posteriores. |
+| Recorrido completo de Artina | audit-service/: npm run verify:consumidor, proyecto urbanpulse-consumidor-bcb85b49b5 | Correcto completo; incluye build y todos los casos hasta reiniciar RabbitMQ. Cuatro casos de reentrega/traslado incierto comprobados. |
+| Docker tras abrir Desktop | Asistente: docker version | Access is denied sobre dockerDesktopLinuxEngine. La evidencia real sigue siendo de Artina. |
 
 Con pnpm ausente, usar `npx --yes pnpm@10.34.8`; si no se puede resolver el registro, proporcionar a Artina el comando de instalación necesario y registrar su resultado. Los scripts npm existentes pueden ejecutar herramientas ya instaladas sin crear otro lockfile.
 
 ## Confirmación de implementación
 
-- Estado final: pendiente; solo spec y plan preparados para revisión.
+- Estado final: implementado y verificado para el alcance aprobado de #262 y #263–#266.
 - Fecha de revisión: 2026-12-13.
-- Resultado entregado en esta fase: diseño concreto de validación/persistencia, concurrencia, reintentos, conservación y reenvío; sin código ni commits de implementación.
+- Resultado entregado: validador/persistencia, conciliación/huecos, consumidor opcional, traslados confirmados, CLI limitada, verificador aislado completo y documentación operativa.
 - Visto bueno de Artina: recibido el 2026-12-13.
-- Evidencia por criterios 1–9: pendiente de implementación y comprobación; no marcar cumplidos con la revisión de documentos.
-- Decisiones a aprobar: receivedAt como fecha de primera recepción/almacenamiento; precisiones de representabilidad; reintentos 1/5/30 segundos; colas adicionales sin DLX; reenvío de una entrega por huella con lote máximo de 100 y un ciclo manual por cadena.
+- Evidencia por criterios 1–9: tabla de cierre siguiente; verificación real completa atribuida a Artina, con límites concretos.
+- Decisiones aprobadas: receivedAt como fecha de primera recepción/almacenamiento; precisiones de representabilidad; reintentos 1/5/30 segundos; colas adicionales sin DLX; reenvío de una entrega por huella con lote máximo de 100 y un ciclo manual por cadena.
 - Límites previstos: entrega al menos una vez; presupuestos por cadena, no máximo global ante fallos continuos; CLI sin exclusión global entre copias del mismo fallo; durabilidad de un broker local, sin alta disponibilidad ni carga medida; funciones de consulta/indicadores fuera de alcance.
-- Commits: ninguno todavía. Push y PR: no realizados.
+- Commits: #263 e68ef8d; #264 eef9d8f; #265 b054e8f; #266 en el commit que incluye este cierre. Push y PR: no realizados.
+
+### Revisión durante #266
+
+Las pruebas nuevas de apertura tardía y cierre con SQL pendiente pasan; el commit tardío no emite ack sobre la sesión cerrada. La revisión detectó que el contador de reconexión se reiniciaba al registrar consumidores, reduciendo a un segundo la espera entre fallos repetidos de traslado. Corregido: solo se reinicia después de procesar o conservar correctamente una entrega; los fallos consecutivos conservan espera creciente hasta 60 segundos. No cambia la política aprobada ni los tres reintentos por mensaje. Se registra esta corrección de producción con la verificación de #266.
+
+Primer recorrido real de Artina, proyecto urbanpulse-consumidor-27319486cc, base consumidor_27319486cc844b3590d29f78291cb374: migración/reaplicación, protección de solo adición, ocho inserciones concurrentes, igualdad semántica, conflictos, huecos 3/1/2, dos procesos consumidores con reentregas e inválidos, SIGKILL tras commit/antes de ack, caída/recuperación de audit-db, tres reintentos con esperas reales 1/5/30, agotamiento, inspección/reenvío, return real sin binding de retry/failed y confirmación de traslado ocultada: correctos. Se detiene en la aserción del segundo ciclo de CLI: esperaba REENVIO_AGOTADO, pero la llamada resolvió. No acredita los casos posteriores (corte del socket, interrupción del ack de traslado, confirmación de reenvío ocultada, lote máximo y reinicio final del broker). Contenedores/red retirados y volúmenes conservados.
+
+La revisión del cierre identifica una causa posible: la CLI abortaba el socket justo después de encolar el ack del original, permitiendo su reentrega con presupuesto anterior. Se añade cierre ordenado que espera close-ok del canal, acotado a 5 segundos, antes de cortar el socket. En inspección también espera la devolución de los no confirmados. Ante error/timeout de cierre siguen admitiéndose copias recuperables, sin prometer exactamente una vez. Se añade prueba unitaria de ack/cierre; es una corrección real de producción, no se modifica únicamente la aserción. Repetición del recorrido solicitada tras comprobaciones.
+
+Revisión de compatibilidad de motivos: el registrador aplica trim antes de truncar a 1000 puntos, por lo que un motivo truncado válido puede terminar en blanco. La validación inicial exigía todos los extremos recortados también después del corte. Se precisa el spec/contrato y se corrige con prueba construida mediante el algoritmo real del productor: sin blancos iniciales; sin finales solo cuando truncated=false; truncated=true conserva sus 1000 puntos originales. No se toca el productor ni se reescribe el cuerpo. La corrección mantiene la regla original de trim antes de truncar y evita conservar como fallido un evento legítimo.
+
+### Resultado completo de #266
+
+Segundo recorrido ejecutado por Artina el 2026-12-13: proyecto urbanpulse-consumidor-bcb85b49b5, base consumidor_bcb85b49b59d4e51bcbdd21064b92bbb. Todos los casos terminan correctamente: migración/reaplicación con fila previa; trigger y restricciones; ocho inserciones simultáneas; comparación semántica y conflictos; huecos 3/1/2; dos procesos consumidores con entregas repetidas; inválidos/conflictos conservados en failed; SIGKILL tras commit real y antes del ack, con fila y receivedAt intactos; audit-db caída y recuperación antes del agotamiento; tres reintentos reales con esperas 1/5/30, agotamiento, inspección y reenvío; bindings de retry/failed ausentes; confirmación real de traslado ocultada; reenvío sin destino, recuperación y segundo ciclo rechazado; corte real de socket; fallo controlado entre traslado confirmado y ack; confirmación real de reenvío ocultada; lote de más de 100 y conservación de ajenos; cuerpos/identidades y metadatos de las tres colas conservados tras reiniciar RabbitMQ. Cuatro casos de reentrega/traslado incierto comprobados. Contenedores/red retirados, volúmenes conservados. Incluye compilación correcta desde la terminal de Artina.
+
+La repetición confirma el segundo ciclo de CLI rechazado tras el cierre ordenado. El primer recorrido se conserva como parcial; no se presenta como verificación completa ni se atribuye al asistente. Los resultados nuevos del asistente son 11 suites/194 pruebas, build/typecheck/lint sin avisos, esquema válido, Compose raíz con/sin perfil y Compose de prueba válidos, sintaxis/importaciones y enlaces/diff comprobados; contexto Nest desactivado y cierre sin SQL/AMQP reales correctos.
+
+| Criterio del spec | Evidencia | Resultado |
+| --- | --- | --- |
+| 1. Contrato estricto | Unitarias de parser/cinco acciones/actores/límites/Unicode/números; inválidos reales en failed | Cumplido |
+| 2. Commit antes de ack | Unitarias con SQL pendiente; SIGKILL tras commit SQL real y recuperación con fila/receivedAt intactos | Cumplido |
+| 3. Concurrencia y conflictos | Ocho inserciones simultáneas contra SQL real, dos procesos consumidores, comparación semántica y conflictos conservados | Cumplido |
+| 4. Desorden y huecos | SQL real con versiones 3/1/2 y desaparición de huecos; intervalos grandes en unitarias | Cumplido |
+| 5. Reintentos acotados | audit-db detenida, espera/contador persistidos, 1/5/30 reales, agotamiento y reenvío explícito | Cumplido |
+| 6. Traslados conservados | Return real, socket cortado, confirmación ocultada y fallo tras traslado antes de ack; originales recuperables | Cumplido |
+| 7. CLI limitada | Inspección, ruta ausente, confirmación oculta, lote >100, ajenos conservados y segundo ciclo rechazado | Cumplido |
+| 8. Ciclo de vida y compatibilidad | Unitarias de activación/reconexión/prefetch/cierre/commit tardío; contexto Nest y procesos reales; cambios limitados al alcance | Cumplido |
+| 9. Recuperación real | Recorrido completo de Artina descrito arriba, con proyectos/bases aislados y volúmenes conservados | Cumplido |
+
+Límites de la evidencia: los procesos hijos ejecutan el contexto Nest y el consumidor real, sin servidor HTTP ni imagen productiva del servicio; la imagen Compose de producción se valida por configuración, no se reconstruye en este recorrido. Las confirmaciones ocultadas y el ack interrumpido son puntos controlados externos a src/, no particiones de red. Los casos de bindings fuerzan un error SQL simulado solo cuando se necesita aislar el traslado a retry; las caídas de audit-db sí son reales. El corte real destruye la sesión durante el envío y permite que exista o no copia en destino. Los tiempos se validan en una única máquina; no se acredita sincronización entre hosts, rendimiento, carga o alta disponibilidad. La persistencia tras reiniciar el broker se verifica con consumidores detenidos y metadatos conservados; la lógica de reconexión automática y espera se cubre en unitarias. No se ejecutan consultas de dashboard, frontend, HTTP e2e ni el productor completo de nuevo; no hubo cambios de su código. La captura histórica previa al encendido sigue fuera de alcance.

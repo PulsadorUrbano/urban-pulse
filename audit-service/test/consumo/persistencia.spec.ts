@@ -5,6 +5,18 @@ import { validarEvento } from '../../src/consumo/validacion/validar-evento.js';
 import { eventoPrueba, propiedadesPrueba } from './eventos-prueba.js';
 
 describe('Persistencia del evento validado', () => {
+  it.each([
+    ['incident.created', 'creacion'], ['incident.status_changed', 'cambio_estado'],
+    ['incident.priority_changed', 'cambio_prioridad'], ['incident.assignment_changed', 'cambio_asignacion'],
+    ['incident.images_added', 'imagenes_agregadas'],
+  ] as const)('traduce %s y conserva cambios y motivo', async (action, accionSql) => {
+    const entrada = eventoPrueba(action); const evento = validarEvento(Buffer.from(JSON.stringify(entrada)), propiedadesPrueba(entrada));
+    const insertar = vi.fn().mockResolvedValue({});
+    const servicio = new PersistirEventoService({ eventoAuditoria: { create: insertar } } as unknown as PrismaService);
+    await servicio.insertar(evento);
+    expect(insertar).toHaveBeenCalledWith({ data: expect.objectContaining({ action: accionSql, changes: evento.changes, reasonText: evento.reason?.text ?? null, reasonTruncated: evento.reason?.truncated ?? false }) });
+    expect(insertar.mock.calls[0]![0].data).not.toHaveProperty('receivedAt');
+  });
   it('inserta el evento completo dejando receivedAt a SQL y espera su commit', async () => {
     const entrada = eventoPrueba();
     const evento = validarEvento(Buffer.from(JSON.stringify(entrada)), propiedadesPrueba(entrada));

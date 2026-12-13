@@ -5,7 +5,7 @@
 - Modelo de IA: GPT-6; versión exacta no expuesta en esta sesión.
 - Rama: `feature/consumidor-auditoria`, desde `origin/dev` en `e13ded05acb3495244622b547da8ec840b5c0ff0`.
 - Última actualización: 2026-12-13.
-- Estado: aprobado por Artina el 2026-12-13; implementación en curso.
+- Estado: aprobado, implementado y verificado para este alcance el 2026-12-13; evidencias y límites en el plan.
 - Plan: [plan.md](plan.md).
 - Referencias: [#262](https://github.com/PulsadorUrbano/urban-pulse/issues/262), subissues [#263](https://github.com/PulsadorUrbano/urban-pulse/issues/263), [#264](https://github.com/PulsadorUrbano/urban-pulse/issues/264), [#265](https://github.com/PulsadorUrbano/urban-pulse/issues/265) y [#266](https://github.com/PulsadorUrbano/urban-pulse/issues/266); [contratos](../../../auditoria/contratos.md), [diseño](../../../disenyo/disenyo.md), [ADR 0011](../../../adr/0011-microservicio-auditoria.md) y [publicador](../26-12-09-publicador-outbox-auditoria/spec.md).
 
@@ -50,7 +50,7 @@ La referencia normativa es el contrato v1 enlazado, incluidas todas las claves e
 | UUID | Representación minúscula con guiones y variante válida. eventId y correlationId v4, como genera el productor; entidades conservan UUID válidos de versiones 1–8, como admite el productor actual. |
 | Fecha | occurredAt exactamente YYYY-MM-DDTHH:mm:ss.SSSZ, real y UTC, comprobando componentes y serialización para no aceptar normalizaciones de fechas imposibles. No comparar con el reloj de recepción. |
 | Actor | Forma exacta user/id/role o service/id; servicio únicamente backend.priority para prioridad. Usuario civic en alta/fotos; admin/administrative en prioridad; admin/administrative/department en asignación; admin/administrative/department/team/technician en estado. |
-| Motivo | null en alta/fotos; objeto obligatorio en estado/prioridad; opcional nullable en asignación. Texto no vacío, ya recortado en extremos, máximo 1000 puntos de código y boolean truncated; si true, longitud 1000 como produce el registrador. No transformar el original. |
+| Motivo | null en alta/fotos; objeto obligatorio en estado/prioridad; opcional nullable en asignación. Texto no vacío ni solo blancos, sin blancos iniciales, máximo 1000 puntos de código y boolean truncated. Si false, sin blancos finales; si true, longitud 1000 y se permite el blanco final que puede generar el corte, pues el productor aplica trim antes de truncar. No transformar el original. |
 | Cambios | Claves exactas y pares obligatorios before/after del contrato. Alta con before null, reported/low y asignaciones nuevas null; estado no nulo y distinto; prioridad no nula y permite igualdad; asignación con departamento/equipo nuevos no nulos, técnico nullable y estado opcional solo si cambia a assigned. |
 | Imágenes | Arrays de UUID únicos, ordenados lexicográficamente, máximo 8 por array; after contiene todo before y añade al menos un UUID. No tratar arrays como conjuntos al comparar dos eventos. |
 | Propiedades AMQP | contentType=application/json, contentEncoding=utf-8, deliveryMode=2, messageId=eventId, correlationId original y type=action. Una discordancia es transporte inválido, sin sustituir el cuerpo por cabeceras. |

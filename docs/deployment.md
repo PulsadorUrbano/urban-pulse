@@ -96,7 +96,7 @@ docker compose logs -f backend
 
 El arranque habitual no activa auditoría ni requiere sus variables nuevas. Para habilitarla, incorpora a tu `.env` local las variables `AUDIT_DB_*`, `AUDIT_DATABASE_URL`, `AUDIT_PORT` y `RABBITMQ_*` de `.env.example`, sin sobrescribir las variables existentes. Sustituye las contraseñas de ejemplo por valores propios e independientes de la base principal.
 
-`AUDIT_DATABASE_URL` debe apuntar a `audit-db:5432` y coincidir con el usuario, contraseña y base de `AUDIT_DB_*`. Codifica los caracteres reservados del usuario/contraseña dentro de la URL; `AUDIT_DB_PASSWORD` conserva la contraseña original. La base y RabbitMQ rechazan el arranque sin contraseña. La API y el migrador reciben solo su URL de auditoría; no heredan las credenciales de JWT, S3 ni de la base principal.
+`AUDIT_DATABASE_URL` debe apuntar a `audit-db:5432` y coincidir con el usuario, contraseña y base de `AUDIT_DB_*`. Codifica los caracteres reservados del usuario/contraseña dentro de la URL; `AUDIT_DB_PASSWORD` conserva la contraseña original. La base y RabbitMQ rechazan el arranque sin contraseña. Para PostgreSQL, la API y el migrador reciben únicamente su URL de auditoría; la API recibe además la configuración AMQP del consumidor. No heredan las credenciales de JWT, S3 ni de la base principal.
 
 Desde la raíz:
 

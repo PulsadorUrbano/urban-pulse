@@ -88,7 +88,9 @@ export function validarEvento(cuerpo: Buffer, propiedades: PropiedadesEvento): E
   else {
     const motivo = objeto(entrada.reason);
     claves(motivo, ['text', 'truncated']);
-    exigir(typeof motivo.text === 'string' && motivo.text.length > 0 && motivo.text.trim() === motivo.text && typeof motivo.truncated === 'boolean');
+    exigir(typeof motivo.text === 'string' && motivo.text.trim().length > 0 && motivo.text.trimStart() === motivo.text && typeof motivo.truncated === 'boolean');
+    // El productor recorta extremos ANTES de truncar: el corte puede terminar en blanco.
+    if (!motivo.truncated) exigir(motivo.text.trimEnd() === motivo.text);
     const longitud = Array.from(motivo.text).length;
     exigir(longitud <= 1000 && (!motivo.truncated || longitud === 1000));
     reason = { text: motivo.text, truncated: motivo.truncated };

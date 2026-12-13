@@ -16,13 +16,13 @@ export class ConsumidorAuditoriaService implements OnApplicationBootstrap, OnMod
   private ciclo?: Promise<void>;
   private sesion?: SesionConsumo;
   private etiquetas: { canal: Channel; etiqueta: string }[] = [];
+  private fallosConexion = 0;
 
   constructor(private readonly persistencia: PersistirEventoService, private readonly transporte: TransporteConsumidorService, private readonly habilitado: boolean) {}
 
   onApplicationBootstrap(): void { if (this.habilitado && !this.ciclo) this.ciclo = this.ejecutar(); }
 
   private async ejecutar(): Promise<void> {
-    let fallos = 0;
     while (!this.parada.signal.aborted) {
       let sesion: SesionConsumo | undefined;
       try {
@@ -39,11 +39,10 @@ export class ConsumidorAuditoriaService implements OnApplicationBootstrap, OnMod
           }, { noAck: false });
           this.etiquetas.push({ canal, etiqueta: consumidor.consumerTag });
         }
-        fallos = 0;
         await esperar(2147483647, sesion.controlador.signal);
       } catch { this.logger.warn('Consumidor de auditoría temporalmente no disponible.'); }
       finally { if (sesion) this.transporte.invalidar(sesion); this.sesion = undefined; this.etiquetas = []; }
-      if (!this.parada.signal.aborted) await esperar(Math.min(60000, 1000 * 2 ** Math.min(fallos++, 6)), this.parada.signal);
+      if (!this.parada.signal.aborted) await esperar(Math.min(60000, 1000 * 2 ** Math.min(this.fallosConexion++, 6)), this.parada.signal);
     }
   }
 
@@ -58,7 +57,7 @@ export class ConsumidorAuditoriaService implements OnApplicationBootstrap, OnMod
       const evento = validarEvento(mensaje.content, mensaje.properties);
       const resultado = await this.persistencia.procesar(evento);
       if (resultado === 'INSERTADO' || resultado === 'DUPLICADO') {
-        if (!sesion.controlador.signal.aborted) canal.ack(mensaje, false);
+        if (!sesion.controlador.signal.aborted) { canal.ack(mensaje, false); this.fallosConexion = 0; }
         return;
       }
       codigo = resultado;
@@ -72,7 +71,7 @@ export class ConsumidorAuditoriaService implements OnApplicationBootstrap, OnMod
     if (reintentar) metadatos = { ...metadatos, noAntes: Date.now() + ESPERAS[metadatos.intento]!, intento: metadatos.intento + 1 };
     else if (transitorio) codigo = 'REINTENTOS_AGOTADOS';
     await this.transporte.publicar(sesion, reintentar ? 'incident.retry' : 'incident.failed', mensaje.content, propiedadesTraslado(mensaje, metadatos, codigo!));
-    if (!sesion.controlador.signal.aborted) canal.ack(mensaje, false);
+    if (!sesion.controlador.signal.aborted) { canal.ack(mensaje, false); this.fallosConexion = 0; }
     if (!reintentar) this.logger.warn(`Fallo de auditoría conservado: ${codigo}; failure-id=${huella(mensaje)}`);
   }
 

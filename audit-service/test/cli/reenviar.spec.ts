@@ -7,13 +7,13 @@ import { mensajePrueba } from '../consumo/eventos-prueba.js';
 function preparar() {
   const mensaje = mensajePrueba(); mensaje.properties.headers = propiedadesTraslado(mensaje, { intento: 3, reenvios: 0, noAntes: 0 }, 'REINTENTOS_AGOTADOS').headers;
   const sesion = { principal: { get: vi.fn().mockResolvedValueOnce(mensaje).mockResolvedValue(false), ack: vi.fn() }, controlador: new AbortController() };
-  const transporte = { abrir: vi.fn().mockResolvedValue(sesion), publicar: vi.fn().mockResolvedValue(undefined), cerrar: vi.fn() };
+  const transporte = { abrir: vi.fn().mockResolvedValue(sesion), publicar: vi.fn().mockResolvedValue(undefined), cerrarOrdenado: vi.fn().mockResolvedValue(undefined) };
   return { mensaje, sesion, transporte, ejecutar: (confirmar = false) => reenviarFallido(transporte as unknown as TransporteConsumidorService, huella(mensaje), confirmar) };
 }
 describe('Reenvío explícito limitado', () => {
   it('inspecciona por defecto y devuelve código sin cuerpo ni ack', async () => {
     const p = preparar(); expect(await p.ejecutar()).toEqual({ resultado: 'INSPECCIONADO', failureId: huella(p.mensaje), codigo: 'REINTENTOS_AGOTADOS' });
-    expect(p.transporte.publicar).not.toHaveBeenCalled(); expect(p.sesion.principal.ack).not.toHaveBeenCalled(); expect(p.transporte.cerrar).toHaveBeenCalledOnce();
+    expect(p.transporte.publicar).not.toHaveBeenCalled(); expect(p.sesion.principal.ack).not.toHaveBeenCalled(); expect(p.transporte.cerrarOrdenado).toHaveBeenCalledOnce();
   });
   it('confirma una entrega tras publicar y conserva su cuerpo/identidad', async () => {
     const p = preparar(); await p.ejecutar(true);
@@ -22,7 +22,7 @@ describe('Reenvío explícito limitado', () => {
   });
   it('no retira el seleccionado si el traslado falla', async () => {
     const p = preparar(); p.transporte.publicar.mockRejectedValue(new Error('incierto'));
-    await expect(p.ejecutar(true)).rejects.toThrow(); expect(p.sesion.principal.ack).not.toHaveBeenCalled(); expect(p.transporte.cerrar).toHaveBeenCalledOnce();
+    await expect(p.ejecutar(true)).rejects.toThrow(); expect(p.sesion.principal.ack).not.toHaveBeenCalled(); expect(p.transporte.cerrarOrdenado).toHaveBeenCalledOnce();
   });
   it('rechaza segundo ciclo y examina máximo 100 sin ack de ajenos', async () => {
     const p = preparar(); p.mensaje.properties.headers!['x-audit-reenvios'] = 1;

@@ -34,7 +34,7 @@ export async function reenviarFallido(transporte: TransporteConsumidorService, i
       return { resultado: 'REENVIADO', failureId: id };
     }
     return { resultado: 'NO_ENCONTRADO_EN_LOTE', failureId: id };
-  } finally { transporte.cerrar(); }
+  } finally { await transporte.cerrarOrdenado(); }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

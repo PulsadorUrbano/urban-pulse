@@ -78,6 +78,14 @@ describe('Contrato v1 de auditoría', () => {
     evento.reason = { text: '\u{10000}'.repeat(1001), truncated: false };
     expect(() => validar(evento)).toThrow(ErrorEventoInvalido);
   });
+  it('conserva un blanco final creado al truncar el motivo ya recortado por el productor', () => {
+    const evento = eventoPrueba();
+    const textoProductor = Array.from(('x'.repeat(999) + ' resto').trim()).slice(0, 1000).join('');
+    evento.reason = { text: textoProductor, truncated: true };
+    expect(validar(evento).reason).toEqual({ text: textoProductor, truncated: true });
+    evento.reason = { text: textoProductor, truncated: false };
+    expect(() => validar(evento)).toThrow(ErrorEventoInvalido);
+  });
   it('comprueba combinaciones de roles para cada acción', () => {
     const roles = ['civic', 'admin', 'administrative', 'department', 'team', 'technician', 'analyst', 'auditor'];
     for (const action of ACCIONES) for (const role of roles) {

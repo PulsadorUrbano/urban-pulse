@@ -23,7 +23,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:infra": "node scripts/verificar-infraestructura.mjs",
-    "audit:reenviar": "node dist/cli/reenviar-fallido.js"
+    "audit:reenviar": "node dist/cli/reenviar-fallido.js",
+    "verify:consumidor": "npm run build && node scripts/verificar-consumidor.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

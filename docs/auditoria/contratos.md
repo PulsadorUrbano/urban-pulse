@@ -1,10 +1,10 @@
 # Contratos de auditoría
 
 - Responsable: Artina (`artina09`), con asistencia de Codex.
-- Fecha de revisión: 2026-12-09.
-- Estado: contrato definido en #247; productor transaccional implementado en #251, publicador en #257 y consumidor en #262, con verificación real pendiente según su plan. Consultas pendientes. Ninguna ruta de auditoría de este documento está disponible todavía.
+- Fecha de revisión: 2026-12-13.
+- Estado: contrato definido en #247; productor transaccional implementado en #251, publicador en #257 y consumidor en #262, con verificación real completada por Artina según sus planes. Consultas pendientes. Ninguna ruta de auditoría de este documento está disponible todavía.
 - Referencias: [issue #246](https://github.com/PulsadorUrbano/urban-pulse/issues/246), [spec](../spec/features/08-12-26-infraestructura-auditoria/spec.md), [plan](../spec/features/08-12-26-infraestructura-auditoria/plan.md), [diseño](../disenyo/disenyo.md) y [ADR 0011](../adr/0011-microservicio-auditoria.md).
-- Base revisada: `dev` en `9fbbc59`.
+- Base revisada para #262: `dev` en `e13ded05`; se conservan los contratos del productor/publicador ya integrados.
 
 ## Alcance e inventario de operaciones
 
@@ -99,7 +99,7 @@ Null significa ausencia del valor, no campo omitido ni cadena vacía. La única 
 
 `reason` es null para alta e imágenes. Estado y prioridad requieren objeto con texto no vacío; asignación permite null. Aplicar trim al motivo que ya acepta el dominio, conservar como máximo 1000 puntos de código y marcar `truncated=true` si se ha recortado; si no, `false`. Este recorte se aplica a la copia de auditoría y no modifica ni rechaza el motivo de negocio. El texto se trata como texto plano, nunca como HTML.
 
-El consumidor comprueba el motivo ya normalizado: sin espacios en extremos, máximo 1000 puntos de código y longitud exactamente 1000 si `truncated=true`. No vuelve a recortarlo ni puede comprobar el texto anterior al recorte. Estas precisiones y las de representabilidad se aprobaron con el [spec de #262](../spec/features/26-12-13-consumidor-auditoria/spec.md) el 2026-12-13.
+El consumidor comprueba el motivo ya normalizado: sin blancos iniciales, máximo 1000 puntos de código y longitud exactamente 1000 si `truncated=true`. Si no está truncado, tampoco admite blancos finales. Si está truncado, el corte puede terminar en un blanco: el productor aplica trim antes de truncar, por lo que se conserva ese final sin volver a recortarlo. No puede comprobar el texto anterior al recorte. Estas precisiones y las de representabilidad se documentan en el [spec de #262](../spec/features/26-12-13-consumidor-auditoria/spec.md), aprobado el 2026-12-13; la precisión del blanco final se contrastó con el productor al verificar #266.
 
 Los motivos y comentarios son texto libre y pueden contener información personal introducida por el usuario: el límite no anonimiza su contenido. Su conservación es intencionada para explicar la operación y queda restringida a lectores autorizados. No deben registrarse en logs ni etiquetas de métricas.
 

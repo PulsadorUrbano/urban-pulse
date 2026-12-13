@@ -75,6 +75,47 @@ describe('Decisiones de consumo', () => {
     const p = preparar(); p.consumidor.onApplicationBootstrap(); await p.consumidor.onModuleDestroy();
     expect(p.transporte.abrir).not.toHaveBeenCalled(); expect(p.transporte.cerrar).toHaveBeenCalledOnce();
   });
+  it('cancela ambos consumidores, acota SQL pendiente y no confirma un commit tardío', async () => {
+    vi.useFakeTimers();
+    try {
+      const callbacks: ((mensaje: ReturnType<typeof mensajePrueba>) => void)[] = [];
+      const ack = vi.fn();
+      const canal = () => ({ consume: vi.fn((_cola, callback) => { callbacks.push(callback); return Promise.resolve({ consumerTag: 'prueba' }); }), cancel: vi.fn().mockResolvedValue(undefined), ack });
+      const principal = canal(), retry = canal(); const controlador = new AbortController();
+      const sesion = { principal, reintentos: retry, controlador } as unknown as SesionConsumo;
+      let resolver!: (resultado: string) => void;
+      const persistir = vi.fn(() => new Promise(resolve => { resolver = resolve; }));
+      const transporte = { abrir: vi.fn().mockResolvedValue(sesion), invalidar: vi.fn(() => controlador.abort()), cerrar: vi.fn(() => controlador.abort()) };
+      const instancia = new ConsumidorAuditoriaService({ procesar: persistir } as unknown as PersistirEventoService, transporte as unknown as TransporteConsumidorService, true);
+      instancia.onApplicationBootstrap();
+      for (let indice = 0; indice < 6; indice++) await Promise.resolve();
+      expect(callbacks).toHaveLength(2); callbacks[0]!(mensajePrueba());
+      const cierre = instancia.onModuleDestroy(); await vi.advanceTimersByTimeAsync(5000); await cierre;
+      expect(principal.cancel).toHaveBeenCalledOnce(); expect(retry.cancel).toHaveBeenCalledOnce(); expect(transporte.cerrar).toHaveBeenCalledOnce();
+      resolver('INSERTADO'); await Promise.resolve(); expect(ack).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+  it('mantiene espera creciente tras desconexiones aunque logró registrar consumidores', async () => {
+    vi.useFakeTimers();
+    try {
+      const sesiones: SesionConsumo[] = [];
+      const canal = () => ({ consume: vi.fn().mockResolvedValue({ consumerTag: 'prueba' }), cancel: vi.fn().mockResolvedValue(undefined) });
+      const transporte = {
+        abrir: vi.fn(async () => { const sesion = { principal: canal(), reintentos: canal(), controlador: new AbortController() } as unknown as SesionConsumo; sesiones.push(sesion); return sesion; }),
+        invalidar: vi.fn((sesion: SesionConsumo) => sesion.controlador.abort()),
+        cerrar: vi.fn(() => { for (const sesion of sesiones) sesion.controlador.abort(); }),
+      };
+      const instancia = new ConsumidorAuditoriaService({} as PersistirEventoService, transporte as unknown as TransporteConsumidorService, true);
+      const continuaciones = async () => { for (let indice = 0; indice < 8; indice++) await Promise.resolve(); };
+      instancia.onApplicationBootstrap(); await continuaciones();
+      sesiones[0]!.controlador.abort(); await continuaciones(); await vi.advanceTimersByTimeAsync(1000);
+      expect(transporte.abrir).toHaveBeenCalledTimes(2);
+      sesiones[1]!.controlador.abort(); await continuaciones(); await vi.advanceTimersByTimeAsync(1999);
+      expect(transporte.abrir).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1); expect(transporte.abrir).toHaveBeenCalledTimes(3);
+      await instancia.onModuleDestroy();
+    } finally { vi.useRealTimers(); }
+  });
 });
 describe('Metadatos y configuración', () => {
   it('la huella conserva identidad y cuerpo pero no depende del intento', () => {

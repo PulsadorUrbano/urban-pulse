@@ -6,7 +6,7 @@ const conexion = vi.hoisted(() => ({ abrir: vi.fn() }));
 vi.mock('amqplib', () => ({ connect: conexion.abrir }));
 
 function canalPrueba() {
-  return Object.assign(new EventEmitter(), { assertExchange: vi.fn(), assertQueue: vi.fn(), bindQueue: vi.fn(), prefetch: vi.fn(), publish: vi.fn() });
+  return Object.assign(new EventEmitter(), { assertExchange: vi.fn(), assertQueue: vi.fn(), bindQueue: vi.fn(), prefetch: vi.fn(), publish: vi.fn(), close: vi.fn().mockResolvedValue(undefined) });
 }
 describe('Transporte confirmado del consumidor', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -56,5 +56,24 @@ describe('Transporte confirmado del consumidor', () => {
       await vi.advanceTimersByTimeAsync(5000); await rechazo;
       expect(p.publicacion.listenerCount('return')).toBe(0); p.transporte.cerrar();
     } finally { vi.useRealTimers(); }
+  });
+  it('cierra una apertura que termina después de ser cancelada', async () => {
+    let resolver!: (conexion: unknown) => void;
+    conexion.abrir.mockImplementationOnce(() => new Promise(resolve => { resolver = resolve; }));
+    const transporte = new TransporteConsumidorService('amqp://localhost/audit');
+    const pendiente = transporte.abrir(); const rechazado = expect(pendiente).rejects.toThrow('CONEXION');
+    transporte.cerrar(); await rechazado;
+    const tardia = Object.assign(new EventEmitter(), { close: vi.fn().mockResolvedValue(undefined) });
+    resolver(tardia); await Promise.resolve(); await Promise.resolve();
+    expect(tardia.close).toHaveBeenCalledOnce();
+  });
+  it('espera close-ok del canal de ack antes de cortar el socket de la CLI', async () => {
+    const p = await preparar(); let finalizar!: () => void;
+    p.principal.close.mockImplementation(() => new Promise<void>(resolve => { finalizar = resolve; }));
+    const cierre = p.transporte.cerrarOrdenado();
+    await Promise.resolve();
+    expect(p.sesion.controlador.signal.aborted).toBe(false); expect(p.broker.close).not.toHaveBeenCalled();
+    finalizar(); await cierre;
+    expect(p.retry.close).toHaveBeenCalledOnce(); expect(p.publicacion.close).toHaveBeenCalledOnce(); expect(p.sesion.controlador.signal.aborted).toBe(true);
   });
 });

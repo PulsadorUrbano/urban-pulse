@@ -8,6 +8,7 @@ export interface SesionConsumo {
   reintentos: Channel;
   publicacion: ConfirmChannel;
   controlador: AbortController;
+  cerrando?: boolean;
 }
 
 export function esperar(ms: number, signal: AbortSignal): Promise<void> {
@@ -33,14 +34,16 @@ export class TransporteConsumidorService {
     const cancelar = new Promise<never>((_, rechazar) => controlador.signal.addEventListener('abort', () => rechazar(new Error('CONEXION')), { once: true }));
     const temporizador = setTimeout(() => controlador.abort(), 5000);
     let conexion: ChannelModel | undefined;
+    let sesionCreada: SesionConsumo | undefined;
     const establecer = async (): Promise<SesionConsumo> => {
       conexion = await connect(this.url, { timeout: 5000, signal: controlador.signal });
       const fallo = () => controlador.abort();
-      conexion.on('error', fallo); conexion.on('close', fallo);
+      const cierre = () => { if (!sesionCreada?.cerrando) fallo(); };
+      conexion.on('error', fallo); conexion.on('close', cierre);
       if (controlador.signal.aborted || this.cerrado) { void conexion.close().catch(() => undefined); throw new Error('CERRADO'); }
-      const principal = await conexion.createChannel(); principal.on('error', fallo); principal.on('close', fallo);
-      const reintentos = await conexion.createChannel(); reintentos.on('error', fallo); reintentos.on('close', fallo);
-      const publicacion = await conexion.createConfirmChannel(); publicacion.on('error', fallo); publicacion.on('close', fallo);
+      const principal = await conexion.createChannel(); principal.on('error', fallo); principal.on('close', cierre);
+      const reintentos = await conexion.createChannel(); reintentos.on('error', fallo); reintentos.on('close', cierre);
+      const publicacion = await conexion.createConfirmChannel(); publicacion.on('error', fallo); publicacion.on('close', cierre);
       await principal.assertExchange(EXCHANGE, 'direct', { durable: true, autoDelete: false });
       for (const [cola, clave] of [[COLA, 'incident.event'], [COLA_REINTENTOS, 'incident.retry'], [COLA_FALLIDOS, 'incident.failed']]) {
         await principal.assertQueue(cola!, { durable: true, exclusive: false, autoDelete: false, arguments: { 'x-queue-type': 'classic' } });
@@ -49,6 +52,7 @@ export class TransporteConsumidorService {
       await principal.prefetch(1); await reintentos.prefetch(1);
       if (controlador.signal.aborted || this.cerrado) throw new Error('CERRADO');
       const sesion = { conexion, principal, reintentos, publicacion, controlador };
+      sesionCreada = sesion;
       this.sesion = sesion;
       return sesion;
     };
@@ -99,5 +103,24 @@ export class TransporteConsumidorService {
   cerrar(): void {
     this.cerrado = true; this.apertura?.abort();
     if (this.sesion) this.invalidar(this.sesion);
+  }
+
+  async cerrarOrdenado(): Promise<void> {
+    this.cerrado = true; this.apertura?.abort();
+    const sesion = this.sesion;
+    if (!sesion || sesion.controlador.signal.aborted) { this.cerrar(); return; }
+    sesion.cerrando = true;
+    let temporizador: ReturnType<typeof setTimeout> | undefined;
+    const finalizar = async () => {
+      // close-ok del canal confirma que el broker procesó los ack anteriores.
+      await sesion.principal.close();
+      await sesion.reintentos.close();
+      await sesion.publicacion.close();
+      await sesion.conexion.close();
+    };
+    try {
+      await Promise.race([finalizar(), new Promise<void>(resolve => { temporizador = setTimeout(() => { sesion.controlador.abort(); resolve(); }, 5000); })]);
+    } catch { /* Resultado de cierre incierto: puede haber reentrega, nunca descartar. */ }
+    finally { clearTimeout(temporizador); this.invalidar(sesion); }
   }
 }
