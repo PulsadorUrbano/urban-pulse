@@ -114,17 +114,19 @@ Commit previsto: `feat: recuperar consumo y reenviar fallidos de forma controlad
 
 **Criterios cubiertos:** 1, 2, 5, 6, 7 y 8.
 
-- [ ] Añadir amqplib/tipos con pnpm y registrar versiones reales, sin reutilizar node_modules del backend.
-- [ ] Activación opcional, configuración, inyección y arranque no bloqueante; ejemplos/Compose sin dependencias nuevas para negocio.
-- [ ] Declarar topología actual sin cambios incompatibles y colas retry/failed nuevas sin DLX/TTL/descarte.
-- [ ] Configurar dos consumidores con prefetch=1, procesamiento acotado, ack individual y canal de confirmaciones con envíos serializados.
-- [ ] Aplicar tres reintentos con espera 1/5/30 segundos, contador/no-antes persistidos y validación de cabeceras; cancelar temporizadores sin perder el mensaje.
-- [ ] Conservar cuerpo e identidad exactos al trasladar; publicar mandatory/persistent y confirmar sin return antes de ack. Fallo incierto deja original recuperable y pausa reconexión.
-- [ ] Clasificar inválidos, conflictos y transitorios; códigos seguros sin motivos ni mensajes crudos en logs.
-- [ ] CLI por failure-id, inspección por defecto, confirmar huella, máximo 100 examinados/uno reenviado, no seleccionados sin ack y techo de un ciclo manual por cadena.
-- [ ] Gestionar desconexión/cancelación de consumidores, canal viejo, apertura tardía, broker bloqueado y cierre máximo de 5 segundos con orden correcto de Prisma.
-- [ ] Probar return seguido de ack, nack, timeout, presión de búfer, cierre/commit tardío y reenvío incierto; comprobar que no se confirma otro mensaje.
-- [ ] Actualizar contrato y guías operativas con límites de entrega/reintentos/reenvío, ejecutar comprobaciones y registrar resultados antes de commit.
+- [x] Añadir amqplib/tipos con pnpm y registrar versiones reales, sin reutilizar node_modules del backend.
+- [x] Activación opcional, configuración, inyección y arranque no bloqueante; ejemplos/Compose sin dependencias nuevas para negocio.
+- [x] Declarar topología actual sin cambios incompatibles y colas retry/failed nuevas sin DLX/TTL/descarte.
+- [x] Configurar dos consumidores con prefetch=1, procesamiento acotado, ack individual y canal de confirmaciones con envíos serializados.
+- [x] Aplicar tres reintentos con espera 1/5/30 segundos, contador/no-antes persistidos y validación de cabeceras; cancelar temporizadores sin perder el mensaje.
+- [x] Conservar cuerpo e identidad exactos al trasladar; publicar mandatory/persistent y confirmar sin return antes de ack. Fallo incierto deja original recuperable y pausa reconexión.
+- [x] Clasificar inválidos, conflictos y transitorios; códigos seguros sin motivos ni mensajes crudos en logs.
+- [x] CLI por failure-id, inspección por defecto, confirmar huella, máximo 100 examinados/uno reenviado, no seleccionados sin ack y techo de un ciclo manual por cadena.
+- [x] Gestionar desconexión/cancelación de consumidores, canal viejo, apertura tardía, broker bloqueado y cierre máximo de 5 segundos con orden correcto de Prisma.
+- [x] Probar return seguido de ack, nack, timeout, presión de búfer, cierre/commit tardío y reenvío incierto; comprobar que no se confirma otro mensaje.
+- [x] Actualizar contrato y guías operativas con límites de entrega/reintentos/reenvío, ejecutar comprobaciones y registrar resultados antes de commit.
+
+Resultado #265 (asistente, 2026-12-13): 11 suites/184 pruebas, build, typecheck, lint sin avisos y esquema Prisma correctos. Dependencias amqplib 0.10.9 y tipos 0.10.8 instaladas por Artina; los intentos del asistente fallaron por ENOTFOUND. Ack probado pendiente de commit, tras duplicado o traslado confirmado; fallos/espera/sesión obsoleta/CLI y presión de búfer cubiertos con dobles. Prisma se desconecta en beforeApplicationShutdown, después del drenaje onModuleDestroy. Verificación RabbitMQ/PostgreSQL real pendiente de #266. Commit anterior #264: eef9d8f.
 
 ## #266: verificación real de recuperación
 

@@ -118,7 +118,9 @@ Con los valores de ejemplo:
 | AMQP local | `127.0.0.1:5672`, vhost `audit` |
 | Administración RabbitMQ | `http://127.0.0.1:15672` |
 
-El healthcheck del contenedor consulta `/health/ready`. Si la base cae, `/health` sigue respondiendo y preparación devuelve `503`; no indica que el historial esté completo ni que exista un consumidor activo. La topología de colas, confirmaciones, reintentos y autenticación de consultas se incorporará en las siguientes issues.
+El healthcheck del contenedor consulta `/health/ready`. Si la base cae, `/health` sigue respondiendo y preparación devuelve `503`; no indica que el historial esté completo ni que exista un consumidor activo. La autenticación de consultas sigue pendiente.
+
+Para consumir eventos, configurar además `AUDIT_CONSUMER_ENABLED=true` y `AUDIT_RABBITMQ_URL` con las credenciales del broker, host `rabbitmq` y vhost `audit`. Compose pasa esos valores solo al servicio correspondiente; el backend conserva su activación independiente `AUDIT_PUBLISHER_ENABLED`. Recrear audit-service para aplicar el entorno. El consumidor añade las colas durables retry/failed sin cambiar la cola actual y confirma la conservación antes de retirar mensajes. Desactivar poniendo false y recreando audit-service conserva pendientes. Recuperación y reenvío individual explícito: [README de auditoría](../audit-service/README.md#consumidor-y-recuperación). No borrar volúmenes para recuperar un fallo.
 
 Para volver a aplicar migraciones pendientes y revisar los servicios:
 

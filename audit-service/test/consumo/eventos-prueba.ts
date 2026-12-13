@@ -1,4 +1,9 @@
 import type { AccionEvento, PropiedadesEvento } from '../../src/consumo/validacion/validar-evento.js';
+import type { ConsumeMessage } from 'amqplib';
+
+export function mensajePrueba(): ConsumeMessage {
+  return { content: Buffer.from(JSON.stringify(eventoPrueba())), properties: { ...propiedadesPrueba(), headers: {} }, fields: {} } as ConsumeMessage;
+}
 
 export const IDS = [
   '11111111-1111-4111-8111-111111111111',

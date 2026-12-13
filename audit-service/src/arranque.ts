@@ -8,7 +8,7 @@ export async function arrancar(
 ): Promise<void> {
   const configuracion = validarEntorno(entorno);
   const aplicacion = await NestFactory.create(
-    AppModule.configurar(configuracion.databaseUrl),
+    AppModule.configurar(configuracion.databaseUrl, configuracion.consumo),
     { abortOnError: false },
   );
   aplicacion.enableShutdownHooks();

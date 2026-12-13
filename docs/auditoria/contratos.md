@@ -2,7 +2,7 @@
 
 - Responsable: Artina (`artina09`), con asistencia de Codex.
 - Fecha de revisión: 2026-12-09.
-- Estado: contrato definido en #247; productor transaccional implementado en #251 y publicador verificado en #257. Consumidor y consultas pendientes de implementar. Ninguna ruta de auditoría de este documento está disponible todavía.
+- Estado: contrato definido en #247; productor transaccional implementado en #251, publicador en #257 y consumidor en #262, con verificación real pendiente según su plan. Consultas pendientes. Ninguna ruta de auditoría de este documento está disponible todavía.
 - Referencias: [issue #246](https://github.com/PulsadorUrbano/urban-pulse/issues/246), [spec](../spec/features/08-12-26-infraestructura-auditoria/spec.md), [plan](../spec/features/08-12-26-infraestructura-auditoria/plan.md), [diseño](../disenyo/disenyo.md) y [ADR 0011](../adr/0011-microservicio-auditoria.md).
 - Base revisada: `dev` en `9fbbc59`.
 
@@ -157,7 +157,11 @@ El publicador de #257 conserva el JSON original de la outbox. Usa exchange durab
 
 Publica JSON UTF-8 con `mandatory=true`, `persistent=true`, `messageId=eventId`, correlación original y `type=action`. Solo marca publicado tras publisher confirm positivo sin `basic.return`. Un ack del broker no acredita consumo ni persistencia en audit-db. El retorno por falta de destino, nack, cierre o timeout conserva el pendiente; los reintentos mantienen UUID, versión y fecha. Puede haber entregas repetidas o fuera de orden.
 
-La conexión es opcional, activada mediante `AUDIT_PUBLISHER_ENABLED=true` y `AUDIT_RABBITMQ_URL`. La caída del broker no bloquea el arranque HTTP ni las escrituras transaccionales. El consumidor de producción y sus confirmaciones pertenecen a #262.
+La conexión del productor es opcional, activada mediante `AUDIT_PUBLISHER_ENABLED=true` y `AUDIT_RABBITMQ_URL`. La caída del broker no bloquea el arranque HTTP ni las escrituras transaccionales.
+
+El consumidor de #262 se activa independientemente con `AUDIT_CONSUMER_ENABLED=true` y la URL AMQP en audit-service. Confirma tras commit o conciliación idéntica. Los transitorios usan la cola durable classic `urbanpulse.audit.retry` (binding `incident.retry`) hasta tres veces con esperas 1/5/30 segundos; inválidos, conflictos y agotados se conservan en `urbanpulse.audit.failed` (binding `incident.failed`). Ambas comparten el exchange existente, sin TTL, DLX ni descarte por capacidad. El cuerpo sigue siendo el original sin sobre JSON; las cabeceras reservadas x-audit-* contienen contador, no-antes, huella de fallo, código seguro y reenvíos, sin datos personales añadidos. Los traslados requieren publisher confirm positivo sin basic.return antes de retirar el original; no se presume que un dead-lettering predeterminado conserve el mensaje. Un resultado incierto puede duplicar entregas, no debe descartarlas.
+
+El [README de auditoría](../../audit-service/README.md#consumidor-y-recuperación) concreta configuración, prefetch, cierre, límites y CLI de inspección/reenvío por huella (una entrega, lote máximo 100 y un ciclo manual por cadena). No se cambian UUID, versión, cuerpo ni occurredAt. Las consultas HTTP y los permisos del dashboard siguen fuera de esta implementación.
 
 Estado de #257 y verificaciones: [plan del publicador](../spec/features/26-12-09-publicador-outbox-auditoria/plan.md).
 
