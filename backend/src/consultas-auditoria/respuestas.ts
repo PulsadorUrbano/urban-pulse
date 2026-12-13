@@ -1,4 +1,4 @@
-import { ACCIONES, instante, uuid } from './validacion.js';
+import { ACCIONES, instante, uuid, limiteExclusivo, type ConsultaEstadisticas } from './validacion.js';
 function exigir(valor: unknown): asserts valor { if (!valor) throw new Error('Respuesta interna no válida'); }
 function objeto(valor: unknown): Record<string, unknown> { exigir(valor !== null && typeof valor === 'object' && !Array.isArray(valor)); return valor as Record<string, unknown>; }
 function claves(valor: Record<string, unknown>, esperadas: readonly string[]) { exigir(Object.keys(valor).length === esperadas.length && esperadas.every(clave => Object.hasOwn(valor, clave))); }
@@ -45,4 +45,22 @@ export function validarListado(valor: unknown, limit: number) {
   exigir(listado.nextCursor === null || (typeof listado.nextCursor === 'string' && listado.nextCursor.length > 0 && listado.nextCursor.length <= 4096));
   exigir(listado.coverageStartedAt === null || instante(listado.coverageStartedAt)); exigir(listado.consistency === 'eventual');
   return listado;
+}
+export function validarEstadisticas(valor: unknown, consulta: ConsultaEstadisticas) {
+  const resultado = objeto(valor); claves(resultado, ['total', 'byAction', 'series', 'from', 'to', 'granularity', 'coverageStartedAt', 'consistency']);
+  exigir(resultado.from === consulta.from && resultado.to === consulta.to && resultado.granularity === consulta.granularity);
+  exigir(Number.isSafeInteger(resultado.total) && Number(resultado.total) >= 0);
+  exigir(resultado.consistency === 'eventual' && (resultado.coverageStartedAt === null || instante(resultado.coverageStartedAt)));
+  exigir(Array.isArray(resultado.byAction) && resultado.byAction.length === 5 && Array.isArray(resultado.series));
+  let sumaAcciones = 0n;
+  resultado.byAction.forEach((valor, indice) => { const fila = objeto(valor); claves(fila, ['action', 'count']); exigir(fila.action === ACCIONES[indice] && Number.isSafeInteger(fila.count) && Number(fila.count) >= 0); sumaAcciones += BigInt(Number(fila.count)); });
+  let sumaSerie = 0n; let previo = consulta.from + 'T00:00:00.000Z';
+  exigir(resultado.series.length > 0 && resultado.series.length <= 366);
+  for (const valor of resultado.series) {
+    const fila = objeto(valor); claves(fila, ['start', 'end', 'count']);
+    exigir(fila.start === previo && typeof fila.end === 'string' && Number.isFinite(Date.parse(fila.end)) && Date.parse(fila.end) > Date.parse(previo));
+    exigir(Number.isSafeInteger(fila.count) && Number(fila.count) >= 0); sumaSerie += BigInt(Number(fila.count)); previo = fila.end;
+  }
+  exigir(previo === limiteExclusivo(consulta.to).toISOString() && sumaSerie === BigInt(Number(resultado.total)) && sumaAcciones === sumaSerie);
+  return resultado;
 }

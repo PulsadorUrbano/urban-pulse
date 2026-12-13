@@ -75,3 +75,4 @@ Las operaciones de incidencias requieren JWT y usan PostgreSQL mediante Prisma. 
 
 - [GET /audit/events](get-audit-events/README.md): historial resumido con cursor autenticado.
 - [GET /audit/events/:eventId](get-audit-events-eventid/README.md): evento original y receivedAt.
+- [GET /audit/statistics](get-audit-statistics/README.md): total, distribución por acción y serie UTC consistente.

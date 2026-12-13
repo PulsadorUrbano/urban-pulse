@@ -109,11 +109,11 @@ Rutas desde la raíz; ajustar nombres mínimos durante implementación sin ampli
 **Interfaces:** total/byAction/series y rango efectivo desde una sentencia agrupada parametrizada.
 **Criterios:** 6 y 7.
 
-- [ ] Rango UTC 30 días por defecto; ambos extremos o ninguno; límite inclusivo 366.
-- [ ] Agrupar por acción y período en una sola sentencia; derivar total y cinco acciones desde la misma vista.
-- [ ] Generar intervalos día/semana lunes/mes, recortar extremos, completar ceros y serializar enteros seguros.
-- [ ] Probar filtros sobre conjunto completo, bisiesto, cruces de mes/año, semana, extremos parciales y errores sin ceros ficticios.
-- [ ] Commit: feat: consultar indicadores de actividad de auditoría (#271).
+- [x] Rango UTC 30 días por defecto; ambos extremos o ninguno; límite inclusivo 366.
+- [x] Agrupar por acción y período en una sola sentencia; derivar total y cinco acciones desde la misma vista.
+- [x] Generar intervalos día/semana lunes/mes, recortar extremos, completar ceros y serializar enteros seguros.
+- [x] Probar filtros sobre conjunto completo, bisiesto, cruces de mes/año, semana, extremos parciales y errores sin ceros ficticios.
+- [x] Commit: feat: consultar indicadores de actividad de auditoría (#271).
 
 ## Tarea #272: documentación y verificación aislada
 
@@ -182,3 +182,9 @@ Si fetch sigue bloqueado, Artina puede ejecutar desde raíz del repositorio `git
 - Asistente: 59 pruebas focalizadas backend y 43 audit-service correctas. Build correcto en ambos; lint de audit-service limpio. Lint backend detectó avisos nuevos de validación que se corrigieron mediante estrechamiento explícito de strings y Array.from para puntos de código; permanecen dos previos.
 - Query estricta en ambos límites HTTP, UTC real, cursor AES-GCM versionado con nonce nuevo, N+1/predicado estricto y filtros canónicos sin limit. Modelo y receivedAt intactos, BigInt comprobado y serializado como número seguro.
 - Cliente valida formas exactas de listado y detalle antes de devolverlos, incluyendo ausencia de campos externos. HTTP real y empates/tardíos sobre PostgreSQL pendientes del verificador #272.
+
+### #271: indicadores implementados
+
+- Asistente: 56 pruebas focalizadas audit-service y 59 backend correctas antes del último caso adicional de coherencia del proxy. Build y lint de ambos correctos, mismos dos avisos backend.
+- Una sentencia SQL parametrizada agrupa acción/período UTC; total, cinco acciones y serie se derivan de esas mismas filas, sin consultar por página ni traer eventos completos. Pruebas de 366/367 días, bisiesto, extremos de semana/mes, ceros, año 9999 y desbordamiento de enteros.
+- Cliente comprueba rango, tipos, intervalos contiguos y coherencia de sumas; fallos siguen siendo 503. Verificación SQL/HTTP real y concurrencia pendiente en #272.

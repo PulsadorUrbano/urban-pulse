@@ -5,7 +5,8 @@ import { ACCION_PRISMA, reconstruirEvento } from '../consumo/services/persistir-
 import { CONFIGURACION_CONSULTAS } from './acceso-interno.guard.js';
 import type { ConfiguracionConsultas } from './configuracion.js';
 import { CursorAuditoria } from './cursor.js';
-import { limiteExclusivo, type ConsultaListado, type Filtros } from './validacion.js';
+import { limiteExclusivo, type ConsultaListado, type ConsultaEstadisticas, type Filtros } from './validacion.js';
+import { construirEstadisticas, type GrupoActividad } from './estadisticas.js';
 
 export function donde(filtros: Filtros): Prisma.EventoAuditoriaWhereInput {
   return {
@@ -43,5 +44,20 @@ export class ConsultasService {
     if (!fila) throw new NotFoundException();
     versionSegura(fila);
     return { ...reconstruirEvento(fila), receivedAt: fila.receivedAt.toISOString() };
+  }
+  async estadisticas(consulta: ConsultaEstadisticas) {
+    const condiciones = [Prisma.sql`"occurred_at" >= ${new Date(consulta.from + 'T00:00:00.000Z')}`, Prisma.sql`"occurred_at" < ${limiteExclusivo(consulta.to)}`];
+    if (consulta.incidentId) condiciones.push(Prisma.sql`"incident_id" = ${consulta.incidentId}::uuid`);
+    if (consulta.actorType) condiciones.push(Prisma.sql`"actor_type"::text = ${consulta.actorType}`);
+    if (consulta.actorId) condiciones.push(Prisma.sql`"actor_id" = ${consulta.actorId}`);
+    if (consulta.action) condiciones.push(Prisma.sql`"action"::text = ${consulta.action}`);
+    // Un SELECT: todos los contadores comparten la instantánea de sentencia de PostgreSQL.
+    const grupos = await this.prisma.$queryRaw<GrupoActividad[]>(Prisma.sql`
+      SELECT "action"::text AS "action",
+        date_trunc(${consulta.granularity}, "occurred_at" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS "inicio",
+        count(*)::bigint AS "cantidad"
+      FROM "audit_events" WHERE ${Prisma.join(condiciones, ' AND ')}
+      GROUP BY 1, 2 ORDER BY 2, 1`);
+    return construirEstadisticas(grupos, consulta);
   }
 }

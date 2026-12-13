@@ -2,7 +2,8 @@ import { HttpException, Injectable, ServiceUnavailableException } from '@nestjs/
 import { ConfigService } from '@nestjs/config';
 import { configurarConsultas, type ConfiguracionConsultas } from './configuracion.js';
 import { cuerpoError } from './errores.js';
-import { validarDetalle, validarListado } from './respuestas.js';
+import { validarDetalle, validarListado, validarEstadisticas } from './respuestas.js';
+import { estadisticas } from './validacion.js';
 
 @Injectable()
 export class ClienteAuditoriaService {
@@ -40,7 +41,7 @@ export class ClienteAuditoriaService {
         if (detalle.eventId !== ruta.slice(7)) throw new Error();
         return detalle;
       }
-      return cuerpo;
+      return validarEstadisticas(cuerpo, estadisticas('/?' + parametros.toString()));
     } catch (error) {
       if (error instanceof HttpException && [400, 404].includes(error.getStatus())) throw error;
       throw new ServiceUnavailableException();
