@@ -41,7 +41,7 @@ Acotar ActorAuditoria a los roles históricos v1, con estrechamiento explícito 
 
 Cada uno de los tres métodos lleva AUTENTICACION_REAL=true, JwtAuthGuard, guard específico de auditoría y Swagger Bearer con x-autenticacion-real=true. La metadata debe estar en cada manejador porque el helper existente no consulta la clase. El guard lee exclusivamente id/role/isActive de users por identidad verificada; el rol de las claims no autoriza. Usuario ausente/inactivo: 401; activo distinto de admin/auditor: 403; fallo o timeout de DB: 503. Reutilizar autenticación existente sin alterar el comportamiento global de otras rutas.
 
-Acotar la lectura de autenticación a 1 segundo con transacción/consulta y espera de conexión limitadas para este flujo, sin cambiar el pool global de otros módulos. La implementación escogerá una transacción Prisma con límites explícitos y statement_timeout local; no basta con Promise.race que deje consultas acumuladas sin límite. Si el adaptador vigente impide cumplirlo, registrar la alternativa antes de continuar.
+Acotar la lectura de autenticación a 1 segundo con transacción/consulta y espera de conexión limitadas para este flujo, sin cambiar el pool global de otros módulos. Decisión de implementación #269: usar pool Prisma dedicado a identidad (máximo 2 conexiones, connectionTimeoutMillis/query_timeout/statement_timeout de 1000 ms); la espera de adquisición y ejecución se acotan por separado, con máximo nominal de unos 2 segundos, sin Promise.race ni cambios del pool de negocio. La transacción sobre el pool compartido no garantiza el timeout de conexión del adaptador.
 
 ### Entrada interna y secretos
 

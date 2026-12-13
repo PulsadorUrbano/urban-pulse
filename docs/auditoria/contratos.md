@@ -239,3 +239,9 @@ Cuerpo común: `{ "statusCode": 400, "code": "AUDIT_INVALID_QUERY", "message": "
 - Las issues de mensajería comprobarán reentregas idénticas, conflictos, huecos, versiones fuera de orden y conservación de mensajes inválidos.
 - #267 y sus subissues implementarán permisos, autenticación interna, consultas, agregados y OpenAPI; comprobar cursor, días UTC, límites, huecos temporales, vacío y errores con datos conocidos.
 - La cobertura y los retrasos conocidos se conectarán al dashboard al implementar su issue. No presentar disponibilidad del proceso como prueba de cobertura completa del historial.
+
+## Decisiones de consulta aprobadas en #267
+
+Spec y plan aprobados por Artina el 2026-12-13: [consultas](../spec/features/26-12-13-consultas-auditoria/spec.md). Se mantienen formas públicas v1. Comunicación interna: tres rutas GET /internal/audit/events, /internal/audit/events/:eventId y /internal/audit/statistics, todas con Bearer AUDIT_INTERNAL_TOKEN (32 bytes aleatorios base64url). Activación AUDIT_QUERY_ENABLED en ambos procesos; desactivado no se registran consultas internas y el backend autorizado responde 503. Salud mantiene acceso. HTTP solo local con aceptación explícita; HTTPS fuera de ese entorno.
+
+Cursores AES-256-GCM con clave independiente AUDIT_CURSOR_SECRET y filtros canónicos; rotar clave obliga a reiniciar paginación. Cobertura desconocida permanece null, sin deducir activación. Mensajes estables: 401 «Autenticación de auditoría requerida.», 403 «Acceso a auditoría no permitido.», 404 «Evento de auditoría no encontrado.», 503 «Auditoría no disponible temporalmente.». Consultas/errores usan Cache-Control: no-store. El rol lector auditor no se añade a actores históricos productores v1.

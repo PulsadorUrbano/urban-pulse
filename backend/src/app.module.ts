@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { createObserveModule } from '@nestjs/observe';
 import { AuthModule } from './auth/auth.module.js';
+import { ConsultasAuditoriaModule } from './consultas-auditoria/consultas-auditoria.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { DevSeedService } from './dev-seed/dev-seed.service.js';
 import { HealthModule } from './health/health.module.js';
@@ -25,6 +26,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     PrismaModule,
     AuthModule,
+    ConsultasAuditoriaModule,
     HealthModule,
     IncidentsModule,
   ],

@@ -84,13 +84,13 @@ Rutas desde la raíz; ajustar nombres mínimos durante implementación sin ampli
 **Interfaces:** guard con identidad actual; cliente interno de origen fijo; token de servicio independiente; error común seguro.
 **Criterios:** 2, 3 y 7.
 
-- [ ] Implementar módulo backend y errores/correlación antes de guards, autenticación real por manejador y seguridad Swagger.
-- [ ] Guard actual con lectura de users acotada; comprobar 401/403/503, bajas y tokens antiguos.
-- [ ] Configurar consultas opcionales y secretos, registrar controladores internos solo al activarlas; mantener salud y consumidor.
-- [ ] Guard interno en todas las consultas, sin cabeceras libres de rol; cliente con límite temporal/tamaño, no redirecciones ni reintentos.
-- [ ] Probar activación, tokens ausentes/incorrectos/repetidos, DEV_MODE, datos internos inesperados y errores saneados.
-- [ ] Documentar configuración aprobada antes del código que concreta el nuevo contrato interno.
-- [ ] Commit: feat: proteger consultas y comunicación interna de auditoría (#269).
+- [x] Implementar módulo backend y errores/correlación antes de guards, autenticación real por manejador y seguridad Swagger.
+- [x] Guard actual con lectura de users acotada; comprobar 401/403/503, bajas y tokens antiguos.
+- [x] Configurar consultas opcionales y secretos, registrar controladores internos solo al activarlas; mantener salud y consumidor.
+- [x] Guard interno en todas las consultas, sin cabeceras libres de rol; cliente con límite temporal/tamaño, no redirecciones ni reintentos.
+- [x] Probar activación, tokens ausentes/incorrectos/repetidos, DEV_MODE, datos internos inesperados y errores saneados.
+- [x] Documentar configuración aprobada antes del código que concreta el nuevo contrato interno.
+- [x] Commit: feat: proteger consultas y comunicación interna de auditoría (#269).
 
 ## Tarea #270: listado y detalle
 
@@ -169,3 +169,10 @@ Si fetch sigue bloqueado, Artina puede ejecutar desde raíz del repositorio `git
 - Context7 no está disponible en las herramientas. Consultadas fuentes oficiales: https://www.postgresql.org/docs/16/sql-altertype.html , https://www.prisma.io/docs/orm/v7/prisma-client/queries/transactions y https://nodejs.org/docs/latest-v24.x/api/crypto.html . Se conserva API Prisma v7; no usar documentación de las APIs ORM posteriores como si fuera Prisma Client 7.
 
 - #268, asistente: 141 pruebas focalizadas correctas (auth, dev-seed y outbox); build correcto y lint sin errores, mismos dos avisos. `node node_modules/typescript/bin/tsc --noEmit` encuentra error previo en test/incidents/services/geocodificacion-inversa.service.spec.ts:107 (conversión de tupla vacía a [URL, RequestInit]); no se modifica ese archivo ajeno. Migración real/reaplicación y HTTP pendientes del verificador aislado #272.
+
+### #269: seguridad implementada
+
+- Asistente: 24 pruebas focalizadas backend y 9 audit-service correctas; build y lint en ambos correctos, dos avisos previos backend. Consultas internas todavía responden 503 tras autenticación hasta #270/#271; validación del cuerpo correcto del cliente se completa con sus contratos en esas tareas.
+- Identidad usa pool dedicado de máximo 2 conexiones con connectionTimeoutMillis/query_timeout/statement_timeout=1000 ms, no una transacción sobre el pool compartido. Adquisición y ejecución están limitadas separadamente (~2 s nominales). Cambio documentado en spec antes de continuar; evita espera sin límite del adaptador sin alterar escrituras.
+- Configuración opcional conserva verificadores anteriores sin secretos nuevos. Sin credenciales reales, redirecciones ni reintentos; límite total HTTP de 3000 ms y respuesta de 1 MiB. HTTP local requiere aceptación explícita.
+- HTTP y fallos reales de seguridad quedan pendientes para #272 por Docker inaccesible.
