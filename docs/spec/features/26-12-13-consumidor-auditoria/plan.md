@@ -97,12 +97,14 @@ Commit previsto: `feat: conciliar duplicados y conflictos de auditoría (#264)`.
 
 **Criterios cubiertos:** 3 y 4; conciliación de 2.
 
-- [ ] Detectar violaciones únicas de ambas restricciones sin degradar fallos de conexión/lectura a inválidos.
-- [ ] Comparar el evento reconstruido completo, sin receivedAt; orden canónico de objetos, orden intacto de arrays y cero dependencia del orden original de propiedades.
-- [ ] Probar llegada simultánea del mismo evento, mismo UUID alterado y UUID alternativo de versión; ningún UPDATE ni nueva fecha de recepción.
-- [ ] Probar colisión simultánea de UUID y pareja incidencia/versión, lectura posterior fallida y commit incierto.
-- [ ] Guardar versiones 3, 1 y 2; calcular huecos iniciales/internos en intervalos y contemplar MAX_SAFE_INTEGER sin expansión masiva.
-- [ ] Registrar unitarias/build/tipos/lint y revisar diff antes de commit. Las carreras SQL reales corresponden a #266.
+- [x] Detectar violaciones únicas de ambas restricciones sin degradar fallos de conexión/lectura a inválidos.
+- [x] Comparar el evento reconstruido completo, sin receivedAt; orden canónico de objetos, orden intacto de arrays y cero dependencia del orden original de propiedades.
+- [x] Probar llegada simultánea del mismo evento, mismo UUID alterado y UUID alternativo de versión; ningún UPDATE ni nueva fecha de recepción.
+- [x] Probar colisión simultánea de UUID y pareja incidencia/versión, lectura posterior fallida y commit incierto.
+- [x] Guardar versiones 3, 1 y 2; calcular huecos iniciales/internos en intervalos y contemplar MAX_SAFE_INTEGER sin expansión masiva.
+- [x] Registrar unitarias/build/tipos/lint y revisar diff antes de commit. Las carreras SQL reales corresponden a #266.
+
+Resultado #264 (asistente, 2026-12-13): 8 suites/153 pruebas, build, typecheck y lint correctos. La conciliación solo captura P2002; cualquier fallo de lectura/commit se propaga. La detección usa lag sobre versiones persistidas sin expandir rangos. Carreras SQL reales y llegada 3/1/2 pendientes de #266. Commit anterior #263: e68ef8d.
 
 ## #265: consumo, reintentos, fallidos y reenvío controlado
 
