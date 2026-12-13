@@ -250,6 +250,7 @@ enum profile_role {
   civic
   admin
   analyst
+  auditor
 }
 
 model User {

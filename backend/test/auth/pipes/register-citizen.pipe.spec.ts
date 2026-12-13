@@ -28,8 +28,8 @@ describe('RegisterCitizenPipe', () => {
     expect(resultado.phone).toBe('+34612345678');
   });
 
-  it('rechaza campos desconocidos, como role', () => {
-    expect(() => pipe.transform({ ...entradaValida, role: 'admin' })).toThrow(
+  it.each(['admin', 'auditor', { role: 'auditor' }])('rechaza elegir rol público: %j', (role) => {
+    expect(() => pipe.transform({ ...entradaValida, role })).toThrow(
       BadRequestException,
     );
   });

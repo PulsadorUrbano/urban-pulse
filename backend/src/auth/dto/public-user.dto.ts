@@ -16,7 +16,7 @@ export class PublicUserDto {
   email!: string;
 
   @ApiProperty({
-    enum: ['administrative', 'department', 'team', 'technician', 'civic', 'admin', 'analyst'],
+    enum: ['administrative', 'department', 'team', 'technician', 'civic', 'admin', 'analyst', 'auditor'],
     example: 'civic',
   })
   role!: profile_role;
