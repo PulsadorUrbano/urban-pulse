@@ -31,6 +31,8 @@ No generan eventos de esta versión: consultas, login, errores, transacciones re
 
 Formato JSON UTF-8, sin propiedades desconocidas, claves duplicadas ni conversiones implícitas. Tamaño máximo del cuerpo: 64 KiB. Los límites de texto se cuentan en puntos de código Unicode. Los UUID se representan con guiones y letras minúsculas; productores generan UUID v4 para eventos y correlación. Los identificadores de entidades conservan su UUID original.
 
+Precisiones aprobadas para #262: el consumidor exige UUID v4 en `eventId` y `correlationId`, y UUID de versiones 1–8 con variante válida en entidades; comprueba claves duplicadas tras decodificar escapes, antes de construir el objeto. Solo admite cadenas Unicode bien formadas y sin U+0000, representables en texto/JSONB de PostgreSQL, y fechas de años 0001–9999. No transforma ni repara cuerpos inválidos: se conservan sus bytes originales en fallidos. Los números deben representar enteros seguros exactos, sin aceptar fracciones que el redondeo de JavaScript convierta en enteros.
+
 | Campo | Tipo | Obligatorio y reglas |
 | --- | --- | --- |
 | `schemaVersion` | entero | Obligatorio, exactamente `1`; identifica este formato |
@@ -45,6 +47,8 @@ Formato JSON UTF-8, sin propiedades desconocidas, claves duplicadas ni conversio
 | `changes` | objeto | Obligatorio; conjunto exacto de campos permitido para la acción |
 
 No se envía `receivedAt`: auditoría lo asignará al insertar por primera vez, con el mismo formato UTC y precisión de milisegundos. Una entrega repetida no actualiza la fecha de recepción. No se exige que `receivedAt >= occurredAt`, porque los relojes de servicios diferentes pueden estar desajustados; no usar su diferencia como prueba de causalidad.
+
+La recepción/almacenamiento de #263 se representa con esa primera inserción y su `receivedAt` asignado por SQL; no existe otra fecha `storedAt` ni se mide el instante físico del commit.
 
 ### Actor e identidad
 
@@ -94,6 +98,8 @@ Null significa ausencia del valor, no campo omitido ni cadena vacía. La única 
 ### Motivo y datos excluidos
 
 `reason` es null para alta e imágenes. Estado y prioridad requieren objeto con texto no vacío; asignación permite null. Aplicar trim al motivo que ya acepta el dominio, conservar como máximo 1000 puntos de código y marcar `truncated=true` si se ha recortado; si no, `false`. Este recorte se aplica a la copia de auditoría y no modifica ni rechaza el motivo de negocio. El texto se trata como texto plano, nunca como HTML.
+
+El consumidor comprueba el motivo ya normalizado: sin espacios en extremos, máximo 1000 puntos de código y longitud exactamente 1000 si `truncated=true`. No vuelve a recortarlo ni puede comprobar el texto anterior al recorte. Estas precisiones y las de representabilidad se aprobaron con el [spec de #262](../spec/features/26-12-13-consumidor-auditoria/spec.md) el 2026-12-13.
 
 Los motivos y comentarios son texto libre y pueden contener información personal introducida por el usuario: el límite no anonimiza su contenido. Su conservación es intencionada para explicar la operación y queda restringida a lectores autorizados. No deben registrarse en logs ni etiquetas de métricas.
 
