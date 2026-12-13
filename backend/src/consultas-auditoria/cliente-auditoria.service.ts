@@ -2,6 +2,7 @@ import { HttpException, Injectable, ServiceUnavailableException } from '@nestjs/
 import { ConfigService } from '@nestjs/config';
 import { configurarConsultas, type ConfiguracionConsultas } from './configuracion.js';
 import { cuerpoError } from './errores.js';
+import { validarDetalle, validarListado } from './respuestas.js';
 
 @Injectable()
 export class ClienteAuditoriaService {
@@ -32,6 +33,12 @@ export class ClienteAuditoriaService {
       if (!respuesta.ok) {
         if ((respuesta.status === 400 || respuesta.status === 404) && cuerpo !== null && typeof cuerpo === 'object' && 'code' in cuerpo && cuerpo.code === cuerpoError(respuesta.status, correlationId).code) throw new HttpException(cuerpoError(respuesta.status, correlationId), respuesta.status);
         throw new Error();
+      }
+      if (ruta === 'events') return validarListado(cuerpo, Number(parametros.get('limit') ?? 20));
+      if (ruta.startsWith('events/')) {
+        const detalle = validarDetalle(cuerpo);
+        if (detalle.eventId !== ruta.slice(7)) throw new Error();
+        return detalle;
       }
       return cuerpo;
     } catch (error) {

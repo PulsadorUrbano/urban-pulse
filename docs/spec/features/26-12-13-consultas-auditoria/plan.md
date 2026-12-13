@@ -97,12 +97,12 @@ Rutas desde la raíz; ajustar nombres mínimos durante implementación sin ampli
 **Interfaces:** filtros comunes de incidencia, actor, acción y fechas; listado por clave y detalle original, cursor AES-GCM v1.
 **Criterios:** 4 y 5.
 
-- [ ] Parser estricto desde query original en ambos límites HTTP, fechas reales, UUID y normalización canónica.
-- [ ] Implementar consulta N+1, resumen y detalle mediante modelo existente; comprobar número seguro y receivedAt intacto.
-- [ ] Crear y validar cursor autenticado ligado a filtros, sin limit; sin offset ni snapshots ficticios.
-- [ ] Unitarias de empates, filtros combinados, parámetros repetidos/anidados, fechas imposibles, rangos, cursor ajeno/manipulado y página final.
-- [ ] Documentar contratos/fichas como implementados solo al completarlos.
-- [ ] Commit: feat: consultar listado y detalle de auditoría (#270).
+- [x] Parser estricto desde query original en ambos límites HTTP, fechas reales, UUID y normalización canónica.
+- [x] Implementar consulta N+1, resumen y detalle mediante modelo existente; comprobar número seguro y receivedAt intacto.
+- [x] Crear y validar cursor autenticado ligado a filtros, sin limit; sin offset ni snapshots ficticios.
+- [x] Unitarias de empates, filtros combinados, parámetros repetidos/anidados, fechas imposibles, rangos, cursor ajeno/manipulado y página final.
+- [x] Documentar contratos/fichas como implementados solo al completarlos.
+- [x] Commit: feat: consultar listado y detalle de auditoría (#270).
 
 ## Tarea #271: indicadores coherentes
 
@@ -176,3 +176,9 @@ Si fetch sigue bloqueado, Artina puede ejecutar desde raíz del repositorio `git
 - Identidad usa pool dedicado de máximo 2 conexiones con connectionTimeoutMillis/query_timeout/statement_timeout=1000 ms, no una transacción sobre el pool compartido. Adquisición y ejecución están limitadas separadamente (~2 s nominales). Cambio documentado en spec antes de continuar; evita espera sin límite del adaptador sin alterar escrituras.
 - Configuración opcional conserva verificadores anteriores sin secretos nuevos. Sin credenciales reales, redirecciones ni reintentos; límite total HTTP de 3000 ms y respuesta de 1 MiB. HTTP local requiere aceptación explícita.
 - HTTP y fallos reales de seguridad quedan pendientes para #272 por Docker inaccesible.
+
+### #270: listado y detalle implementados
+
+- Asistente: 59 pruebas focalizadas backend y 43 audit-service correctas. Build correcto en ambos; lint de audit-service limpio. Lint backend detectó avisos nuevos de validación que se corrigieron mediante estrechamiento explícito de strings y Array.from para puntos de código; permanecen dos previos.
+- Query estricta en ambos límites HTTP, UTC real, cursor AES-GCM versionado con nonce nuevo, N+1/predicado estricto y filtros canónicos sin limit. Modelo y receivedAt intactos, BigInt comprobado y serializado como número seguro.
+- Cliente valida formas exactas de listado y detalle antes de devolverlos, incluyendo ausencia de campos externos. HTTP real y empates/tardíos sobre PostgreSQL pendientes del verificador #272.

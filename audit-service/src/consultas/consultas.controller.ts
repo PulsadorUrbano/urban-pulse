@@ -1,14 +1,17 @@
-import { Controller, Get, Header, ServiceUnavailableException, UseFilters, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, Param, Req, ServiceUnavailableException, UseFilters, UseGuards } from '@nestjs/common';
 import { AccesoInternoGuard } from './acceso-interno.guard.js';
-import { ErroresAuditoriaFilter } from './errores.js';
+import { ErroresAuditoriaFilter, type PeticionConsulta } from './errores.js';
+import { ConsultasService } from './consultas.service.js';
+import { listado, detalle } from './validacion.js';
 @Controller('internal/audit')
 @UseGuards(AccesoInternoGuard)
 @UseFilters(ErroresAuditoriaFilter)
 export class ConsultasController {
+  constructor(private readonly consultas: ConsultasService) {}
   @Get('events') @Header('Cache-Control', 'no-store')
-  listar(): never { throw new ServiceUnavailableException(); }
+  listar(@Req() req: PeticionConsulta) { return this.consultas.listar(listado(req.originalUrl)); }
   @Get('events/:eventId') @Header('Cache-Control', 'no-store')
-  detalle(): never { throw new ServiceUnavailableException(); }
+  detalle(@Param('eventId') eventId: string, @Req() req: PeticionConsulta) { return this.consultas.detalle(detalle(req.originalUrl, eventId)); }
   @Get('statistics') @Header('Cache-Control', 'no-store')
   estadisticas(): never { throw new ServiceUnavailableException(); }
 }
