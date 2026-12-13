@@ -93,7 +93,7 @@ Con los puertos de `.env.example`, abre el [panel web](http://localhost:8080) o 
 
 ### Ingesta manual de fuentes y línea base de rendimiento (`context-service`)
 
-Para lanzar a demanda una fuente manual (como el padrón municipal `malaga_population`) dentro del contenedor o en local:
+Para lanzar a demanda una fuente concreta (por ejemplo, el padrón municipal `malaga_population`) dentro del contenedor o en local:
 
 ```powershell
 docker compose exec context-service pnpm run ingest:source -- malaga_population

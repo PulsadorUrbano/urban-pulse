@@ -83,7 +83,7 @@ Ejemplo de respuesta `400`:
 - **Población (`population`)**: registro más reciente (`ORDER BY year DESC`) en `population_stat` para el `code` del barrio resuelto.
 - **Observación meteorológica (`weather.data.observation`)**: registro de la estación `6155A` más cercano al instante `at` dentro de la ventana `[at - 24h, at + 1h]`.
 - **Predicción horaria (`weather.data.forecast`)**: tramo horario del municipio `29067` con `valid_from <= at < valid_to`, priorizando la emisión más reciente (`ORDER BY issued_at DESC`).
-- **Avisos meteorológicos (`weather.data.warnings`)**: avisos en `weather_warning` activos en `at` (`COALESCE(onset_at, effective_at, sent_at) <= at AND expires_at >= at`) cuya geometría sea nula o cubra `(lon, lat)` mediante `ST_Covers`, ordenados por `sent_at DESC`.
+- **Avisos meteorológicos (`weather.data.warnings`)**: avisos en `weather_warning` activos en `at` (`COALESCE(onset_at, effective_at, sent_at) <= at AND expires_at >= at`, con `msg_type IN ('Alert', 'Update')` y `superseded_at IS NULL`) cuya geometría sea nula o cubra `(lon, lat)` mediante `ST_Covers`, ordenados por `sent_at DESC`.
 - **Cortes de tráfico (`trafficRestrictions`)**: registros en `traffic_restriction` dentro de `radius` metros usando `ST_DWithin(geom::geography, punto::geography, radius)` y vigentes en `at` (`(starts_at IS NULL OR starts_at <= at) AND (ends_at IS NULL OR ends_at >= at)`), ordenados por `distanceMeters ASC` (máximo 50 resultados, distancia redondeada a 1 decimal).
 - **Elementos urbanos (`urbanFeatures`)**: registros en `urban_feature` dentro de `radius` metros usando `ST_DWithin` sobre geografía WGS84, ordenados por `distanceMeters ASC` (máximo 50 resultados, distancia redondeada a 1 decimal).
 
@@ -288,12 +288,12 @@ La función [`computeSourceStaleness`](../src/contracts/ingestion.contracts.ts) 
 
 ## 2. Catálogo de las 11 fuentes externas
 
-Todas las fuentes se inicializan en la tabla `data_source` mediante la migración inicial de `context-db`.
+Todas las fuentes se inicializan en la tabla `data_source` mediante las migraciones de `context-db`.
 
 | `source_key` | Proveedor | Frecuencia (`refresh_interval_seconds`) | Estrategia de persistencia y retención | Tabla destino | Atribución y licencia |
 | --- | --- | --- | --- | --- | --- |
 | `malaga_neighbourhoods` | `malaga_open_data` | Semanal (`604800` s) | Reemplazo atómico total en transacción (omisión por SHA-256 sin cambios). | `neighbourhood` | Ayuntamiento de Málaga - Portal de Datos Abiertos (CC BY 4.0) |
-| `malaga_population` | `malaga_open_data` | Manual (`null`) | Reemplazo atómico acotado por `year` en transacción; datos agregados sin microdatos (omisión por SHA-256). | `population_stat` | Ayuntamiento de Málaga - Portal de Datos Abiertos (CC BY 4.0) |
+| `malaga_population` | `malaga_open_data` | Semanal (`604800` s) | Reemplazo atómico acotado por `year` en transacción; datos agregados sin microdatos (omisión por SHA-256). | `population_stat` | Ayuntamiento de Málaga - Portal de Datos Abiertos (CC BY 4.0) |
 | `malaga_traffic_restrictions` | `malaga_open_data` | Diaria (`86400` s) | Reemplazo atómico total en transacción (omisión por SHA-256; rechaza XML OGC y colecciones inválidas). | `traffic_restriction` | Ayuntamiento de Málaga - Portal de Datos Abiertos (CC BY 4.0) |
 | `malaga_containers_rsu` | `malaga_open_data` | Diaria (`86400` s) | Reemplazo atómico acotado por `source_key` en transacción (omisión por SHA-256). | `urban_feature` | Ayuntamiento de Málaga - Portal de Datos Abiertos (CC BY 4.0) |
 | `malaga_containers_packaging` | `malaga_open_data` | Diaria (`86400` s) | Reemplazo atómico acotado por `source_key` en transacción (omisión por SHA-256). | `urban_feature` | Ayuntamiento de Málaga - Portal de Datos Abiertos (CC BY 4.0) |
@@ -310,7 +310,7 @@ Todas las fuentes se inicializan en la tabla `data_source` mediante la migració
 
 ### 3.1. CLI de ingesta manual
 
-Para disparar ingestas bajo demanda (especialmente `malaga_population`, cuya frecuencia es `manual`) sin iniciar el servidor HTTP ni el planificador periódico (`INGESTION_SCHEDULER_ENABLED=false`), utiliza la CLI compilada en `dist/cli/ingest.js`:
+Para disparar ingestas bajo demanda (por ejemplo, forzar la recarga de `malaga_population` o cualquier otra fuente) sin iniciar el servidor HTTP ni el planificador periódico (`INGESTION_SCHEDULER_ENABLED=false`), utiliza la CLI compilada en `dist/cli/ingest.js`:
 
 ```powershell
 corepack pnpm run build

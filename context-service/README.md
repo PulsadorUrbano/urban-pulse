@@ -2,7 +2,7 @@
 
 Microservicio independiente en NestJS y TypeScript encargado de extraer, normalizar, almacenar y exponer datos externos de contexto urbano, demográfico y meteorológico para el término municipal de Málaga.
 
-Esta implementación cubre la Fase 1 definida en el [ADR 0010](../docs/adr/0010-microservicio-datos-externos.md). Opera con su propia base de datos PostgreSQL/PostGIS (`context-db`) y mantiene cero acoplamiento con `backend/`, `frontend-web/` y `frontend-mobile/`. Ningún fallo de disponibilidad en las fuentes externas ni en este servicio afecta al alta o la gestión de incidencias. La eventual integración del backend principal con esta API queda reservada para una fase posterior.
+Esta implementación cubre las Fases 1 y 2 definidas en el [ADR 0010](../docs/adr/0010-microservicio-datos-externos.md). Opera con su propia base de datos PostgreSQL/PostGIS (`context-db`) sin acceder nunca a la base del backend principal ni acoplarse a `frontend-web/` o `frontend-mobile/`. `backend/` consume su API HTTP de forma opcional y no bloqueante (`CONTEXT_SERVICE_ENABLED`), de modo que ningún fallo en las fuentes externas ni en `context-service` afecta al alta o la gestión de incidencias.
 
 ## Resumen de arquitectura
 
@@ -90,7 +90,7 @@ Desde `context-service/`:
 
 ### Ingesta manual desde CLI
 
-La CLI `src/cli/ingest.ts` permite lanzar ingestas bajo demanda sin levantar el servidor HTTP y desactivando automáticamente el planificador interno (`INGESTION_SCHEDULER_ENABLED=false`). Esto resulta necesario, entre otros casos, para cargar la fuente manual de padrón por barrios (`malaga_population`), cuyo `refresh_interval_seconds` es `null`.
+La CLI `src/cli/ingest.ts` permite lanzar ingestas bajo demanda sin levantar el servidor HTTP y desactivando automáticamente el planificador interno (`INGESTION_SCHEDULER_ENABLED=false`). Aunque las 11 fuentes (incluido el padrón `malaga_population`, semanal con `604800` s) se cargan en el *catch-up* inicial, la CLI resulta útil para forzar una recarga puntual o depurar una fuente concreta.
 
 Compila el proyecto antes de ejecutar la CLI:
 
