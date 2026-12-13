@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -11,15 +12,16 @@ import { randomUUID } from 'node:crypto';
 import { OutboxAuditoriaService } from '../auditoria/services/outbox-auditoria.service.js';
 import type { ActorAuditoria } from '../auditoria/types/evento-auditoria.js';
 import type {
+  AddressModel,
+  CambioAsignacionModel,
   CambioEstadoModel,
   CambioPrioridadModel,
-  AddressModel,
   CategoryModel,
-  CambioAsignacionModel,
   IncidentModel as PrismaIncident,
   IncidentLocationModel as PrismaIncidentLocation,
 } from '../generated/prisma/models.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { normalizeCategoryName } from './category.js';
 import type {
   CambiarEstadoIncidenciaInput,
   CambiarPrioridadIncidenciaInput,
@@ -32,8 +34,8 @@ import type {
   PaginaIncidencias,
   ResumenIncidencia,
 } from './incident.js';
+import { GeocodificacionInversaService } from './services/geocodificacion-inversa.service.js';
 import type { UsuarioIncidencias } from './types/usuario-incidencias.js';
-import { normalizeCategoryName } from './category.js';
 
 const incluirAgregado = {
   location: { include: { address: true } },
@@ -51,6 +53,11 @@ export class IncidentsService {
 
   constructor(
     private readonly prisma: PrismaService,
+    @Inject(GeocodificacionInversaService)
+    private readonly geocodificador: Pick<
+      GeocodificacionInversaService,
+      'resolver'
+    >,
     private readonly auditoria: OutboxAuditoriaService,
   ) {}
 
@@ -110,6 +117,19 @@ export class IncidentsService {
       if (error instanceof BadRequestException) throw error;
       throw this.errorPersistencia('validar los catálogos de la incidencia');
     }
+    let address = input.address ?? null;
+    if (!address) {
+      try {
+        address = await this.geocodificador.resolver(
+          input.latitude,
+          input.longitude,
+        );
+      } catch {
+        this.logger.warn(
+          'No se pudo normalizar la dirección de una incidencia; se guardará solo la ubicación.',
+        );
+      }
+    }
     const id = randomUUID();
     const createdAt = new Date();
     const ubicacion =
@@ -134,14 +154,14 @@ export class IncidentsService {
     let creada: IncidenciaConAgregado;
     try {
       creada = await this.prisma.$transaction(async (tx) => {
-        const addressId = input.address
+        const addressId = address
           ? (
               await tx.address.upsert({
                 where: {
-                  street_zipCode_district: input.address,
+                  street_zipCode_district: address,
                 },
                 update: {},
-                create: input.address,
+                create: address,
               })
             ).id
           : null;

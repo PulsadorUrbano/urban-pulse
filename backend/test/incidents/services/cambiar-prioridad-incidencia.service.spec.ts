@@ -6,7 +6,9 @@ import {
 } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { IncidentsService } from '../../../src/incidents/incidents.service.js';
+import { GeocodificacionInversaService } from '../../../src/incidents/services/geocodificacion-inversa.service.js';
 import { PrismaService } from '../../../src/prisma/prisma.service.js';
+import { crearGeocodificadorInversoFalso } from './geocodificador-inverso.fake.js';
 import { crearPrismaIncidenciasFake } from './prisma-incidencias.fake.js';
 
 const propietario = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -18,6 +20,7 @@ describe('Asignación manual de prioridad', () => {
     const fake = crearPrismaIncidenciasFake();
     const servicioLocal = new IncidentsService(
       fake.prisma,
+      crearGeocodificadorInversoFalso(),
       new OutboxAuditoriaService(),
     );
     const creada = await servicioLocal.create(
@@ -70,6 +73,10 @@ describe('Asignación manual de prioridad', () => {
         IncidentsService,
         OutboxAuditoriaService,
         { provide: PrismaService, useValue: prisma.prisma },
+        {
+          provide: GeocodificacionInversaService,
+          useValue: crearGeocodificadorInversoFalso(),
+        },
       ],
     }).compile();
     servicio = modulo.get(IncidentsService);

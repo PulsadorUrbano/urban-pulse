@@ -1,6 +1,7 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { OutboxAuditoriaService } from '../../../src/auditoria/services/outbox-auditoria.service.js';
 import { IncidentsService } from '../../../src/incidents/incidents.service.js';
+import { crearGeocodificadorInversoFalso } from '../../incidents/services/geocodificador-inverso.fake.js';
 import { crearPrismaIncidenciasFake } from '../../incidents/services/prisma-incidencias.fake.js';
 
 const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -24,6 +25,7 @@ describe('Atomicidad observable con un doble que revierte la transacción', () =
     });
     const servicio = new IncidentsService(
       fake.prisma,
+      crearGeocodificadorInversoFalso(),
       new OutboxAuditoriaService(),
     );
     await expect(servicio.create(entrada, ciudadano)).rejects.toBeInstanceOf(
@@ -42,6 +44,7 @@ describe('Atomicidad observable con un doble que revierte la transacción', () =
       const fake = crearPrismaIncidenciasFake(opciones);
       const servicio = new IncidentsService(
         fake.prisma,
+        crearGeocodificadorInversoFalso(),
         new OutboxAuditoriaService(),
       );
       const creada = await servicio.create(entrada, ciudadano);
@@ -82,6 +85,7 @@ describe('Atomicidad observable con un doble que revierte la transacción', () =
     const fake = crearPrismaIncidenciasFake();
     const servicio = new IncidentsService(
       fake.prisma,
+      crearGeocodificadorInversoFalso(),
       new OutboxAuditoriaService(),
     );
     const creada = await servicio.create(entrada, ciudadano);
@@ -113,6 +117,7 @@ describe('Atomicidad observable con un doble que revierte la transacción', () =
     });
     const servicio = new IncidentsService(
       fake.prisma,
+      crearGeocodificadorInversoFalso(),
       new OutboxAuditoriaService(),
     );
     const creada = await servicio.create(entrada, ciudadano);
@@ -125,6 +130,7 @@ describe('Atomicidad observable con un doble que revierte la transacción', () =
     const fake = crearPrismaIncidenciasFake();
     const servicio = new IncidentsService(
       fake.prisma,
+      crearGeocodificadorInversoFalso(),
       new OutboxAuditoriaService(),
     );
     const creada = await servicio.create(entrada, ciudadano);
@@ -148,6 +154,7 @@ describe('Atomicidad observable con un doble que revierte la transacción', () =
     const fake = crearPrismaIncidenciasFake();
     const servicio = new IncidentsService(
       fake.prisma,
+      crearGeocodificadorInversoFalso(),
       new OutboxAuditoriaService(),
     );
     await expect(
