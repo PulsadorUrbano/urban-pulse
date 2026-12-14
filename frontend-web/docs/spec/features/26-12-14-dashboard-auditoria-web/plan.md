@@ -9,7 +9,7 @@
 - Herramientas: React 19, TypeScript estricto, Vite 8, Vitest 5, Tailwind 3 y lucide-react; npm y `package-lock.json`. Sin dependencias nuevas.
 - Especificación: [Contrato y criterios](./spec.md).
 - Rama: `feature/dashboard-auditoria-web`, creada desde `feature/consultas-auditoria` en `03b355f`.
-- Estado: spec/plan aprobados expresamente por Artina el 2026-12-14; implementación en curso.
+- Estado: spec/plan aprobados expresamente por Artina el 2026-12-14; implementado y verificado dentro del alcance #273.
 
 ## Restricciones generales
 
@@ -100,6 +100,26 @@ No se añaden mocks de auditoría en producción ni se modifica el lockfile. Las
 - Prueba nueva de indicadores previa al cambio: fallo esperado por módulo ausente.
 - Estadísticas independientes con filtros comunes, selector día/semana/mes, total/cinco acciones, gráfico SVG sin dependencias y tabla de intervalos con ceros.
 - `npm run typecheck` correcto; 8 pruebas de indicadores y hook correctas, incluyendo sumas inválidas, ceros, intervalos recortados y cambio de granularidad sin volver a consultar historial.
+- Lint correcto. Commit #277: `7921014`.
+
+### Evidencia #278
+
+- Comprobación automática posterior: 338 pruebas en 37 archivos, tipos/lint/build correctos. Después se añadió una regresión de navegación: sus 13 casos pasan; ejecución global final pendiente de registrar.
+- El bundle conserva el aviso previo de tamaño (542,07 kB frente a 512,07 kB iniciales); sin nuevas dependencias. Búsqueda en bundle sin secretos internos ni cuentas/contraseñas del verificador.
+- Añadidos timeout que cubre lectura del cuerpo, cancelación, cambio de sesión entre pestañas y protección contra restauración tardía. Las dos regresiones de restauración reprodujeron fallos antes de corregir auth.service; después pasan. También se conserva la vista explícita de URL al reautenticar.
+- Asistente: `npm run verify:auditoria-web` bloqueado por acceso denegado al pipe Docker; `node --check scripts/entorno-auditoria.mjs` correcto.
+- Primer intento de Artina (`urbanpulse-web-audit-52f783f086bd`): migraciones completas, arranque incompleto. El verificador generaba secreto interno hexadecimal en vez de base64url; corregido solo en script de prueba y configuración contrastada con el módulo real. Volúmenes conservados. No se cuenta como éxito.
+- Segundo intento de Artina (`urbanpulse-web-audit-1a3cf5434179`): 14 migraciones principales y 1 de auditoría aplicadas, generación/compilación, SQL desde host, cuentas y 32 eventos v1, HTTP público con ocho roles, cursor 20+12 sin repetidos, detalle truncado, indicadores, cambios de rol/inactividad con JWT vigente y caída/recuperación correctos. Web real en puerto dinámico 49724.
+- Asistente en Chrome conectado a ese entorno real: login auditor; rango inicial 2026-11-15 a 2026-12-14 UTC; historial 20 y siguiente 12; filtros de servicio con seis eventos y total seis; acción prioritaria seis y otras cuatro en cero; semanas con intervalos UTC recortados y ceros; UUID inválido con foco en campo; detalle truncado, texto HTML literal y par sin cambio; Tab/Escape y retorno al disparador.
+- Revisión visual real en escritorio y viewport 375×812, claro/oscuro: sin desbordamiento horizontal; modal móvil con identificadores y motivo legibles. Indicadores situados antes del historial para que el resumen no quede detrás de 20 eventos.
+- Artina ejecutó `parar`/`recuperar`; el asistente comprobó en la UI 503 en ambos recursos sin datos anteriores/ceros y recuperación mediante Reintentar. Filtro de UUID sin eventos: vacío real, cinco acciones y total cero.
+- Artina ejecutó `sin-permiso auditor`; el asistente verificó bloqueo, retirada de historial/indicadores y reautenticación; con nuevo rol analyst el enlace directo queda denegado. Cambio a admin reinicia contexto y admite acceso.
+- Artina ejecutó `inactivo admin`; el asistente verificó retorno a login con mensaje de sesión inválida y sin datos anteriores.
+- Artina ejecutó `restaurar admin` y `sesion-corta`; el asistente inició sesión admin con un JWT nuevo de 10 segundos y confirmó el cierre con mensaje de reautenticación al actualizar después de caducar, sin eventos ni indicadores anteriores. La primera actualización se hizo antes de caducar y conservó la sesión válidamente; una posterior acreditó la expiración.
+- Artina ejecutó `salir`: ambos contenedores y la red del proyecto `urbanpulse-web-audit-1a3cf5434179` retirados; volúmenes conservados. Navegador de revisión cerrado y servidor Vite inicial del asistente detenido.
+- Comprobaciones finales del asistente: 339 pruebas en 37 archivos, typecheck, lint y build correctos. Bundle JS 542,14 kB (156,33 kB gzip), con el aviso de 500 kB ya presente en la línea base. Diff y enlaces verificados al cerrar.
+- Aviso envFile de Vite sustituido por envDir:false según tipos instalados, sin cambiar el proxy ni la API aislados; este ajuste de configuración se valida estáticamente y no implica repetir la comprobación HTTP ya completada.
+- Reconsulta nueva en GitHub: #296 y #297 siguen abiertas; #297 conserva `03b355f`. Nuevo intento de fetch bloqueado por DNS. No se actualizó dev local ni se incorporaron commits remotos supuestos.
 
 ### Línea base ejecutada en este chat, antes de implementación
 
@@ -120,12 +140,12 @@ Comandos desde frontend-web el 2026-12-14; no son los resultados históricos de 
 
 **Criterios cubiertos:** 1, 2, 7 y 9.
 
-- [ ] Definir y ejecutar antes del cambio pruebas de auditor en login/restauración, permisos por rol y acceso directo; registrar fallo esperado si el caso nuevo no existe.
-- [ ] Incorporar auditor sin modificar permisos administrativos; sesión mock rechazada en auditoría.
-- [ ] Implementar `?vista=auditoria`, atrás/adelante, entrada inicial auditor y acceso admin desde cabecera. Evitar montar listado/catálogo/mapa para auditor.
-- [ ] Añadir tipos, validación de respuestas y tres consultas con no-store, JWT existente, timeout y cancelación; sin secrets/fallback.
-- [ ] Probar peticiones, datos mal formados y errores 400/401/403/404/503, red y timeout. 401/403 deben invalidar y limpiar toda auditoría desde esta base.
-- [ ] Revisar diff/documentos y commit `feat: añadir acceso y cliente de auditoría web (#274)`.
+- [x] Definir y ejecutar antes del cambio pruebas de auditor en login/restauración, permisos por rol y acceso directo; registrar fallo esperado si el caso nuevo no existe.
+- [x] Incorporar auditor sin modificar permisos administrativos; sesión mock rechazada en auditoría.
+- [x] Implementar `?vista=auditoria`, atrás/adelante, entrada inicial auditor y acceso admin desde cabecera. Evitar montar listado/catálogo/mapa para auditor.
+- [x] Añadir tipos, validación de respuestas y tres consultas con no-store, JWT existente, timeout y cancelación; sin secrets/fallback.
+- [x] Probar peticiones, datos mal formados y errores 400/401/403/404/503, red y timeout. 401/403 deben invalidar y limpiar toda auditoría desde esta base.
+- [x] Revisar diff/documentos y commit `feat: añadir acceso y cliente de auditoría web (#274)`.
 
 ## Tarea 2: historial, filtros y paginación (#275)
 
@@ -135,12 +155,12 @@ Comandos desde frontend-web el 2026-12-14; no son los resultados históricos de 
 
 **Criterios cubiertos:** 3, 4 y 8.
 
-- [ ] Definir/ejecutar casos de UUID, tipo/ID de actor, fechas reales UTC, 30 días iniciales y 366/367 días, vacíos y parámetros únicos.
-- [ ] Implementar aplicar/limpiar con rango común; no consultar mientras se escribe. Cambiar tipo de actor limpia ID incompatible.
-- [ ] Renderizar resúmenes con etiquetas de acción, actor y fechas UTC, sin enriquecer entidades.
-- [ ] Implementar siguiente/inicio, cambio de límite y actualización desde primera página; sin offset, números de página ni historial de páginas retenido.
-- [ ] Cancelar/ignorar respuestas antiguas y cerrar detalle al cambiar filtros. Verificar carreras entre páginas, filtros y actualización.
-- [ ] Ejecutar pruebas pertinentes, revisar diff/plan y commit `feat: consultar historial de auditoría con filtros y cursor (#275)`.
+- [x] Definir/ejecutar casos de UUID, tipo/ID de actor, fechas reales UTC, 30 días iniciales y 366/367 días, vacíos y parámetros únicos.
+- [x] Implementar aplicar/limpiar con rango común; no consultar mientras se escribe. Cambiar tipo de actor limpia ID incompatible.
+- [x] Renderizar resúmenes con etiquetas de acción, actor y fechas UTC, sin enriquecer entidades.
+- [x] Implementar siguiente/inicio, cambio de límite y actualización desde primera página; sin offset, números de página ni historial de páginas retenido.
+- [x] Cancelar/ignorar respuestas antiguas y cerrar detalle al cambiar filtros. Verificar carreras entre páginas, filtros y actualización.
+- [x] Ejecutar pruebas pertinentes, revisar diff/plan y commit `feat: consultar historial de auditoría con filtros y cursor (#275)`.
 
 ## Tarea 3: detalle del evento (#276)
 
@@ -150,11 +170,11 @@ Comandos desde frontend-web el 2026-12-14; no son los resultados históricos de 
 
 **Criterios cubiertos:** 5 y 7.
 
-- [ ] Definir/ejecutar casos previos de null, ausencia de campo opcional, listas vacías/no vacías, pares iguales y motivo truncado/texto con etiquetas.
-- [ ] Renderizar todos los campos originales, distinguir correlación histórica de correlación del error y representar cambios con antes/después.
-- [ ] Reutilizar useDialogDismiss con foco, Tab, Escape y cierre; conservar posición del historial y devolver foco al disparador.
-- [ ] Añadir carga/error/reintento/404 y descartar respuestas de evento anterior o modal cerrado.
-- [ ] Ejecutar pruebas pertinentes, revisar diff/plan y commit `feat: mostrar el detalle de eventos de auditoría (#276)`.
+- [x] Definir/ejecutar casos previos de null, ausencia de campo opcional, listas vacías/no vacías, pares iguales y motivo truncado/texto con etiquetas.
+- [x] Renderizar todos los campos originales, distinguir correlación histórica de correlación del error y representar cambios con antes/después.
+- [x] Reutilizar useDialogDismiss con foco, Tab, Escape y cierre; conservar posición del historial y devolver foco al disparador.
+- [x] Añadir carga/error/reintento/404 y descartar respuestas de evento anterior o modal cerrado.
+- [x] Ejecutar pruebas pertinentes, revisar diff/plan y commit `feat: mostrar el detalle de eventos de auditoría (#276)`.
 
 ## Tarea 4: indicadores y evolución (#277)
 
@@ -164,11 +184,11 @@ Comandos desde frontend-web el 2026-12-14; no son los resultados históricos de 
 
 **Criterios cubiertos:** 3, 6, 8 y 9.
 
-- [ ] Definir/ejecutar casos previos de cinco acciones, ceros, período vacío, intervalos recortados y sumas incoherentes.
-- [ ] Mostrar total, cinco contadores, selector día/semana/mes y serie SVG con tabla accesible; sin librería nueva ni estilos fuera de tokens.
-- [ ] Cargar estadísticas independientemente del listado con los mismos filtros. Cambiar granularidad no avanza ni reinicia el listado.
-- [ ] Distinguir error/carga/vacío de cada recurso y eliminar indicadores antiguos al cambiar filtros.
-- [ ] Ejecutar pruebas pertinentes, revisar diff/plan y commit `feat: incorporar indicadores al dashboard de auditoría (#277)`.
+- [x] Definir/ejecutar casos previos de cinco acciones, ceros, período vacío, intervalos recortados y sumas incoherentes.
+- [x] Mostrar total, cinco contadores, selector día/semana/mes y serie SVG con tabla accesible; sin librería nueva ni estilos fuera de tokens.
+- [x] Cargar estadísticas independientemente del listado con los mismos filtros. Cambiar granularidad no avanza ni reinicia el listado.
+- [x] Distinguir error/carga/vacío de cada recurso y eliminar indicadores antiguos al cambiar filtros.
+- [x] Ejecutar pruebas pertinentes, revisar diff/plan y commit `feat: incorporar indicadores al dashboard de auditoría (#277)`.
 
 ## Tarea 5: estados, seguridad de sesión y verificación (#278)
 
@@ -178,16 +198,16 @@ Comandos desde frontend-web el 2026-12-14; no son los resultados históricos de 
 
 **Criterios cubiertos:** 1–10, con foco en 7–10.
 
-- [ ] Definir/ejecutar regresiones de 401/403 durante varias consultas pendientes, logout/cambio de identidad/rol/token y respuesta tardía posterior al desmontaje.
-- [ ] Completar carga inicial/actualización/vacío/error/reintento y aviso de consistencia/cobertura; no conservar datos previos al refrescar ni durante fallos.
-- [ ] Revisar que no se almacenan ni registran respuestas, motivos o cursores; comprobar no-store y ausencia de secretos en bundle.
-- [ ] Preparar entorno único desde frontend-web con PostGIS/audit-db, migraciones existentes, JWT real, cuentas por rol y eventos v1 de prueba. Backend/audit-service se usan sin editar sus archivos ni verificadores. Reconsultar puertos tras reinicios.
-- [ ] Comprobar UI real para admin/auditor y denegación de otros roles, filtros, cursor y detalle/estadísticas; expiración y cambios de rol/inactividad en la base aislada.
-- [ ] Parar/recuperar audit-service aislado, reintentar y actualizar; logout/cambio de cuenta sin datos anteriores. No ejecutar el recorrido outbox/broker de #279.
-- [ ] Comprobar visualmente escritorio y 375 px, claro/oscuro, tablas, foco/Tab/Escape y retorno al historial; registrar dimensiones y observaciones.
-- [ ] Si Docker/TCP están bloqueados, dar comandos exactos a Artina cuando el verificador esté listo y conservar ejecución real como pendiente hasta recibir salida. No presentar unitarias como conexión real.
-- [ ] Ejecutar checks finales, revisar diff/enlaces y actualizar README/plan/nota con evidencias y procedencia.
-- [ ] Commit `test: completar estados y verificar el dashboard de auditoría (#278)`.
+- [x] Definir/ejecutar regresiones de 401/403 durante varias consultas pendientes, logout/cambio de identidad/rol/token y respuesta tardía posterior al desmontaje.
+- [x] Completar carga inicial/actualización/vacío/error/reintento y aviso de consistencia/cobertura; no conservar datos previos al refrescar ni durante fallos.
+- [x] Revisar que no se almacenan ni registran respuestas, motivos o cursores; comprobar no-store y ausencia de secretos en bundle.
+- [x] Preparar entorno único desde frontend-web con PostGIS/audit-db, migraciones existentes, JWT real, cuentas por rol y eventos v1 de prueba. Backend/audit-service se usan sin editar sus archivos ni verificadores. Reconsultar puertos tras reinicios.
+- [x] Comprobar UI real para admin/auditor y denegación de otros roles, filtros, cursor y detalle/estadísticas; expiración y cambios de rol/inactividad en la base aislada. Roles denegados exhaustivos en HTTP/unitarias y analyst en la UI.
+- [x] Parar/recuperar audit-service aislado, reintentar y actualizar; logout/cambio de cuenta sin datos anteriores. No ejecutar el recorrido outbox/broker de #279.
+- [x] Comprobar visualmente escritorio y 375 px, claro/oscuro, tablas, foco/Tab/Escape y retorno al historial; registrar dimensiones y observaciones.
+- [x] Si Docker/TCP están bloqueados, dar comandos exactos a Artina cuando el verificador esté listo y conservar ejecución real como pendiente hasta recibir salida. No presentar unitarias como conexión real.
+- [x] Ejecutar checks finales, revisar diff/enlaces y actualizar README/plan/nota con evidencias y procedencia.
+- [x] Commit de cierre `test: completar estados y verificar el dashboard de auditoría (#278)`, incluyendo esta evidencia y la documentación revisada.
 
 ## Comprobaciones finales
 
@@ -195,33 +215,33 @@ Ejecutar desde frontend-web después de implementar; línea base anterior no sus
 
 | Comprobación | Comando o procedimiento | Resultado real |
 | --- | --- | --- |
-| Tests | `npm run test` | Pendiente |
-| Typecheck | `npm run typecheck` (`tsc --noEmit`) | Pendiente |
-| Lint | `npm run lint` | Pendiente |
-| Build | `npm run build` | Pendiente |
-| Diff, desde raíz | `git diff --check` | Pendiente al cierre |
-| Navegador | Escritorio/móvil, claro/oscuro y teclado | Pendiente |
-| Conexión real | Entorno aislado descrito en tarea 5 | Pendiente; Docker no disponible en comprobación inicial |
+| Tests | `npm run test` | 339 correctas en 37 archivos |
+| Typecheck | `npm run typecheck` (`tsc --noEmit`) | Correcto, salida 0 |
+| Lint | `npm run lint` | Correcto, salida 0 |
+| Build | `npm run build` | Correcto; aviso de chunk ya presente, tamaño final 542,14 kB |
+| Diff, desde raíz | `git diff --check` y `git diff --cached --check` | Correctos al cierre |
+| Navegador | Escritorio/móvil 375×812, claro/oscuro y teclado | Asistente sobre UI real; correcto según evidencias anteriores |
+| Conexión real | Entorno aislado descrito en tarea 5 | Ejecución Artina y revisión UI del asistente; correctas, entorno cerrado conservando volúmenes |
 
-- [ ] Asociar cada criterio a evidencia real; distinguir asistente, Artina y antecedentes.
-- [ ] Revisar tipos, enlaces, ausencia de marcadores y cambios limitados a frontend-web.
-- [ ] Revalidar PRs #296/#297 y referencias remotas; conservar dependencia hasta su integración. No modificar dev local con referencias sin actualizar.
-- [ ] Entregar comandos de push y PR hacia dev, título y descripción detallada con cierres #273–#278, orden de integración y limitaciones. No ejecutarlos.
+- [x] Asociar cada criterio a evidencia real; distinguir asistente, Artina y antecedentes.
+- [x] Revisar tipos, enlaces, ausencia de marcadores y cambios limitados a frontend-web.
+- [x] Revalidar PRs #296/#297 y referencias remotas; conservar dependencia hasta su integración. Fetch continúa bloqueado; no modificar dev local con referencias sin actualizar.
+- [x] Preparar comandos de push y PR hacia dev, título y descripción detallada con cierres #273–#278, orden de integración y limitaciones. No ejecutarlos; se entregan a Artina al cierre.
 
 ## Confirmación de implementación
 
-- Estado final: pendiente de implementación; propuesta de spec y plan preparada para revisar.
+- Estado final: implementado y verificado dentro del alcance #273.
 - Fecha de revisión: 2026-12-14.
-- Resultado entregado: documentos y rama local; ningún cambio de código funcional ni commit nuevo.
+- Resultado entregado: dashboard conectado con acceso, historial, detalle e indicadores, estados/cancelación/aislamiento de sesión, verificador aislado y documentación. Cinco unidades de commit; sin push ni PR abierta por el asistente.
 
 | Criterio de aceptación | Evidencia concreta | Resultado |
 | --- | --- | --- |
-| 1–2: acceso y cliente | Tarea 1 | Pendiente |
-| 3–4: filtros y cursores | Tarea 2 | Pendiente |
-| 5: detalle | Tarea 3 | Pendiente |
-| 6: indicadores | Tarea 4 | Pendiente |
-| 7–10: estados, accesibilidad y comprobación real | Tarea 5 | Pendiente |
+| 1–2: acceso y cliente | auth.service, auditoria.service, app-navigation y HTTP real de ocho roles | Cumplido |
+| 3–4: filtros y cursores | filtros-auditoria y hook; UI de filtros/cursor y HTTP real 20+12 | Cumplido |
+| 5: detalle | formato/detalle/diálogo y hook; UI real truncado/texto literal/Tab/Escape/retorno | Cumplido |
+| 6: indicadores | guard y componente; UI real total32, filtro servicio6, cinco acciones/ceros y semanas | Cumplido |
+| 7–10: estados, accesibilidad y comprobación real | 339 unitarias, revisión móvil/temas y secuencia UI real 503/reintento/403/inactividad/expiración/logout/cambio de cuenta | Cumplido |
 
-- Comprobaciones: línea base de 285 pruebas, tipos, lint y build correcta; ejecución final pendiente.
+- Comprobaciones: línea base 285 pruebas; cierre 339 pruebas, tipos/lint/build, diff y enlaces correctos. Integración y visual reales nuevas, con procedencia detallada arriba.
 - Decisiones y desviaciones: carpeta con fecha `YY-MM-DD` por petición, aunque plantillas históricas usen DD-MM-YY; programación nueva en español y auditoría sin fallback por requisitos explícitos. Dependencia desde #297 mientras sigue abierta.
-- Limitaciones y pendientes: visto bueno previo requerido por Artina; fetch bloqueado por DNS y Docker sin pipe disponible. Ninguna comprobación de conexión real o visual ejecutada todavía. No se acreditan carga, cloud ni #279.
+- Limitaciones y pendientes: fetch bloqueado por DNS y Docker denegado al asistente (ejecución conectada realizada por Artina); permanecen dependencias #296/#297 abiertas. No se acreditan carga, cloud ni #279. Aviso de bundle documentado, sin debilitar comprobaciones. Sin backlog funcional pendiente de #273.

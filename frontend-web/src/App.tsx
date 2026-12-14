@@ -51,7 +51,7 @@ function App() {
     auth.logout();
     handleBack();
     setHasEnteredDemo(false);
-    setVistaAuditoria(false);
+    setVistaAuditoria(new URLSearchParams(window.location.search).get('vista') === 'auditoria');
     setLogoutNotification('Sesión cerrada y token eliminado del navegador.');
   };
 

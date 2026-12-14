@@ -18,6 +18,7 @@ import { SESSION_STORAGE_KEY, saveSession } from '../../services/session-storage
 import { decodeToken, getTokenExpirationDate, isTokenExpired } from '../../services/token.service';
 import type { CurrentSession } from '../../types/auth';
 import type { BackendPublicUserDto } from '../../types/user';
+import { deferred } from '../hooks/hook-harness';
 
 // Almacenamiento en memoria para localStorage y sessionStorage
 function createMemoryStorage() {
@@ -97,6 +98,27 @@ describe('auth.service (frontend-web)', () => {
   });
 
   describe('token', () => {
+    it('una restauración tardía no vuelve a guardar una sesión cerrada', async () => {
+      saveSession(backendSession(backendJwt()));
+      const pendiente = deferred<Response>();
+      vi.stubGlobal('fetch', vi.fn().mockReturnValue(pendiente.promise));
+      const restauracion = restoreSession();
+      logout();
+      pendiente.resolve(jsonResponse(200, adminDto));
+      expect(await restauracion).toBeNull();
+      expect(getCurrentSession()).toBeNull();
+    });
+    it('el rechazo tardío de la cuenta anterior no elimina la sesión de otra cuenta', async () => {
+      saveSession(backendSession(backendJwt()));
+      const pendiente = deferred<Response>();
+      vi.stubGlobal('fetch', vi.fn().mockReturnValue(pendiente.promise));
+      const restauracion = restoreSession();
+      const nueva = backendSession(backendJwt({ username: 'otra-cuenta' }));
+      saveSession(nueva);
+      pendiente.resolve(jsonResponse(401));
+      expect((await restauracion)?.token.accessToken).toBe(nueva.token.accessToken);
+      expect(getCurrentSession()?.token.accessToken).toBe(nueva.token.accessToken);
+    });
     it('inicia y restaura una sesión auditor con su JWT real', async () => {
       const token = backendJwt({ role: 'auditor' });
       const dto = { ...adminDto, role: 'auditor' };

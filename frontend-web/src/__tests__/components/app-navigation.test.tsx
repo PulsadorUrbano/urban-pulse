@@ -113,6 +113,15 @@ it('admin admite enlace directo; una sesión mock no lo admite', () => {
   expect(mocks.audit).not.toHaveBeenCalled();
 });
 
+it('reautenticar conserva la vista solicitada en URL y deniega la nueva identidad sin montar incidencias', () => {
+  Object.assign(window.location, { search: '?vista=auditoria' });
+  render(); mocks.audit.mock.calls.at(-1)?.[0].onLogout();
+  mocks.auth.mockReturnValue({ user: null, token: null }); render();
+  mocks.auth.mockReturnValue({ user: { ...user, role: 'analyst' }, token: { accessToken: 'otro-jwt' } });
+  mocks.audit.mockClear(); render();
+  expect(mocks.audit).not.toHaveBeenCalled(); expect(mocks.list).not.toHaveBeenCalled();
+});
+
 it('cambiar de cuenta cambia la identidad del panel para reiniciar su contexto', () => {
   const previous = findPanelKey(render());
   mocks.auth.mockReturnValue({ user: { ...user, id: 'otro-operador' }, token: { accessToken: 'otro-token' } });

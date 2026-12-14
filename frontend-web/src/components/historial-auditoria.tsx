@@ -1,4 +1,4 @@
-import { ETIQUETAS_ACCION, CONTROL_AUDITORIA } from '../constants/auditoria';
+import { ETIQUETAS_ACCION, ETIQUETAS_ROL, CONTROL_AUDITORIA } from '../constants/auditoria';
 import { BTN_SECONDARY_CLASS, PANEL_CLASS } from '../constants/incident-styles';
 import type { ResumenAuditoria } from '../types/auditoria';
 import type { useDashboardAuditoria } from '../hooks/use-dashboard-auditoria';
@@ -31,7 +31,7 @@ export function HistorialAuditoria({ estado, alAbrir }: {
             </div>
             <p className="break-all">Incidencia: <span className="font-mono">{evento.incidentId}</span> · Versión {evento.incidentVersion}</p>
             <p className="break-all">{evento.actor.type === 'user' ? 'Usuario' : 'Servicio'}: {evento.actor.id}
-              {evento.actor.type === 'user' && ` · Rol histórico: ${evento.actor.role}`}</p>
+              {evento.actor.type === 'user' && ` · Rol histórico: ${ETIQUETAS_ROL[evento.actor.role]}`}</p>
             <p>Operación (UTC): <time dateTime={evento.occurredAt}>{evento.occurredAt}</time></p>
             <p className="text-zinc-600 dark:text-zinc-400">Primera recepción (UTC): <time dateTime={evento.receivedAt}>{evento.receivedAt}</time></p>
           </li>)}

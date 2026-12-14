@@ -11,6 +11,7 @@ import {
 } from '../services/auth.service';
 import type { CurrentSession, TokenVerification } from '../types/auth';
 import type { LoginUserInput } from '../types/user';
+import { SESSION_STORAGE_KEY } from '../services/session-storage.service';
 
 // Cuentas de prueba del personal municipal (la de ciudadanía no tiene acceso a la web).
 // Solo en desarrollo: el build de producción no incluye los usuarios simulados.
@@ -33,6 +34,14 @@ export function useAuth() {
   // Revalida la sesión guardada contra el backend al montar.
   useEffect(() => {
     let active = true;
+    const sincronizar = (event: StorageEvent) => {
+      if (event.key !== SESSION_STORAGE_KEY && event.key !== null) return;
+      active = false;
+      setSession(getCurrentSession());
+      setIsRestoringSession(false);
+      setValidationResult(null);
+    };
+    window.addEventListener('storage', sincronizar);
     restoreSession()
       .then((restored) => {
         if (active) setSession(restored);
@@ -42,6 +51,7 @@ export function useAuth() {
       });
     return () => {
       active = false;
+      window.removeEventListener('storage', sincronizar);
     };
   }, []);
 

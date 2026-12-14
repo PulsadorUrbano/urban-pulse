@@ -4,8 +4,9 @@ import { consultarEventos, consultarDetalle, consultarIndicadores, ErrorAuditori
 import { canUseWebPanel } from '../../services/auth.service';
 import { isUserRole } from '../../services/token.service';
 import { isAdministrativeRole, puedeConsultarAuditoria } from '../../types/user';
+import { flushPromises } from '../hooks/hook-harness';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it('reconoce al auditor como lector independiente de administración y analyst', () => {
   expect(isUserRole('auditor')).toBe(true);
@@ -50,4 +51,27 @@ it('no envía limit o cursor al consultar indicadores y rechaza sumas incoherent
     .rejects.toThrow();
   expect(fetch.mock.calls[0][0]).toBe('/api/audit/statistics?from=2026-12-01&to=2026-12-14&granularity=week');
   expect(new ErrorAuditoria(403).message).toContain('permiso');
+});
+
+it('el timeout cubre también un cuerpo que no termina de llegar', async () => {
+  const plazo = new AbortController();
+  vi.spyOn(AbortSignal, 'timeout').mockReturnValue(plazo.signal);
+  vi.stubGlobal('fetch', vi.fn((_url, opciones: RequestInit) => {
+    const respuesta = Response.json({});
+    vi.spyOn(respuesta, 'json').mockImplementation(() => new Promise((_resolve, reject) => {
+      opciones.signal?.addEventListener('abort', () => reject(new Error('lectura interrumpida')), { once: true });
+    }));
+    return Promise.resolve(respuesta);
+  }));
+  const consulta = consultarEventos('jwt', {}, 20);
+  await flushPromises(); plazo.abort();
+  await expect(consulta).rejects.toMatchObject({ estado: 503, codigo: 'AUDIT_UNAVAILABLE' });
+});
+
+it('la cancelación del llamador se conserva y no persiste eventos ni motivos en el navegador', async () => {
+  const guardar = vi.fn();
+  vi.stubGlobal('localStorage', { setItem: guardar }); vi.stubGlobal('sessionStorage', { setItem: guardar });
+  const cancelacion = new AbortController(); cancelacion.abort();
+  await expect(consultarEventos('jwt', {}, 20, undefined, cancelacion.signal)).rejects.toMatchObject({ name: 'AbortError' });
+  expect(guardar).not.toHaveBeenCalled();
 });

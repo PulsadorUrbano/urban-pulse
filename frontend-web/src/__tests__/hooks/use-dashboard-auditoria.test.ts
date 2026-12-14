@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useDashboardAuditoria } from '../../hooks/use-dashboard-auditoria';
 import { ErrorAuditoria } from '../../services/auditoria.service';
 import type { ListadoAuditoria } from '../../types/auditoria';
+import { INDICADORES } from '../fixtures/auditoria';
 import { createHookHarness, deferred, flushPromises } from './hook-harness';
 
 const dobles = vi.hoisted(() => ({ estado: vi.fn(), efecto: vi.fn(), ref: vi.fn(), callback: vi.fn(), consulta: vi.fn(), indicadores: vi.fn() }));
@@ -72,4 +73,37 @@ it('una petición pendiente desmontada no recupera datos de la sesión anterior'
   arnes.unmount();
   expect(dobles.consulta.mock.calls[0][4].aborted).toBe(true);
   pendiente.resolve(vacio); await flushPromises();
+});
+
+it('un 403 de indicadores elimina también el historial y descarta su respuesta pendiente', async () => {
+  const pendiente = deferred<ListadoAuditoria>();
+  dobles.consulta.mockReturnValue(pendiente.promise);
+  dobles.indicadores.mockRejectedValueOnce(new ErrorAuditoria(403));
+  const render = () => arnes.render(() => useDashboardAuditoria('jwt', vi.fn()));
+  render(); await flushPromises();
+  pendiente.resolve(vacio); await flushPromises();
+  const vista = render();
+  expect(vista.prohibido).toBe(true); expect(vista.listado).toBeNull(); expect(vista.indicadores).toBeNull();
+});
+
+it('no mezcla indicadores anteriores al cambiar filtros o token', async () => {
+  dobles.indicadores.mockResolvedValueOnce(INDICADORES);
+  const expirar = vi.fn();
+  const render = (token = 'jwt') => arnes.render(() => useDashboardAuditoria(token, expirar));
+  render(); await flushPromises();
+  expect(render().indicadores?.datos).toEqual(INDICADORES);
+  render().aplicar({ from: '2026-01-01', to: '2026-01-31' });
+  expect(render().indicadores).toBeNull();
+  expect(render('otra-sesion').listado).toBeNull();
+});
+
+it('503 es error, el reintento retira el resultado anterior y puede recuperar un vacío real', async () => {
+  dobles.consulta.mockRejectedValueOnce(new ErrorAuditoria(503)).mockResolvedValueOnce({ ...vacio, nextCursor: null });
+  const render = () => arnes.render(() => useDashboardAuditoria('jwt', vi.fn()));
+  render(); await flushPromises();
+  expect(render().listado?.error).toMatchObject({ estado: 503 });
+  render().actualizar(); expect(render().listado).toBeNull();
+  await flushPromises();
+  expect(render().listado?.datos?.items).toEqual([]);
+  expect(render().listado?.error).toBeUndefined();
 });

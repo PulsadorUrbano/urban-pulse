@@ -6,7 +6,7 @@
 
 - Rama: `feature/dashboard-auditoria-web`.
 - Última actualización: 2026-12-14.
-- Estado: aprobado expresamente por Artina el 2026-12-14; implementación en curso.
+- Estado: aprobado expresamente por Artina el 2026-12-14; implementado y verificado según las evidencias del plan.
 - Plan: [Plan de implementación](./plan.md).
 - Referencias: [#273](https://github.com/PulsadorUrbano/urban-pulse/issues/273), subissues #274–#278, [diseño](../../../../../docs/disenyo/disenyo.md), [ADR 0011](../../../../../docs/adr/0011-microservicio-auditoria.md), [contratos](../../../../../docs/auditoria/contratos.md).
 

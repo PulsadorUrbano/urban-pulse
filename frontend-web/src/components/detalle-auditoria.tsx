@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 
-import { ETIQUETAS_ACCION } from '../constants/auditoria';
+import { ETIQUETAS_ACCION, ETIQUETAS_ROL } from '../constants/auditoria';
 import { BTN_SECONDARY_CLASS, FLOATING_PANEL_CLASS } from '../constants/incident-styles';
 import { useDetalleAuditoria } from '../hooks/use-detalle-auditoria';
 import { useDialogDismiss } from '../hooks/use-dialog-dismiss';
@@ -20,7 +20,7 @@ export function ContenidoEventoAuditoria({ evento }: { evento: EventoAuditoria }
     ['Evento', evento.eventId], ['Incidencia', evento.incidentId], ['Versión de esquema', evento.schemaVersion],
     ['Versión de incidencia', evento.incidentVersion], ['Acción', ETIQUETAS_ACCION[evento.action]],
     ['Tipo de actor', evento.actor.type === 'user' ? 'Usuario' : 'Servicio'], ['Identidad del actor', evento.actor.id],
-    ['Rol histórico', evento.actor.type === 'user' ? evento.actor.role : 'No incluido (actor de servicio)'],
+    ['Rol histórico', evento.actor.type === 'user' ? ETIQUETAS_ROL[evento.actor.role] : 'No incluido (actor de servicio)'],
     ['Operación (UTC)', evento.occurredAt], ['Primera recepción (UTC)', evento.receivedAt],
     ['Correlación histórica', evento.correlationId],
   ];
