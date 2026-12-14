@@ -77,8 +77,15 @@ No se añaden mocks de auditoría en producción ni se modifica el lockfile. Las
 ### Evidencia #274
 
 - Prueba nueva del cliente ejecutada antes del cambio: falla porque el módulo aún no existe.
-- Tras crear cliente, validadores, rol y navegación: `npm run typecheck` correcto; pruebas de cliente y navegación: 21 correctas. Comprobación de login/restauración auditor añadida posteriormente y pendiente de su ejecución siguiente.
+- Tras crear cliente, validadores, rol y navegación: `npm run typecheck` correcto; pruebas de cliente y navegación: 21 correctas. Autenticación: 30 pruebas correctas incluyendo login/restauración auditor (se corrigió un doble que reutilizaba una Response consumida).
 - Navegación sin montar incidencias para auditor y acceso directo denegado por cada rol no admitido.
+- Commit #274: `ca5c4b2`.
+
+### Evidencia #275
+
+- Prueba nueva de filtros antes de implementar: fallo esperado por módulo ausente.
+- Implementados formulario UTC, rango 30 días/366 máximo, serialización, historial y cursor siguiente/inicio, cancelación y descarte por clave de consulta, invalidación 401/403 y confirmación de logout.
+- `npm run typecheck` y `npm run lint` correctos. 12 pruebas nuevas de filtros y hook correctas: incluyen respuesta fuera de orden, reinicio de cursor, bloqueo por autorización y cancelación al desmontar.
 
 ### Línea base ejecutada en este chat, antes de implementación
 

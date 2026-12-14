@@ -1,5 +1,12 @@
+import { useState } from 'react';
+
+import { BTN_SECONDARY_CLASS } from '../constants/incident-styles';
+import { useDashboardAuditoria } from '../hooks/use-dashboard-auditoria';
 import type { BackendUser } from '../types/user';
 import { AppHeader } from './app-header';
+import { FiltrosAuditoriaFormulario } from './filtros-auditoria';
+import { HistorialAuditoria } from './historial-auditoria';
+import { LogoutModal } from './logout-modal';
 
 export interface DashboardAuditoriaProps {
   user: BackendUser;
@@ -10,10 +17,32 @@ export interface DashboardAuditoriaProps {
   onBack: () => void;
   onSessionExpired: () => void;
 }
-export function DashboardAuditoria({ user, isDarkMode, onToggleTheme, onLogout, onBack }: DashboardAuditoriaProps) {
+export function DashboardAuditoria({ user, token, isDarkMode, onToggleTheme, onLogout, onBack, onSessionExpired }: DashboardAuditoriaProps) {
+  const estado = useDashboardAuditoria(token, onSessionExpired);
+  const [cerrando, fijarCerrando] = useState(false);
   return <>
-    <AppHeader user={user} isDarkMode={isDarkMode} onToggleTheme={onToggleTheme} onRequestLogout={onLogout}
-      extraActions={user.role === 'admin' && <button type="button" onClick={onBack}>Incidencias</button>} />
-    <main className="mx-auto max-w-[1440px] px-4 py-5"><h1 className="text-xl font-bold">Auditoría</h1></main>
+    <AppHeader user={user} isDarkMode={isDarkMode} onToggleTheme={onToggleTheme} onRequestLogout={() => fijarCerrando(true)}
+      extraActions={user.role === 'admin' && !estado.prohibido
+        && <button type="button" className="text-xs text-blue-700 dark:text-blue-400" onClick={onBack}>Incidencias</button>} />
+    <main className="mx-auto max-w-[1440px] space-y-4 px-4 py-5">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-xl font-bold">Auditoría</h1>
+        {!estado.prohibido && <button type="button" onClick={estado.actualizar}
+          className={`${BTN_SECONDARY_CLASS} h-9 px-3 text-sm`}>Actualizar desde el inicio</button>}
+      </div>
+      {estado.prohibido ? <div role="alert"><p>Ya no tienes permiso para consultar auditoría. Los datos se han descartado.</p>
+        <button type="button" className="mt-3 underline" onClick={onLogout}>Volver a iniciar sesión</button>
+      </div> : <>
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">Los cambios pueden tardar en aparecer. El inicio de cobertura no está confirmado;
+          estos resultados no garantizan un historial completo. No hay una medición disponible del retraso.</p>
+        <FiltrosAuditoriaFormulario alAplicar={estado.aplicar} />
+        <p className="break-words text-xs">Filtros aplicados: desde {estado.filtros.from} hasta {estado.filtros.to} (UTC)
+          {estado.filtros.incidentId && ` · Incidencia: ${estado.filtros.incidentId}`}
+          {estado.filtros.actorType && ` · Tipo de actor: ${estado.filtros.actorType === 'user' ? 'Usuario' : 'Servicio'}`}
+          {estado.filtros.actorId && ` · Actor: ${estado.filtros.actorId}`}
+          {estado.filtros.action && ` · Acción: ${estado.filtros.action}`}</p>
+        <HistorialAuditoria estado={estado} />
+      </>}
+    </main>
+    {cerrando && <LogoutModal onCancel={() => fijarCerrando(false)} onConfirm={onLogout} />}
   </>;
 }
