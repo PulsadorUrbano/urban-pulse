@@ -86,6 +86,13 @@ No se añaden mocks de auditoría en producción ni se modifica el lockfile. Las
 - Prueba nueva de filtros antes de implementar: fallo esperado por módulo ausente.
 - Implementados formulario UTC, rango 30 días/366 máximo, serialización, historial y cursor siguiente/inicio, cancelación y descarte por clave de consulta, invalidación 401/403 y confirmación de logout.
 - `npm run typecheck` y `npm run lint` correctos. 12 pruebas nuevas de filtros y hook correctas: incluyen respuesta fuera de orden, reinicio de cursor, bloqueo por autorización y cancelación al desmontar.
+- Commit #275: `8e311db`.
+
+### Evidencia #276
+
+- Prueba nueva de formato ejecutada antes del cambio: fallo esperado por módulo ausente.
+- Detalle modal con identificadores/actor/fechas/correlación/motivo y antes/después, texto escapado por React, null/ausencia/listas/igualdad y truncado. Reutiliza el control de foco, Tab y Escape existente.
+- `npm run typecheck` correcto; 6 pruebas de formato, representación segura y hook de detalle correctas, incluyendo carrera de eventos, cancelación, 404/reintento y propagación 403.
 
 ### Línea base ejecutada en este chat, antes de implementación
 

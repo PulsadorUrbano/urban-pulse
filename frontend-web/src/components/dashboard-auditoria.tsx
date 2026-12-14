@@ -5,6 +5,7 @@ import { useDashboardAuditoria } from '../hooks/use-dashboard-auditoria';
 import type { BackendUser } from '../types/user';
 import { AppHeader } from './app-header';
 import { FiltrosAuditoriaFormulario } from './filtros-auditoria';
+import { DetalleAuditoria } from './detalle-auditoria';
 import { HistorialAuditoria } from './historial-auditoria';
 import { LogoutModal } from './logout-modal';
 
@@ -20,6 +21,7 @@ export interface DashboardAuditoriaProps {
 export function DashboardAuditoria({ user, token, isDarkMode, onToggleTheme, onLogout, onBack, onSessionExpired }: DashboardAuditoriaProps) {
   const estado = useDashboardAuditoria(token, onSessionExpired);
   const [cerrando, fijarCerrando] = useState(false);
+  const [seleccion, fijarSeleccion] = useState<{ evento: string; clave: string } | null>(null);
   return <>
     <AppHeader user={user} isDarkMode={isDarkMode} onToggleTheme={onToggleTheme} onRequestLogout={() => fijarCerrando(true)}
       extraActions={user.role === 'admin' && !estado.prohibido
@@ -40,9 +42,11 @@ export function DashboardAuditoria({ user, token, isDarkMode, onToggleTheme, onL
           {estado.filtros.actorType && ` · Tipo de actor: ${estado.filtros.actorType === 'user' ? 'Usuario' : 'Servicio'}`}
           {estado.filtros.actorId && ` · Actor: ${estado.filtros.actorId}`}
           {estado.filtros.action && ` · Acción: ${estado.filtros.action}`}</p>
-        <HistorialAuditoria estado={estado} />
+        <HistorialAuditoria estado={estado} alAbrir={(evento) => fijarSeleccion({ evento: evento.eventId, clave: estado.claveListado })} />
       </>}
     </main>
     {cerrando && <LogoutModal onCancel={() => fijarCerrando(false)} onConfirm={onLogout} />}
+    {!estado.prohibido && seleccion?.clave === estado.claveListado && <DetalleAuditoria token={token}
+      evento={seleccion.evento} alCerrar={() => fijarSeleccion(null)} invalidarAcceso={estado.invalidarAcceso} />}
   </>;
 }

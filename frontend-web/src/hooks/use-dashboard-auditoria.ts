@@ -45,7 +45,7 @@ export function useDashboardAuditoria(token: string, alExpirar: () => void) {
   const actualizar = () => { fijarCursor(undefined); fijarRevision((valor) => valor + 1); };
   const cambiarLimite = (valor: number) => { fijarLimite(valor); actualizar(); };
   const actual = !prohibido && listado?.clave === clave ? listado : null;
-  return { filtros, limite, listado: actual, cargando: !prohibido && actual === null, prohibido,
+  return { filtros, limite, claveListado: clave, listado: actual, cargando: !prohibido && actual === null, prohibido,
     aplicar, actualizar, cambiarLimite, invalidarAcceso,
     siguiente: () => { if (actual?.datos?.nextCursor) fijarCursor(actual.datos.nextCursor); },
     inicio: actualizar, estaEnInicio: cursor === undefined,
