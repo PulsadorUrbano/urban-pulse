@@ -1,0 +1,29 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { createObserveModule } from '@nestjs/observe';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { DevSeedService } from './dev-seed/dev-seed.service.js';
+import { HealthModule } from './health/health.module.js';
+import { IncidentsModule } from './incidents/incidents.module.js';
+import { validarModoDesarrollo } from './configuracion/modo-desarrollo.js';
+
+export const { ObserveModule, ObserveInstrument } = createObserveModule();
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validarModoDesarrollo,
+    }),
+    ObserveModule.forRoot({
+      appKey: process.env.OBSERVE_APP_KEY ?? '',
+      appSecret: process.env.OBSERVE_APP_SECRET ?? '',
+      serviceId: 'urban-pulse',
+    }),
+    PrismaModule,
+    HealthModule,
+    IncidentsModule,
+  ],
+  providers: [DevSeedService],
+})
+export class AplicacionIncidenciasModule {}
