@@ -93,6 +93,13 @@ No se añaden mocks de auditoría en producción ni se modifica el lockfile. Las
 - Prueba nueva de formato ejecutada antes del cambio: fallo esperado por módulo ausente.
 - Detalle modal con identificadores/actor/fechas/correlación/motivo y antes/después, texto escapado por React, null/ausencia/listas/igualdad y truncado. Reutiliza el control de foco, Tab y Escape existente.
 - `npm run typecheck` correcto; 6 pruebas de formato, representación segura y hook de detalle correctas, incluyendo carrera de eventos, cancelación, 404/reintento y propagación 403.
+- Lint correcto. Commit #276: `21bb8fe`.
+
+### Evidencia #277
+
+- Prueba nueva de indicadores previa al cambio: fallo esperado por módulo ausente.
+- Estadísticas independientes con filtros comunes, selector día/semana/mes, total/cinco acciones, gráfico SVG sin dependencias y tabla de intervalos con ceros.
+- `npm run typecheck` correcto; 8 pruebas de indicadores y hook correctas, incluyendo sumas inválidas, ceros, intervalos recortados y cambio de granularidad sin volver a consultar historial.
 
 ### Línea base ejecutada en este chat, antes de implementación
 

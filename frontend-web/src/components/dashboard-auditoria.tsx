@@ -7,6 +7,7 @@ import { AppHeader } from './app-header';
 import { FiltrosAuditoriaFormulario } from './filtros-auditoria';
 import { DetalleAuditoria } from './detalle-auditoria';
 import { HistorialAuditoria } from './historial-auditoria';
+import { IndicadoresAuditoriaVista } from './indicadores-auditoria';
 import { LogoutModal } from './logout-modal';
 
 export interface DashboardAuditoriaProps {
@@ -43,6 +44,8 @@ export function DashboardAuditoria({ user, token, isDarkMode, onToggleTheme, onL
           {estado.filtros.actorId && ` · Actor: ${estado.filtros.actorId}`}
           {estado.filtros.action && ` · Acción: ${estado.filtros.action}`}</p>
         <HistorialAuditoria estado={estado} alAbrir={(evento) => fijarSeleccion({ evento: evento.eventId, clave: estado.claveListado })} />
+        <IndicadoresAuditoriaVista recurso={estado.indicadores} granularidad={estado.granularidad}
+          alCambiar={estado.cambiarGranularidad} alReintentar={estado.actualizar} />
       </>}
     </main>
     {cerrando && <LogoutModal onCancel={() => fijarCerrando(false)} onConfirm={onLogout} />}
