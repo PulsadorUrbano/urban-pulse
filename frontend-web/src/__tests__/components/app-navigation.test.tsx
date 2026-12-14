@@ -8,8 +8,10 @@ import { IncidentValidationView } from '../../components/incident-validation-vie
 import type { BackendUser } from '../../types/user';
 import { createHookHarness } from '../hooks/hook-harness';
 
-const mocks = vi.hoisted(() => ({ useState: vi.fn(), auth: vi.fn(), list: vi.fn(), detail: vi.fn(), login: vi.fn() }));
-vi.mock('react', async (original) => ({ ...await original<typeof import('react')>(), useState: mocks.useState }));
+const mocks = vi.hoisted(() => ({ useState: vi.fn(), useEffect: vi.fn(), auth: vi.fn(), list: vi.fn(), detail: vi.fn(), login: vi.fn(), audit: vi.fn() }));
+vi.mock('react', async (original) => ({ ...await original<typeof import('react')>(), useState: mocks.useState, useEffect: mocks.useEffect }));
+vi.mock('../../components/dashboard-auditoria', () => ({ DashboardAuditoria: mocks.audit }));
+vi.mock('../../components/app-header', () => ({ AppHeader: () => null }));
 vi.mock('../../hooks/use-auth', () => ({ useAuth: mocks.auth }));
 vi.mock('../../hooks/use-theme', () => ({ useTheme: () => ({ isDarkMode: false, toggleTheme: vi.fn() }) }));
 vi.mock('../../components/incident-list-view', () => ({ IncidentListView: mocks.list }));
@@ -51,11 +53,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   harness = createHookHarness();
   mocks.useState.mockImplementation(harness.useState);
+  mocks.useEffect.mockImplementation(harness.useEffect);
   mocks.list.mockReturnValue(null);
   mocks.detail.mockReturnValue(null);
   mocks.login.mockReturnValue(null);
   mocks.auth.mockReturnValue({ user, token: { accessToken: 'token' }, isRestoringSession: false, logout: vi.fn() });
-  vi.stubGlobal('window', { location: { search: '' } });
+  vi.stubGlobal('window', { location: { search: '' }, addEventListener: vi.fn(), removeEventListener: vi.fn() });
 });
 afterEach(() => { harness.unmount(); vi.unstubAllGlobals(); });
 
@@ -76,10 +79,38 @@ it('abre y cierra el detalle manteniendo la misma instancia del panel', () => {
 });
 
 it('una URL de detalle inicia el panel inactivo sin perder el enlace directo', () => {
-  vi.stubGlobal('window', { location: { search: '?incidencia=incidencia-directa' } });
+  Object.assign(window.location, { search: '?incidencia=incidencia-directa' });
   render();
   expect(mocks.list.mock.calls.at(-1)?.[0].active).toBe(false);
   expect(mocks.detail.mock.calls.at(-1)?.[0].incidentId).toBe('incidencia-directa');
+});
+
+it('auditor entra sin montar ni consultar pantallas de incidencias', () => {
+  mocks.auth.mockReturnValue({ user: { ...user, role: 'auditor' }, token: { accessToken: 'jwt' } });
+  render();
+  expect(mocks.audit).toHaveBeenCalled();
+  expect(mocks.list).not.toHaveBeenCalled();
+  expect(mocks.detail).not.toHaveBeenCalled();
+});
+
+it.each(['analyst', 'administrative', 'department', 'team', 'technician', 'civic'])(
+'deniega enlace directo al rol %s antes de montar auditoría', (role) => {
+  mocks.auth.mockReturnValue({ user: { ...user, role }, token: { accessToken: 'jwt' } });
+  Object.assign(window.location, { search: '?vista=auditoria&incidencia=otra' });
+  render();
+  expect(mocks.audit).not.toHaveBeenCalled();
+  expect(mocks.list).not.toHaveBeenCalled();
+  expect(mocks.detail).not.toHaveBeenCalled();
+});
+
+it('admin admite enlace directo; una sesión mock no lo admite', () => {
+  Object.assign(window.location, { search: '?vista=auditoria' });
+  render();
+  expect(mocks.audit).toHaveBeenCalled();
+  mocks.audit.mockClear();
+  mocks.auth.mockReturnValue({ user: { ...user, source: 'mock' }, token: { accessToken: 'mock' } });
+  render();
+  expect(mocks.audit).not.toHaveBeenCalled();
 });
 
 it('cambiar de cuenta cambia la identidad del panel para reiniciar su contexto', () => {

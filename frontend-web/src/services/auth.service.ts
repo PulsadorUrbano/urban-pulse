@@ -41,6 +41,7 @@ export const WEB_PANEL_ROLES: readonly UserRole[] = [
   'team',
   'technician',
   'analyst',
+  'auditor',
 ];
 
 export function canUseWebPanel(role: UserRole): boolean {

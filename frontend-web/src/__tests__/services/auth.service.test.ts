@@ -97,6 +97,17 @@ describe('auth.service (frontend-web)', () => {
   });
 
   describe('token', () => {
+    it('inicia y restaura una sesión auditor con su JWT real', async () => {
+      const token = backendJwt({ role: 'auditor' });
+      const dto = { ...adminDto, role: 'auditor' };
+      vi.stubGlobal('fetch', vi.fn()
+        .mockResolvedValueOnce(jsonResponse(200, { accessToken: token }))
+        .mockImplementation(() => Promise.resolve(jsonResponse(200, dto))));
+      const resultado = await login({ usernameOrEmail: 'auditor', password: 'prueba' });
+      expect(resultado.user.role).toBe('auditor');
+      expect(resultado.user.source).toBe('backend');
+      expect((await restoreSession())?.user.role).toBe('auditor');
+    });
     it('el token simulado tiene el formato mock.<payload>.simulated y no lleva firma', () => {
       const { accessToken, source } = createMockToken(toMockSessionUser(MOCK_USERS[0]));
       const [prefix, , suffix] = accessToken.split('.');
