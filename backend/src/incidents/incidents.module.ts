@@ -2,7 +2,7 @@ import { S3Client } from '@aws-sdk/client-s3';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuditoriaModule } from '../auditoria/auditoria.module.js';
-import { AuthModule } from '../auth/auth.module.js';
+import { AutenticacionJwtModule } from '../auth/autenticacion-jwt.module.js';
 import { CategoriesController } from './categories.controller.js';
 import { CategoriesService } from './categories.service.js';
 import { MapaIncidenciasController } from './controllers/mapa-incidencias.controller.js';
@@ -18,7 +18,7 @@ import { GeocodificacionInversaService } from './services/geocodificacion-invers
 import { MapaIncidenciasService } from './services/mapa-incidencias.service.js';
 
 @Module({
-  imports: [AuthModule, AuditoriaModule],
+  imports: [AutenticacionJwtModule, AuditoriaModule],
   controllers: [
     MapaIncidenciasController,
     IncidentsController,

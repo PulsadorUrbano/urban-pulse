@@ -18,6 +18,7 @@
     "start:dev": "prisma generate --config prisma7.config.ts && nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "start:incidencias": "node dist/main-incidencias.js",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest",
