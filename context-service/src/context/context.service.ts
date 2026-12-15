@@ -594,7 +594,8 @@ export class ContextService {
         expires_at AS "expiresAt"
       FROM "weather_warning"
       WHERE msg_type IN ('Alert', 'Update')
-        AND superseded_at IS NULL
+        AND (superseded_at IS NULL OR superseded_at > ${at})
+        AND sent_at <= ${at}
         AND COALESCE(onset_at, effective_at, sent_at) <= ${at}
         AND expires_at >= ${at}
         AND (

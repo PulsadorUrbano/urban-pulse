@@ -723,21 +723,41 @@ describe('ContextService E2E contra PostGIS real', () => {
         '2026-12-06T09:15:00.000Z',
       );
 
-      const afterUpdateRes = await request(httpServer)
+      // Consulta anterior a la emision del Update (09:10 < sent 09:15, aunque onset/effective sean 09:00)
+      const beforeUpdateRes = await request(httpServer)
         .get('/v1/context')
         .query({
           lat: QUERY_LAT,
           lon: QUERY_LON,
-          at: QUERY_AT,
+          at: '2026-12-06T09:10:00.000Z',
           radius: QUERY_RADIUS,
         })
         .expect(200);
-      const afterUpdateBody = afterUpdateRes.body as ContextResponse;
-      const updateIds = afterUpdateBody.weather.data.warnings.map(
+      const beforeUpdateBody = beforeUpdateRes.body as ContextResponse;
+      const beforeUpdateIds = beforeUpdateBody.weather.data.warnings.map(
         (warning) => warning.capIdentifier,
       );
-      expect(updateIds).toContain(updatedCapId);
-      expect(updateIds).not.toContain(originalCapId);
+      expect(beforeUpdateIds).toContain(originalCapId);
+      expect(beforeUpdateIds).not.toContain(updatedCapId);
+
+      // Consulta en/despues del Update (09:15 y 09:30)
+      for (const atAfterUpdate of ['2026-12-06T09:15:00.000Z', QUERY_AT]) {
+        const afterUpdateRes = await request(httpServer)
+          .get('/v1/context')
+          .query({
+            lat: QUERY_LAT,
+            lon: QUERY_LON,
+            at: atAfterUpdate,
+            radius: QUERY_RADIUS,
+          })
+          .expect(200);
+        const afterUpdateBody = afterUpdateRes.body as ContextResponse;
+        const updateIds = afterUpdateBody.weather.data.warnings.map(
+          (warning) => warning.capIdentifier,
+        );
+        expect(updateIds).toContain(updatedCapId);
+        expect(updateIds).not.toContain(originalCapId);
+      }
 
       // 3. CAP Cancel sin <info> cancela la version actualizada sin borrar historico
       stubMode.warningPayloadOverride = Buffer.from(
@@ -773,21 +793,58 @@ describe('ContextService E2E contra PostGIS real', () => {
         '2026-12-06T09:20:00.000Z',
       );
 
-      const afterCancelRes = await request(httpServer)
+      // Tras el Cancel, las consultas historicas anteriores siguen devolviendo la version vigente en cada instante
+      const historicBeforeUpdateRes = await request(httpServer)
         .get('/v1/context')
         .query({
           lat: QUERY_LAT,
           lon: QUERY_LON,
-          at: QUERY_AT,
+          at: '2026-12-06T09:10:00.000Z',
           radius: QUERY_RADIUS,
         })
         .expect(200);
-      const afterCancelBody = afterCancelRes.body as ContextResponse;
-      const cancelIds = afterCancelBody.weather.data.warnings.map(
-        (warning) => warning.capIdentifier,
-      );
-      expect(cancelIds).not.toContain(updatedCapId);
-      expect(cancelIds).not.toContain(originalCapId);
+      const historicBeforeUpdateIds = (
+        historicBeforeUpdateRes.body as ContextResponse
+      ).weather.data.warnings.map((warning) => warning.capIdentifier);
+      expect(historicBeforeUpdateIds).toContain(originalCapId);
+      expect(historicBeforeUpdateIds).not.toContain(updatedCapId);
+      expect(historicBeforeUpdateIds).not.toContain(cancelCapId);
+
+      const historicBetweenUpdateAndCancelRes = await request(httpServer)
+        .get('/v1/context')
+        .query({
+          lat: QUERY_LAT,
+          lon: QUERY_LON,
+          at: '2026-12-06T09:17:00.000Z',
+          radius: QUERY_RADIUS,
+        })
+        .expect(200);
+      const historicBetweenIds = (
+        historicBetweenUpdateAndCancelRes.body as ContextResponse
+      ).weather.data.warnings.map((warning) => warning.capIdentifier);
+      expect(historicBetweenIds).toContain(updatedCapId);
+      expect(historicBetweenIds).not.toContain(originalCapId);
+      expect(historicBetweenIds).not.toContain(cancelCapId);
+
+      // En y despues del instante de cancelacion (09:20 y 09:30), ninguna version permanece activa
+      for (const atAfterCancel of ['2026-12-06T09:20:00.000Z', QUERY_AT]) {
+        const afterCancelRes = await request(httpServer)
+          .get('/v1/context')
+          .query({
+            lat: QUERY_LAT,
+            lon: QUERY_LON,
+            at: atAfterCancel,
+            radius: QUERY_RADIUS,
+          })
+          .expect(200);
+        const afterCancelBody = afterCancelRes.body as ContextResponse;
+        const cancelIds = afterCancelBody.weather.data.warnings.map(
+          (warning) => warning.capIdentifier,
+        );
+        expect(cancelIds).not.toContain(updatedCapId);
+        expect(cancelIds).not.toContain(originalCapId);
+        expect(cancelIds).not.toContain(cancelCapId);
+      }
     } finally {
       stubMode.warningPayloadOverride = null;
       stubMode.warningContentType = 'application/gzip';

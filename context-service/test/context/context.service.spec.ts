@@ -208,7 +208,8 @@ describe('ContextService', () => {
       ? (warningsQueryCall[0] as readonly string[]).join('?')
       : '';
     expect(warningsSql).toContain("msg_type IN ('Alert', 'Update')");
-    expect(warningsSql).toContain('superseded_at IS NULL');
+    expect(warningsSql).toContain('(superseded_at IS NULL OR superseded_at >');
+    expect(warningsSql).toContain('sent_at <=');
 
     expect(result.query).toEqual({
       lat: 36.7213,
