@@ -1,20 +1,21 @@
+import { S3Client } from '@aws-sdk/client-s3';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { S3Client } from '@aws-sdk/client-s3';
+import { AuditoriaModule } from '../auditoria/auditoria.module.js';
+import { AuthModule } from '../auth/auth.module.js';
 import { CategoriesController } from './categories.controller.js';
+import { CategoriesService } from './categories.service.js';
+import { MapaIncidenciasController } from './controllers/mapa-incidencias.controller.js';
+import { AccesoIncidenciasGuard } from './guards/acceso-incidencias.guard.js';
 import { IncidentsController } from './incidents.controller.js';
 import { IncidentsService } from './incidents.service.js';
-import { AuthModule } from '../auth/auth.module.js';
-import { AuditoriaModule } from '../auditoria/auditoria.module.js';
-import { AccesoIncidenciasGuard } from './guards/acceso-incidencias.guard.js';
-import { CategoriesService } from './categories.service.js';
 import {
   AlmacenamientoFotosS3Service,
   S3_CLIENT,
 } from './services/almacenamiento-fotos-s3.service.js';
 import { ContextoUrbanoService } from './services/contexto-urbano.service.js';
 import { FotosIncidenciaService } from './services/fotos-incidencia.service.js';
-import { MapaIncidenciasController } from './controllers/mapa-incidencias.controller.js';
+import { GeocodificacionInversaService } from './services/geocodificacion-inversa.service.js';
 import { MapaIncidenciasService } from './services/mapa-incidencias.service.js';
 
 @Module({
@@ -28,6 +29,7 @@ import { MapaIncidenciasService } from './services/mapa-incidencias.service.js';
     MapaIncidenciasService,
     CategoriesService,
     IncidentsService,
+    GeocodificacionInversaService,
     AccesoIncidenciasGuard,
     ContextoUrbanoService,
     FotosIncidenciaService,

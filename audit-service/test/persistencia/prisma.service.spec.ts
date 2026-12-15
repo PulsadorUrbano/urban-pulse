@@ -41,7 +41,7 @@ describe('Conexión independiente de auditoría', () => {
 
   it('desconecta al cerrar el módulo', async () => {
     const prisma = new PrismaService('postgresql://audit:prueba@localhost/audit');
-    await prisma.onModuleDestroy();
+    await prisma.beforeApplicationShutdown();
     expect(dobles.desconectar).toHaveBeenCalledOnce();
   });
 });

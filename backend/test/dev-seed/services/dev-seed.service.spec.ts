@@ -6,6 +6,7 @@ import {
   DEV_ADMIN_ID,
   DEV_CITIZEN_ID,
   DEV_CITIZEN_PASSWORD,
+  DEV_AUDITOR_ID,
   DevSeedService,
 } from '../../../src/dev-seed/dev-seed.service.js';
 import type { PrismaService } from '../../../src/prisma/prisma.service.js';
@@ -42,7 +43,9 @@ describe('DevSeedService', () => {
   it('detiene el arranque si falla el seed en DEV_MODE', async () => {
     vi.stubEnv('DEV_MODE', 'true');
     vi.stubEnv('NODE_ENV', 'development');
-    config.get.mockReturnValue('development');
+    config.get.mockImplementation((clave: string) =>
+      clave === 'NODE_ENV' ? 'development' : undefined,
+    );
     prisma.user.upsert.mockRejectedValue(new Error('sin conexión'));
     await expect(crearServicio().onModuleInit()).rejects.toThrow(
       'sin conexión',
@@ -56,7 +59,9 @@ describe('DevSeedService', () => {
   ])('rechaza identidades inutilizables en DEV_MODE: %j', async (usuario) => {
     vi.stubEnv('DEV_MODE', 'true');
     vi.stubEnv('NODE_ENV', 'development');
-    config.get.mockReturnValue('development');
+    config.get.mockImplementation((clave: string) =>
+      clave === 'NODE_ENV' ? 'development' : undefined,
+    );
     prisma.user.findUnique.mockResolvedValue(usuario);
     await expect(crearServicio().onModuleInit()).rejects.toThrow(
       'usuarios de desarrollo',
@@ -66,7 +71,9 @@ describe('DevSeedService', () => {
   it('arranca en DEV_MODE si las identidades existen, están activas y el ciudadano tiene perfil', async () => {
     vi.stubEnv('DEV_MODE', 'true');
     vi.stubEnv('NODE_ENV', 'development');
-    config.get.mockReturnValue('development');
+    config.get.mockImplementation((clave: string) =>
+      clave === 'NODE_ENV' ? 'development' : undefined,
+    );
     prisma.user.findUnique.mockResolvedValue({
       isActive: true,
       citizen: { user_id: DEV_CITIZEN_ID },
@@ -90,7 +97,9 @@ describe('DevSeedService', () => {
   });
 
   it('crea el admin y un ciudadano civic con contraseña hasheada en development', async () => {
-    config.get.mockReturnValue('development');
+    config.get.mockImplementation((clave: string) =>
+      clave === 'NODE_ENV' ? 'development' : undefined,
+    );
 
     await crearServicio().onModuleInit();
 
@@ -113,10 +122,68 @@ describe('DevSeedService', () => {
   });
 
   it('registra un aviso y no lanza error si la base de datos falla', async () => {
-    config.get.mockReturnValue('development');
+    config.get.mockImplementation((clave: string) =>
+      clave === 'NODE_ENV' ? 'development' : undefined,
+    );
     prisma.user.upsert.mockRejectedValue(new Error('sin conexión'));
 
     await expect(crearServicio().onModuleInit()).resolves.toBeUndefined();
     expect(warnSpy).toHaveBeenCalled();
   });
+
+  function configurarAuditor(
+    modo = 'development',
+    habilitado = 'true',
+    password = 'clave-auditor-prueba',
+  ) {
+    const valores: Record<string, string> = {
+      NODE_ENV: modo,
+      DEV_AUDITOR_ENABLED: habilitado,
+      DEV_AUDITOR_PASSWORD: password,
+    };
+    config.get.mockImplementation((clave: string) => valores[clave]);
+  }
+
+  it('crea auditor solo con activación y contraseña explícitas sin reactivar bajas', async () => {
+    configurarAuditor();
+    await crearServicio().onModuleInit();
+    const consulta = prisma.user.upsert.mock.calls.find(
+      ([datos]) => datos.where.id === DEV_AUDITOR_ID,
+    )?.[0];
+    expect(consulta.create).toMatchObject({
+      role: 'auditor',
+      username: 'auditor',
+    });
+    expect(consulta.create).not.toHaveProperty('citizen');
+    expect(consulta.update).not.toHaveProperty('isActive');
+    expect(
+      await compare('clave-auditor-prueba', consulta.create.password),
+    ).toBe(true);
+  });
+
+  it.each(['production', 'test'])(
+    'ignora cuenta auditor en %s',
+    async (modo) => {
+      configurarAuditor(modo);
+      await crearServicio().onModuleInit();
+      expect(prisma.user.upsert).not.toHaveBeenCalled();
+    },
+  );
+
+  it('no crea auditor desactivado', async () => {
+    configurarAuditor('development', 'false');
+    await crearServicio().onModuleInit();
+    expect(prisma.user.upsert).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['', 'corta', ' '.repeat(12), 'x'.repeat(73)])(
+    'rechaza contraseña de auditor no válida sin exponerla',
+    async (password) => {
+      configurarAuditor('development', 'true', password);
+      await expect(crearServicio().onModuleInit()).rejects.toThrow(
+        'DEV_AUDITOR_PASSWORD',
+      );
+      expect(prisma.user.upsert).not.toHaveBeenCalled();
+    },
+  );
 });

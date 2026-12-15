@@ -101,7 +101,9 @@ La PR #158 permite al frontend móvil crear incidencias mediante JSON y JWT. La 
 | `PATCH /incidents/:id/assignment` | Asignar departamento y equipo con motivo e historial. |
 | `GET /incidents/:id/assignments` | Consultar el historial de asignaciones según el ámbito del usuario. |
 
-El alta recibe JSON con `title` de 4 a 35 caracteres y coordenadas obligatorias. La categoría, la descripción, el activo y la dirección son opcionales. Si se indica una categoría debe estar activa. La descripción no tiene longitud mínima. `civicId` procede de la sesión y no se admite en el cuerpo. Tampoco se admiten `images`, archivos ni multipart en esa ruta. Devuelve `201`, el recurso y la cabecera `Location`. Las fotos se suben después por `POST /incidents/:id/images`; el detalle incluye URL de lectura temporales. Sin `S3_BUCKET` o `S3_REGION`, la subida devuelve `503` con un mensaje de configuración y la incidencia se puede crear sin fotos.
+El alta recibe JSON con `title` de 4 a 35 caracteres y coordenadas obligatorias. La categoría, la descripción, el activo y la dirección son opcionales. Si no se envía una dirección, el backend intenta resolverla con Nominatim; una dirección manual tiene prioridad. Los resultados solo se guardan si incluyen vía, número, código postal de cinco dígitos y distrito de Málaga reconocido. Los fallos del geocodificador no impiden crear la incidencia. `civicId` procede de la sesión y no se admite en el cuerpo. Tampoco se admiten `images`, archivos ni multipart en esa ruta. Devuelve `201`, el recurso y la cabecera `Location`. Las fotos se suben después por `POST /incidents/:id/images`; el detalle incluye URL de lectura temporales. Sin `S3_BUCKET` o `S3_REGION`, la subida devuelve `503` con un mensaje de configuración y la incidencia se puede crear sin fotos.
+
+La geocodificación usa `NOMINATIM_ENDPOINT`, `NOMINATIM_USER_AGENT` y `NOMINATIM_TIMEOUT_MS`, configurables en `backend/.env` al ejecutar el backend fuera de Compose o en el `.env` raíz para Compose. Solo se envían las coordenadas; no se envían el título, la descripción, el token ni la identidad del ciudadano. El cliente limita las consultas a una por segundo por proceso, abandona la cola al superar un segundo y mantiene el timeout activo hasta leer el cuerpo JSON. Si vence cualquiera de esos límites, la incidencia se crea sin dirección y la consulta vencida no se ejecuta después. Los resultados se guardan en una caché en memoria durante 24 horas. El servicio público de Nominatim es de baja capacidad: varias réplicas requieren un limitador compartido o un proveedor/servicio propio. Se debe respetar la [política de uso de Nominatim](https://operations.osmfoundation.org/policies/nominatim/) y, si los resultados se muestran directamente a usuarios, incluir la atribución de OpenStreetMap que exige el proveedor.
 
 `GET /auth/me` y las rutas de incidencia individuales utilizan `JwtAuthGuard`; el listado y el filtro `civicId` siguen sin requerir autenticación. El listado usa cursor keyset, no OFFSET. El arranque no configura CORS explícitamente.
 
@@ -166,3 +168,23 @@ Las asignaciones requieren `cause` y resultado con departamento y equipo; se gua
 Las transiciones adicionales están implementadas con autorización por departamento o técnico asignado; las incidencias se conservan permanentemente y las fotos se guardan en S3.
 Los clientes deben enviar coordenadas al crear, y motivo al asignar. No se han adaptado los frontends en este cambio.
 La migración se detiene ante datos históricos incompatibles. La secuencia completa se comprobó en un PostgreSQL temporal; ninguna base existente fue modificada.
+
+## Rol auditor (#268, 2026-12-13)
+
+El rol `auditor` es lector independiente de `analyst`. Login y perfil actual lo admiten; el registro público sigue creando exclusivamente `civic` y rechaza `role`. No concede administración de incidencias ni amplía actores productores v1.
+
+Cuenta de desarrollo: con `NODE_ENV=development`, activar `DEV_AUDITOR_ENABLED=true` y definir `DEV_AUDITOR_PASSWORD` (mínimo 12 caracteres, máximo 72 bytes UTF-8). El seed prepara `auditor` / `auditor@urbanpulse.dev`, guarda hash y no reactiva bajas. No existe contraseña predeterminada. Las consultas de auditoría se implementan en #267.
+
+## Consultas de auditoría (#267)
+
+El backend ofrece GET /audit/events, GET /audit/events/:eventId y GET /audit/statistics exclusivamente a usuarios activos admin/auditor, validando JWT y rol actual en la base principal incluso con DEV_MODE. El servicio interno autentica cada consulta con AUDIT_INTERNAL_TOKEN; no recibe JWT del usuario ni consulta la base principal.
+
+Activar AUDIT_QUERY_ENABLED=true en ambos procesos; configurar origen AUDIT_SERVICE_URL y token aleatorio base64url de 32 bytes en backend, el mismo token y otra clave AUDIT_CURSOR_SECRET de 32 bytes en audit-service. No reutilizar JWT_SECRET. Compose local usa http://audit-service:3001 y exige AUDIT_INTERNAL_ALLOW_HTTP=true explícito: no cifra transporte, usar HTTPS en entornos no confiables. Mantener secretos fuera de Git y rotarlos coordinadamente; la rotación de cursor invalida recorridos anteriores. Desactivado conserva salud/consumidor y responde 503 a consultas públicas autorizadas.
+
+Filtros: incidentId, actorType, actorId compatible con tipo, action, from/to UTC reales; se intersectan y rechazan repeticiones, anidaciones, vacíos y desconocidos. Listado: limit=20 por defecto, máximo 100, cursor opaco autenticado ligado a filtros, orden occurredAt/eventId descendente, sin instantánea entre páginas. Cambiar limit está permitido; cambiar filtros exige reiniciar. Motivo y changes solo en detalle.
+
+Indicadores: granularity=day|week|month, UTC con semanas desde lunes; ambos extremos temporales o ninguno (últimos 30 días incluyendo hoy), máximo 366 inclusivos; cinco acciones y períodos con ceros. Una sentencia garantiza coherencia de sumas. coverageStartedAt=null porque no existe activación global confirmada; consistency=eventual. Caídas y timeouts son 503, nunca resultados vacíos ficticios.
+
+Verificación nueva, desde backend: `npm run verify:consultas-auditoria`. Requiere dependencias de ambos componentes ya instaladas y Docker accesible; compila audit-service automáticamente, crea proyecto/bases con nombres únicos (PostGIS y PostgreSQL), conserva volúmenes y no usa bases habituales, AWS ni telemetría. Incluye HTTP real de módulos de consultas/autenticación sin arrancar el AppModule con Observe; no demuestra integración externa de telemetría ni recorrido completo #279. Regresión del consumidor, desde audit-service: `npm run verify:consumidor`. No borrar volúmenes para repetir.
+
+Privacidad de telemetría: /audit y sus subrutas se excluyen de la captura HTTP automática de Observe para no registrar URLs con filtros o cursores. Se conserva el logger HTTP de plantilla de ruta, estado y duración; no se verificó un colector externo.
