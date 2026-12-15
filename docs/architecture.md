@@ -35,7 +35,8 @@ El contrato HTTP, el esquema Prisma y el DBML representan niveles distintos del 
 
 El [esquema Prisma](../backend/prisma/schema.prisma) define usuarios, ciudadanos, incidencias, ubicaciones y cambios de estado y prioridad. Autenticación e incidencias acceden a PostgreSQL mediante Prisma; el estado se mantiene en el [README del backend](../backend/README.md).
 
-- [Diagrama C4 existente](../backend/docs/c4/c4.drawio_1.png): recurso de referencia; debe contrastarse con el estado de implementación descrito aquí.
+- [Diagramas C4 de referencia](c4/c4.md): contexto, contenedores y flujo de creación con fotos; distinguen componentes existentes y propuestas.
+- [Diagrama C4 anterior](../backend/docs/c4/c4.drawio_1.png): recurso de referencia; debe contrastarse con el estado de implementación descrito aquí.
 - [Modelo DBML](../database/diagram.dbml) y [representación SQL](../backend/docs/migrations/001_base_diagram.sql): diseños de referencia para la persistencia. La inicialización de la base de datos se explica en [despliegue](deployment.md).
 - [ADRs existentes](adr/): decisiones de arquitectura en su ubicación actual. Su contenido no sustituye la comprobación del código integrado.
 
