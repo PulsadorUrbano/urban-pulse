@@ -149,6 +149,8 @@ services:
       NODE_ENV: production
       PORT: 3001
       AUDIT_DATABASE_URL: ${AUDIT_DATABASE_URL:-}
+      AUDIT_CONSUMER_ENABLED: ${AUDIT_CONSUMER_ENABLED:-false}
+      AUDIT_RABBITMQ_URL: ${AUDIT_RABBITMQ_URL:-}
     ports:
       - "127.0.0.1:${AUDIT_PORT:-3010}:3001"
     depends_on:

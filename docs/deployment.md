@@ -96,7 +96,7 @@ docker compose logs -f backend
 
 El arranque habitual no activa auditoría ni requiere sus variables nuevas. Para habilitarla, incorpora a tu `.env` local las variables `AUDIT_DB_*`, `AUDIT_DATABASE_URL`, `AUDIT_PORT` y `RABBITMQ_*` de `.env.example`, sin sobrescribir las variables existentes. Sustituye las contraseñas de ejemplo por valores propios e independientes de la base principal.
 
-`AUDIT_DATABASE_URL` debe apuntar a `audit-db:5432` y coincidir con el usuario, contraseña y base de `AUDIT_DB_*`. Codifica los caracteres reservados del usuario/contraseña dentro de la URL; `AUDIT_DB_PASSWORD` conserva la contraseña original. La base y RabbitMQ rechazan el arranque sin contraseña. La API y el migrador reciben solo su URL de auditoría; no heredan las credenciales de JWT, S3 ni de la base principal.
+`AUDIT_DATABASE_URL` debe apuntar a `audit-db:5432` y coincidir con el usuario, contraseña y base de `AUDIT_DB_*`. Codifica los caracteres reservados del usuario/contraseña dentro de la URL; `AUDIT_DB_PASSWORD` conserva la contraseña original. La base y RabbitMQ rechazan el arranque sin contraseña. Para PostgreSQL, la API y el migrador reciben únicamente su URL de auditoría; la API recibe además la configuración AMQP del consumidor. No heredan las credenciales de JWT, S3 ni de la base principal.
 
 Desde la raíz:
 
@@ -118,7 +118,9 @@ Con los valores de ejemplo:
 | AMQP local | `127.0.0.1:5672`, vhost `audit` |
 | Administración RabbitMQ | `http://127.0.0.1:15672` |
 
-El healthcheck del contenedor consulta `/health/ready`. Si la base cae, `/health` sigue respondiendo y preparación devuelve `503`; no indica que el historial esté completo ni que exista un consumidor activo. La topología de colas, confirmaciones, reintentos y autenticación de consultas se incorporará en las siguientes issues.
+El healthcheck del contenedor consulta `/health/ready`. Si la base cae, `/health` sigue respondiendo y preparación devuelve `503`; no indica que el historial esté completo ni que exista un consumidor activo. La autenticación de consultas sigue pendiente.
+
+Para consumir eventos, configurar además `AUDIT_CONSUMER_ENABLED=true` y `AUDIT_RABBITMQ_URL` con las credenciales del broker, host `rabbitmq` y vhost `audit`. Compose pasa esos valores solo al servicio correspondiente; el backend conserva su activación independiente `AUDIT_PUBLISHER_ENABLED`. Recrear audit-service para aplicar el entorno. El consumidor añade las colas durables retry/failed sin cambiar la cola actual y confirma la conservación antes de retirar mensajes. Desactivar poniendo false y recreando audit-service conserva pendientes. Recuperación y reenvío individual explícito: [README de auditoría](../audit-service/README.md#consumidor-y-recuperación). No borrar volúmenes para recuperar un fallo.
 
 Para volver a aplicar migraciones pendientes y revisar los servicios:
 
