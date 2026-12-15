@@ -8,7 +8,12 @@ export type UserRole =
   | 'technician'
   | 'civic'
   | 'admin'
-  | 'analyst';
+  | 'analyst'
+  | 'auditor';
+
+export function puedeConsultarAuditoria(role: UserRole): boolean {
+  return role === 'admin' || role === 'auditor';
+}
 
 export function isAdministrativeRole(role: UserRole): boolean {
   return role === 'admin' || role === 'administrative';

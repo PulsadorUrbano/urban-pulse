@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "verify:auditoria-web": "node scripts/entorno-auditoria.mjs"
   },
   "dependencies": {
     "leaflet": "1.9.4",
