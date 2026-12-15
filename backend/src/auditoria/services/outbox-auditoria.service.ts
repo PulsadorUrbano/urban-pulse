@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { UsuarioIncidencias } from '../../incidents/types/usuario-incidencias.js';
+import { esRolProductorAuditoria } from '../types/evento-auditoria.js';
 import type {
   ActorAuditoria,
   CambioAuditable,
@@ -11,15 +12,6 @@ import type {
 const MAXIMA_VERSION = 9007199254740991n;
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const ROLES = [
-  'civic',
-  'admin',
-  'administrative',
-  'department',
-  'team',
-  'technician',
-  'analyst',
-];
 
 @Injectable()
 export class OutboxAuditoriaService {
@@ -35,7 +27,7 @@ export class OutboxAuditoriaService {
 
   actorUsuario(usuario: UsuarioIncidencias): ActorAuditoria {
     const id = usuario.id.toLowerCase();
-    if (!UUID.test(id) || !ROLES.includes(usuario.role)) {
+    if (!UUID.test(id) || !esRolProductorAuditoria(usuario.role)) {
       throw new Error('Identidad de auditoría inválida');
     }
     return { type: 'user', id, role: usuario.role };

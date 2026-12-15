@@ -2,13 +2,24 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { validarEntorno } from './configuracion/entorno.js';
+import { configurarConsultas } from './consultas/configuracion.js';
 
 export async function arrancar(
   entorno: Readonly<Record<string, string | undefined>>,
 ): Promise<void> {
   const configuracion = validarEntorno(entorno);
+  let consultas;
+  try {
+    consultas = configurarConsultas(entorno);
+  } catch {
+    throw new Error('Configuración de consultas de auditoría no válida.');
+  }
   const aplicacion = await NestFactory.create(
-    AppModule.configurar(configuracion.databaseUrl, configuracion.consumo),
+    AppModule.configurar(
+      configuracion.databaseUrl,
+      configuracion.consumo,
+      consultas,
+    ),
     { abortOnError: false },
   );
   aplicacion.enableShutdownHooks();
