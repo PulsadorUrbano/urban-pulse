@@ -23,6 +23,12 @@ export const ENDPOINTS = [
     path: '/incidents/assignment-options',
     requiereToken: true,
   },
+  {
+    id: 'incident_map',
+    method: 'GET',
+    path: '/incidents/map?bbox=-4.5,36.6,-4.3,36.8&zoom=12&limit=100',
+    requiereToken: true,
+  },
   { id: 'auth_me', method: 'GET', path: '/auth/me', requiereToken: true },
   ...(INCIDENT_ID
     ? [
@@ -48,14 +54,17 @@ export function validateEndpoint(endpoint) {
   }
 }
 
-export function call(endpoint) {
+export function call(endpoint, tags = {}, body = endpoint.body) {
   const headers = { Accept: 'application/json' };
   if (TOKEN) headers.Authorization = `Bearer ${TOKEN}`;
+  if (body !== undefined && body !== null) {
+    headers['Content-Type'] = 'application/json';
+  }
   const respuesta = http.request(
     endpoint.method,
     `${BASE_URL}${endpoint.path}`,
-    endpoint.body ? JSON.stringify(endpoint.body) : null,
-    { headers, tags: { endpoint: endpoint.id } },
+    body === undefined || body === null ? null : JSON.stringify(body),
+    { headers, tags: { endpoint: endpoint.id, ...tags } },
   );
   check(respuesta, {
     'respuesta 2xx': (r) => r.status >= 200 && r.status < 300,
