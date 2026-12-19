@@ -6,16 +6,31 @@ import type { SesionConsumo, TransporteConsumidorService } from '../../src/consu
 import { huella, leerMetadatos, propiedadesTraslado } from '../../src/consumo/configuracion/metadatos.js';
 import { configurarConsumo } from '../../src/configuracion/entorno.js';
 import { mensajePrueba } from './eventos-prueba.js';
-function preparar() {
+import { ObservabilidadService } from '../../src/observabilidad/observabilidad.service.js';
+function preparar(observabilidad?: ObservabilidadService) {
   const persistir = vi.fn().mockResolvedValue('INSERTADO');
   const publicar = vi.fn().mockResolvedValue(undefined);
   const transporte = { publicar, abrir: vi.fn(), cerrar: vi.fn(), invalidar: vi.fn() };
   const sesion = { controlador: new AbortController() } as SesionConsumo;
   const ack = vi.fn(); const canal = { ack } as unknown as Channel;
-  const consumidor = new ConsumidorAuditoriaService({ procesar: persistir } as unknown as PersistirEventoService, transporte as unknown as TransporteConsumidorService, false);
+  const consumidor = new ConsumidorAuditoriaService({ procesar: persistir } as unknown as PersistirEventoService, transporte as unknown as TransporteConsumidorService, false, observabilidad);
   return { persistir, publicar, transporte, sesion, ack, canal, consumidor, mensaje: mensajePrueba() };
 }
 describe('Decisiones de consumo', () => {
+  it('observa persistencia/duplicado y no declara traslado antes de confirmar el destino', async () => {
+    const observabilidad = new ObservabilidadService({ habilitado: true, token: '' });
+    const observar = vi.spyOn(observabilidad, 'consumo'); const p = preparar(observabilidad);
+    await p.consumidor.procesarEntrega(p.sesion, p.canal, p.mensaje, false);
+    expect(observar).toHaveBeenLastCalledWith('insertado', expect.objectContaining({ eventId: p.mensaje.properties.messageId }));
+    p.persistir.mockResolvedValueOnce('DUPLICADO'); await p.consumidor.procesarEntrega(p.sesion, p.canal, p.mensaje, false);
+    expect(observar).toHaveBeenLastCalledWith('duplicado', expect.any(Object));
+    observar.mockClear(); p.persistir.mockRejectedValue(new Error('SQL'));
+    p.publicar.mockRejectedValueOnce(new Error('SIN_DESTINO'));
+    await expect(p.consumidor.procesarEntrega(p.sesion, p.canal, p.mensaje, false)).rejects.toThrow('SIN_DESTINO');
+    expect(observar).not.toHaveBeenCalled();
+    await p.consumidor.procesarEntrega(p.sesion, p.canal, p.mensaje, false);
+    expect(observar).toHaveBeenLastCalledWith('retry', expect.any(Object));
+  });
   it('no confirma mientras el commit está pendiente', async () => {
     const p = preparar(); let resolver!: (resultado: string) => void;
     p.persistir.mockImplementation(() => new Promise(resolve => { resolver = resolve; }));

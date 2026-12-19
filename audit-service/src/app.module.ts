@@ -6,6 +6,8 @@ import { ConsumoModule } from './consumo/consumo.module.js';
 import type { ConfiguracionConsumo } from './configuracion/entorno.js';
 import { ConsultasModule } from './consultas/consultas.module.js';
 import type { ConfiguracionConsultas } from './consultas/configuracion.js';
+import type { ConfiguracionMetricas } from './observabilidad/configuracion.js';
+import { ObservabilidadModule } from './observabilidad/observabilidad.module.js';
 
 @Module({})
 export class AppModule {
@@ -17,10 +19,13 @@ export class AppModule {
       token: '',
       claveCursor: Buffer.alloc(0),
     },
+    metricas: ConfiguracionMetricas = { habilitado: false, token: '' },
+    urlMetricas = consumo.url,
   ): DynamicModule {
     return {
       module: AppModule,
       imports: [
+        ObservabilidadModule.configurar(metricas, urlMetricas),
         PersistenciaModule.configurar(databaseUrl),
         SaludModule,
         ConsumoModule.configurar(consumo),

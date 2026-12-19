@@ -8,6 +8,7 @@ import type { Metadatos } from '../configuracion/metadatos.js';
 import { PersistirEventoService } from './persistir-evento.service.js';
 import { esperar, TransporteConsumidorService } from './transporte-consumidor.service.js';
 import type { SesionConsumo } from './transporte-consumidor.service.js';
+import type { ObservabilidadService } from '../../observabilidad/observabilidad.service.js';
 
 export class ConsumidorAuditoriaService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(ConsumidorAuditoriaService.name);
@@ -18,7 +19,7 @@ export class ConsumidorAuditoriaService implements OnApplicationBootstrap, OnMod
   private etiquetas: { canal: Channel; etiqueta: string }[] = [];
   private fallosConexion = 0;
 
-  constructor(private readonly persistencia: PersistirEventoService, private readonly transporte: TransporteConsumidorService, private readonly habilitado: boolean) {}
+  constructor(private readonly persistencia: PersistirEventoService, private readonly transporte: TransporteConsumidorService, private readonly habilitado: boolean, private readonly observabilidad?: ObservabilidadService) {}
 
   onApplicationBootstrap(): void { if (this.habilitado && !this.ciclo) this.ciclo = this.ejecutar(); }
 
@@ -50,13 +51,16 @@ export class ConsumidorAuditoriaService implements OnApplicationBootstrap, OnMod
     let metadatos: Metadatos = { intento: 0, reenvios: 1, noAntes: 0 };
     let codigo: string | undefined;
     let transitorio = false;
+    let eventoValidado: unknown;
     try {
       metadatos = leerMetadatos(mensaje, esReintento);
       if (metadatos.noAntes > Date.now()) await esperar(metadatos.noAntes - Date.now(), sesion.controlador.signal);
       if (sesion.controlador.signal.aborted || this.parada.signal.aborted) return;
       const evento = validarEvento(mensaje.content, mensaje.properties);
+      eventoValidado = evento;
       const resultado = await this.persistencia.procesar(evento);
       if (resultado === 'INSERTADO' || resultado === 'DUPLICADO') {
+        this.observabilidad?.consumo(resultado === 'INSERTADO' ? 'insertado' : 'duplicado', evento);
         if (!sesion.controlador.signal.aborted) { canal.ack(mensaje, false); this.fallosConexion = 0; }
         return;
       }
@@ -71,6 +75,7 @@ export class ConsumidorAuditoriaService implements OnApplicationBootstrap, OnMod
     if (reintentar) metadatos = { ...metadatos, noAntes: Date.now() + ESPERAS[metadatos.intento]!, intento: metadatos.intento + 1 };
     else if (transitorio) codigo = 'REINTENTOS_AGOTADOS';
     await this.transporte.publicar(sesion, reintentar ? 'incident.retry' : 'incident.failed', mensaje.content, propiedadesTraslado(mensaje, metadatos, codigo!));
+    this.observabilidad?.consumo(reintentar ? 'retry' : 'failed', eventoValidado);
     if (!sesion.controlador.signal.aborted) { canal.ack(mensaje, false); this.fallosConexion = 0; }
     if (!reintentar) this.logger.warn(`Fallo de auditoría conservado: ${codigo}; failure-id=${huella(mensaje)}`);
   }

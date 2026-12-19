@@ -7,5 +7,5 @@ export function ignorarTelemetriaAuditoria(peticion: unknown): boolean {
       : 'url' in peticion && typeof peticion.url === 'string'
         ? peticion.url
         : '';
-  return /^\/audit(?:\/|\?|$)/i.test(url);
+  return /^\/audit(?:\/|\?|$)/i.test(url) || /^\/internal\/metrics(?:\/|\?|$)/i.test(url);
 }
