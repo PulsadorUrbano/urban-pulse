@@ -1,0 +1,1338 @@
+{
+  "fecha": "2026-12-20T19:34:42.568Z",
+  "proyecto": "urbanpulse-integrada-60aea27ddd53",
+  "configuracion": {
+    "humo": true,
+    "incidencias": 1000,
+    "eventosIniciales": 10000,
+    "tasa": 5,
+    "vus": 5,
+    "calentamientoS": 2,
+    "duracionS": 3,
+    "sondeoMs": 100,
+    "limiteSondeoMs": 30000,
+    "plazoHttpMs": 3000,
+    "imagenK6": "grafana/k6:1.6.1"
+  },
+  "recursos": {
+    "fuentes": {
+      "scripts/verificar-auditoria-carga.mjs": "a2f694643c28d8297fd978ac827fde37aee2a3c1c7f1929e59ddca8ab1734dcb",
+      "scripts/auditoria/entorno-integrado.mjs": "8f1caa9498e869a8bbf4838612e6a188375f26ba0036e7572e5ce1d1599f0119",
+      "scripts/auditoria/preparar-carga.mjs": "ea0414146cc1dedf5e4069f55bbac33f478648199bd2d9e07dc9a805211fae6a",
+      "scripts/auditoria/evaluar-carga.mjs": "74a4044532f9fc7d75eeae09b49de55f9529630dbb51c5af65ad1dae07a7129f",
+      "test/auditoria/carga/consultas.k6.js": "63104c675e62070181c442aac3e49e15a132209ae5bb1abea4bd16cc31c642f1"
+    },
+    "fecha": "2026-12-20T19:34:41.470Z",
+    "revision": "62c91675b6289b067429ceef2dbab4a825c25bfd",
+    "cambios": "M README.md\n M package.json\n M scripts/auditoria/entorno-integrado.mjs\n M ../docs/spec/features/26-12-19-validacion-operacion-auditoria/plan.md\n M ../docs/spec/features/26-12-19-validacion-operacion-auditoria/spec.md\n?? scripts/auditoria/evaluar-carga.d.mts\n?? scripts/auditoria/evaluar-carga.mjs\n?? scripts/auditoria/preparar-carga.mjs\n?? scripts/verificar-auditoria-carga.mjs\n?? test/auditoria/carga/\n?? ../docs/auditoria/carga.md",
+    "plataforma": "win32",
+    "sistema": "10.0.26300",
+    "arquitectura": "x64",
+    "cpuHost": {
+      "logicas": 8,
+      "modelos": [
+        "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz"
+      ]
+    },
+    "ramHost": {
+      "totalBytes": 8379490304,
+      "disponibleBytes": 972034048
+    },
+    "procesosHost": [
+      {
+        "nombre": "AggregatorHost",
+        "cantidad": 1,
+        "memoriaBytes": 3047424,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "AppActions",
+        "cantidad": 1,
+        "memoriaBytes": 16789504,
+        "cpuSegundos": 2.734375
+      },
+      {
+        "nombre": "ApplicationFrameHost",
+        "cantidad": 1,
+        "memoriaBytes": 2441216,
+        "cpuSegundos": 0.796875
+      },
+      {
+        "nombre": "AppProvisioningPlugin",
+        "cantidad": 1,
+        "memoriaBytes": 1179648,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "AutoModeDetect",
+        "cantidad": 1,
+        "memoriaBytes": 7950336,
+        "cpuSegundos": 0.734375
+      },
+      {
+        "nombre": "backgroundTaskHost",
+        "cantidad": 1,
+        "memoriaBytes": 1785856,
+        "cpuSegundos": 0.5
+      },
+      {
+        "nombre": "bash",
+        "cantidad": 4,
+        "memoriaBytes": 31186944,
+        "cpuSegundos": 28.15625
+      },
+      {
+        "nombre": "ChatGPT",
+        "cantidad": 12,
+        "memoriaBytes": 518615040,
+        "cpuSegundos": 2407.203125
+      },
+      {
+        "nombre": "chrome",
+        "cantidad": 17,
+        "memoriaBytes": 460881920,
+        "cpuSegundos": 766.578125
+      },
+      {
+        "nombre": "cmd",
+        "cantidad": 3,
+        "memoriaBytes": 22794240,
+        "cpuSegundos": 0.125
+      },
+      {
+        "nombre": "Code",
+        "cantidad": 12,
+        "memoriaBytes": 475119616,
+        "cpuSegundos": 334.265625
+      },
+      {
+        "nombre": "codex",
+        "cantidad": 3,
+        "memoriaBytes": 62476288,
+        "cpuSegundos": 78.78125
+      },
+      {
+        "nombre": "codex-computer-use-swift",
+        "cantidad": 1,
+        "memoriaBytes": 790528,
+        "cpuSegundos": 2.59375
+      },
+      {
+        "nombre": "codex-windows-sandbox-service",
+        "cantidad": 1,
+        "memoriaBytes": 888832,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "com.docker.backend",
+        "cantidad": 2,
+        "memoriaBytes": 128258048,
+        "cpuSegundos": 199.484375
+      },
+      {
+        "nombre": "com.docker.build",
+        "cantidad": 1,
+        "memoriaBytes": 9093120,
+        "cpuSegundos": 0.71875
+      },
+      {
+        "nombre": "conhost",
+        "cantidad": 24,
+        "memoriaBytes": 102662144,
+        "cpuSegundos": 15.265625
+      },
+      {
+        "nombre": "CoreTelemetryPlugin",
+        "cantidad": 1,
+        "memoriaBytes": 6209536,
+        "cpuSegundos": 0.6875
+      },
+      {
+        "nombre": "CrossDeviceResume",
+        "cantidad": 1,
+        "memoriaBytes": 11587584,
+        "cpuSegundos": 1.078125
+      },
+      {
+        "nombre": "CrossDeviceService",
+        "cantidad": 1,
+        "memoriaBytes": 15536128,
+        "cpuSegundos": 21.34375
+      },
+      {
+        "nombre": "csrss",
+        "cantidad": 2,
+        "memoriaBytes": 3018752,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "ctfmon",
+        "cantidad": 1,
+        "memoriaBytes": 10706944,
+        "cpuSegundos": 23.03125
+      },
+      {
+        "nombre": "DataExchangeHost",
+        "cantidad": 1,
+        "memoriaBytes": 3342336,
+        "cpuSegundos": 0.703125
+      },
+      {
+        "nombre": "DAX3API",
+        "cantidad": 2,
+        "memoriaBytes": 7897088,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "DefenderAiPlatformHost",
+        "cantidad": 1,
+        "memoriaBytes": 303104,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "DefenderSessionHelper",
+        "cantidad": 1,
+        "memoriaBytes": 3121152,
+        "cpuSegundos": 0.046875
+      },
+      {
+        "nombre": "dllhost",
+        "cantidad": 2,
+        "memoriaBytes": 2777088,
+        "cpuSegundos": 0.34375
+      },
+      {
+        "nombre": "docker",
+        "cantidad": 1,
+        "memoriaBytes": 22343680,
+        "cpuSegundos": 0.046875
+      },
+      {
+        "nombre": "Docker Desktop",
+        "cantidad": 4,
+        "memoriaBytes": 134127616,
+        "cpuSegundos": 185.171875
+      },
+      {
+        "nombre": "dwm",
+        "cantidad": 1,
+        "memoriaBytes": 26193920,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "ElevocControlService",
+        "cantidad": 1,
+        "memoriaBytes": 114688,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "esif_uf",
+        "cantidad": 1,
+        "memoriaBytes": 45056,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "explorer",
+        "cantidad": 1,
+        "memoriaBytes": 113561600,
+        "cpuSegundos": 162.546875
+      },
+      {
+        "nombre": "ExpressVPN.AppService",
+        "cantidad": 1,
+        "memoriaBytes": 16166912,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "ExpressVPN.SystemService",
+        "cantidad": 1,
+        "memoriaBytes": 12656640,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "ExpressVPN.VpnService",
+        "cantidad": 1,
+        "memoriaBytes": 6553600,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "extension-host",
+        "cantidad": 1,
+        "memoriaBytes": 5742592,
+        "cpuSegundos": 0.328125
+      },
+      {
+        "nombre": "FnHotkeyCapsLKNumLK",
+        "cantidad": 1,
+        "memoriaBytes": 8216576,
+        "cpuSegundos": 2.25
+      },
+      {
+        "nombre": "FnHotkeyUtility",
+        "cantidad": 1,
+        "memoriaBytes": 8667136,
+        "cpuSegundos": 2.59375
+      },
+      {
+        "nombre": "fontdrvhost",
+        "cantidad": 2,
+        "memoriaBytes": 729088,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "Idle",
+        "cantidad": 1,
+        "memoriaBytes": 8192,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "igfxCUIServiceN",
+        "cantidad": 1,
+        "memoriaBytes": 327680,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "igfxEMN",
+        "cantidad": 1,
+        "memoriaBytes": 233472,
+        "cpuSegundos": 0.6875
+      },
+      {
+        "nombre": "IntelAudioService",
+        "cantidad": 1,
+        "memoriaBytes": 2891776,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "IntelCpHDCPSvc",
+        "cantidad": 1,
+        "memoriaBytes": 593920,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "jhi_service",
+        "cantidad": 1,
+        "memoriaBytes": 16384,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "Lenovo.Modern.ImController",
+        "cantidad": 1,
+        "memoriaBytes": 16801792,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "LenovoUtilityService",
+        "cantidad": 1,
+        "memoriaBytes": 212992,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "LenovoVantage-(GenericMessagingAddin)",
+        "cantidad": 1,
+        "memoriaBytes": 3543040,
+        "cpuSegundos": 1.96875
+      },
+      {
+        "nombre": "LenovoVantage-(VantageCoreAddin)",
+        "cantidad": 1,
+        "memoriaBytes": 7561216,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "LenovoVantageService",
+        "cantidad": 1,
+        "memoriaBytes": 29462528,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "LMS",
+        "cantidad": 1,
+        "memoriaBytes": 32768,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "LNBITSSvc",
+        "cantidad": 1,
+        "memoriaBytes": 13852672,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "Locator",
+        "cantidad": 1,
+        "memoriaBytes": 20480,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "LockApp",
+        "cantidad": 1,
+        "memoriaBytes": 536576,
+        "cpuSegundos": 9.453125
+      },
+      {
+        "nombre": "LsaIso",
+        "cantidad": 1,
+        "memoriaBytes": 286720,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "lsass",
+        "cantidad": 1,
+        "memoriaBytes": 10620928,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "Memory Compression",
+        "cantidad": 1,
+        "memoriaBytes": 635305984,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "MessagingPlugin",
+        "cantidad": 1,
+        "memoriaBytes": 11882496,
+        "cpuSegundos": 13.5625
+      },
+      {
+        "nombre": "MicrosoftStartFeedProvider",
+        "cantidad": 1,
+        "memoriaBytes": 18784256,
+        "cpuSegundos": 4.125
+      },
+      {
+        "nombre": "MpDefenderCoreService",
+        "cantidad": 1,
+        "memoriaBytes": 8417280,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "msedgewebview2",
+        "cantidad": 13,
+        "memoriaBytes": 191422464,
+        "cpuSegundos": 1419.78125
+      },
+      {
+        "nombre": "MsMpEng",
+        "cantidad": 1,
+        "memoriaBytes": 190287872,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "msrdc",
+        "cantidad": 2,
+        "memoriaBytes": 9781248,
+        "cpuSegundos": 3.75
+      },
+      {
+        "nombre": "NgcIso",
+        "cantidad": 1,
+        "memoriaBytes": 667648,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "NisSrv",
+        "cantidad": 1,
+        "memoriaBytes": 4620288,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "node",
+        "cantidad": 4,
+        "memoriaBytes": 447934464,
+        "cpuSegundos": 9.515625
+      },
+      {
+        "nombre": "node_repl",
+        "cantidad": 2,
+        "memoriaBytes": 20819968,
+        "cpuSegundos": 0.203125
+      },
+      {
+        "nombre": "OfficeC2RClient",
+        "cantidad": 1,
+        "memoriaBytes": 1376256,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "OfficeClickToRun",
+        "cantidad": 1,
+        "memoriaBytes": 5857280,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "OneApp.IGCC.WinService",
+        "cantidad": 1,
+        "memoriaBytes": 5541888,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "pacjsworker",
+        "cantidad": 2,
+        "memoriaBytes": 2486272,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "powershell",
+        "cantidad": 1,
+        "memoriaBytes": 77881344,
+        "cpuSegundos": 0.59375
+      },
+      {
+        "nombre": "Registry",
+        "cantidad": 1,
+        "memoriaBytes": 15048704,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "RstMwService",
+        "cantidad": 1,
+        "memoriaBytes": 28672,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "RtkAudUService64",
+        "cantidad": 2,
+        "memoriaBytes": 1466368,
+        "cpuSegundos": 0.1875
+      },
+      {
+        "nombre": "RuntimeBroker",
+        "cantidad": 6,
+        "memoriaBytes": 52461568,
+        "cpuSegundos": 10.71875
+      },
+      {
+        "nombre": "SearchHost",
+        "cantidad": 1,
+        "memoriaBytes": 9334784,
+        "cpuSegundos": 6.328125
+      },
+      {
+        "nombre": "SearchIndexer",
+        "cantidad": 1,
+        "memoriaBytes": 14852096,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "Secure System",
+        "cantidad": 1,
+        "memoriaBytes": 34230272,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "SecurityHealthService",
+        "cantidad": 1,
+        "memoriaBytes": 2609152,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "SecurityHealthSystray",
+        "cantidad": 1,
+        "memoriaBytes": 212992,
+        "cpuSegundos": 0.078125
+      },
+      {
+        "nombre": "servicehost",
+        "cantidad": 1,
+        "memoriaBytes": 14336000,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "services",
+        "cantidad": 1,
+        "memoriaBytes": 5689344,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "ShellExperienceHost",
+        "cantidad": 1,
+        "memoriaBytes": 630784,
+        "cpuSegundos": 0.9375
+      },
+      {
+        "nombre": "ShellHost",
+        "cantidad": 1,
+        "memoriaBytes": 11194368,
+        "cpuSegundos": 0.859375
+      },
+      {
+        "nombre": "sihost",
+        "cantidad": 1,
+        "memoriaBytes": 14598144,
+        "cpuSegundos": 19.125
+      },
+      {
+        "nombre": "smss",
+        "cantidad": 1,
+        "memoriaBytes": 163840,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "spacedeskService",
+        "cantidad": 1,
+        "memoriaBytes": 364544,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "spacedeskServiceTray",
+        "cantidad": 1,
+        "memoriaBytes": 5554176,
+        "cpuSegundos": 0.15625
+      },
+      {
+        "nombre": "spoolsv",
+        "cantidad": 1,
+        "memoriaBytes": 2359296,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "sqlwriter",
+        "cantidad": 1,
+        "memoriaBytes": 28672,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "StartMenuExperienceHost",
+        "cantidad": 1,
+        "memoriaBytes": 11952128,
+        "cpuSegundos": 18.609375
+      },
+      {
+        "nombre": "svchost",
+        "cantidad": 92,
+        "memoriaBytes": 475996160,
+        "cpuSegundos": 322.359375
+      },
+      {
+        "nombre": "System",
+        "cantidad": 1,
+        "memoriaBytes": 3706880,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "SystemSettings",
+        "cantidad": 1,
+        "memoriaBytes": 3178496,
+        "cpuSegundos": 9.96875
+      },
+      {
+        "nombre": "taskhostw",
+        "cantidad": 2,
+        "memoriaBytes": 8245248,
+        "cpuSegundos": 6.703125
+      },
+      {
+        "nombre": "TextInputHost",
+        "cantidad": 1,
+        "memoriaBytes": 16936960,
+        "cpuSegundos": 12.828125
+      },
+      {
+        "nombre": "UDClientService",
+        "cantidad": 1,
+        "memoriaBytes": 6848512,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "uihost",
+        "cantidad": 1,
+        "memoriaBytes": 13914112,
+        "cpuSegundos": 29.796875
+      },
+      {
+        "nombre": "unsecapp",
+        "cantidad": 3,
+        "memoriaBytes": 39596032,
+        "cpuSegundos": 0.515625
+      },
+      {
+        "nombre": "UserOOBEBroker",
+        "cantidad": 1,
+        "memoriaBytes": 2621440,
+        "cpuSegundos": 0.09375
+      },
+      {
+        "nombre": "vmcompute",
+        "cantidad": 1,
+        "memoriaBytes": 2158592,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "vmmemWSL",
+        "cantidad": 1,
+        "memoriaBytes": 994856960,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "vmwp",
+        "cantidad": 1,
+        "memoriaBytes": 5279744,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "VoiceAssistantService",
+        "cantidad": 1,
+        "memoriaBytes": 2764800,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "WhatsApp.Root",
+        "cantidad": 1,
+        "memoriaBytes": 43151360,
+        "cpuSegundos": 133.96875
+      },
+      {
+        "nombre": "WidgetBoard",
+        "cantidad": 1,
+        "memoriaBytes": 11894784,
+        "cpuSegundos": 0.8125
+      },
+      {
+        "nombre": "WidgetService",
+        "cantidad": 1,
+        "memoriaBytes": 12869632,
+        "cpuSegundos": 3.640625
+      },
+      {
+        "nombre": "wininit",
+        "cantidad": 1,
+        "memoriaBytes": 1605632,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "winlogon",
+        "cantidad": 1,
+        "memoriaBytes": 7938048,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "wlanext",
+        "cantidad": 1,
+        "memoriaBytes": 1056768,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "WmiApSrv",
+        "cantidad": 1,
+        "memoriaBytes": 36864,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "WmiPrvSE",
+        "cantidad": 2,
+        "memoriaBytes": 22614016,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "WMIRegistrationService",
+        "cantidad": 1,
+        "memoriaBytes": 24576,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "wsl",
+        "cantidad": 8,
+        "memoriaBytes": 5099520,
+        "cpuSegundos": 6.109375
+      },
+      {
+        "nombre": "wslhost",
+        "cantidad": 8,
+        "memoriaBytes": 30646272,
+        "cpuSegundos": 0.40625
+      },
+      {
+        "nombre": "wslrelay",
+        "cantidad": 1,
+        "memoriaBytes": 921600,
+        "cpuSegundos": 0.046875
+      },
+      {
+        "nombre": "wslservice",
+        "cantidad": 1,
+        "memoriaBytes": 6156288,
+        "cpuSegundos": 0
+      },
+      {
+        "nombre": "WUDFHost",
+        "cantidad": 4,
+        "memoriaBytes": 4419584,
+        "cpuSegundos": 0
+      }
+    ],
+    "node": {
+      "version": "v24.14.0",
+      "pid": 6132,
+      "heapLimiteBytes": 2348810240,
+      "memoria": {
+        "rss": 414314496,
+        "heapTotal": 313008128,
+        "heapUsed": 193979072,
+        "external": 35359257,
+        "arrayBuffers": 1425764
+      },
+      "cpu": {
+        "user": 6093000,
+        "system": 2546000
+      },
+      "execArgv": [],
+      "serviciosEnMismoProceso": [
+        "backend",
+        "audit-service",
+        "productor",
+        "sonda"
+      ],
+      "limiteCpu": "sin cuota de proceso impuesta por el lanzador"
+    },
+    "docker": {
+      "version": "28.4.0",
+      "cpu": 8,
+      "memoriaBytes": 3999506432
+    },
+    "contenedores": [
+      {
+        "servicio": "audit-db",
+        "imagenId": "sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e",
+        "memoriaBytes": 0,
+        "memoriaSwapBytes": 0,
+        "nanoCpus": 0,
+        "cpuQuota": 0,
+        "cpuPeriod": 0,
+        "cpusetCpus": "",
+        "pidsLimit": null
+      },
+      {
+        "servicio": "postgres",
+        "imagenId": "sha256:92031b614897082103c00729ea26e62f118ecb59b71e27b5c3ac3a8dc13bff23",
+        "memoriaBytes": 0,
+        "memoriaSwapBytes": 0,
+        "nanoCpus": 0,
+        "cpuQuota": 0,
+        "cpuPeriod": 0,
+        "cpusetCpus": "",
+        "pidsLimit": null
+      },
+      {
+        "servicio": "rabbitmq",
+        "imagenId": "sha256:74a59d9520d8b80f11871ba942e8a63645050b6500b5b74c22475c91ac4ad089",
+        "memoriaBytes": 0,
+        "memoriaSwapBytes": 0,
+        "nanoCpus": 0,
+        "cpuQuota": 0,
+        "cpuPeriod": 0,
+        "cpusetCpus": "",
+        "pidsLimit": null
+      }
+    ],
+    "imagenes": [
+      {
+        "id": "sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e",
+        "digests": [
+          "postgres@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e"
+        ],
+        "arquitectura": "amd64"
+      },
+      {
+        "id": "sha256:92031b614897082103c00729ea26e62f118ecb59b71e27b5c3ac3a8dc13bff23",
+        "digests": [
+          "imresamu/postgis@sha256:92031b614897082103c00729ea26e62f118ecb59b71e27b5c3ac3a8dc13bff23"
+        ],
+        "arquitectura": "amd64"
+      },
+      {
+        "id": "sha256:74a59d9520d8b80f11871ba942e8a63645050b6500b5b74c22475c91ac4ad089",
+        "digests": [
+          "rabbitmq@sha256:74a59d9520d8b80f11871ba942e8a63645050b6500b5b74c22475c91ac4ad089"
+        ],
+        "arquitectura": "amd64"
+      },
+      {
+        "id": "sha256:a5ad6bc089a08d77c3ec49f3db8c6fa7a148e4073efcac44c675dbaf3568d8e1",
+        "digests": [
+          "grafana/k6@sha256:a5ad6bc089a08d77c3ec49f3db8c6fa7a148e4073efcac44c675dbaf3568d8e1"
+        ],
+        "arquitectura": "amd64"
+      }
+    ],
+    "k6": {
+      "version": "k6 v1.6.1+dirty (commit/2ac2bb560e-dirty, go1.25.7, linux/amd64)",
+      "limites": {
+        "nanoCpus": 1000000000,
+        "memoriaBytes": 536870912
+      }
+    },
+    "indices": [
+      {
+        "indexname": "audit_events_action_time_idx",
+        "indexdef": "CREATE INDEX audit_events_action_time_idx ON public.audit_events USING btree (action, occurred_at DESC, event_id DESC)"
+      },
+      {
+        "indexname": "audit_events_actor_time_idx",
+        "indexdef": "CREATE INDEX audit_events_actor_time_idx ON public.audit_events USING btree (actor_type, actor_id, occurred_at DESC, event_id DESC)"
+      },
+      {
+        "indexname": "audit_events_incident_time_idx",
+        "indexdef": "CREATE INDEX audit_events_incident_time_idx ON public.audit_events USING btree (incident_id, occurred_at DESC, event_id DESC)"
+      },
+      {
+        "indexname": "audit_events_incident_version_key",
+        "indexdef": "CREATE UNIQUE INDEX audit_events_incident_version_key ON public.audit_events USING btree (incident_id, incident_version)"
+      },
+      {
+        "indexname": "audit_events_pkey",
+        "indexdef": "CREATE UNIQUE INDEX audit_events_pkey ON public.audit_events USING btree (event_id)"
+      },
+      {
+        "indexname": "audit_events_time_idx",
+        "indexdef": "CREATE INDEX audit_events_time_idx ON public.audit_events USING btree (occurred_at DESC, event_id DESC)"
+      }
+    ],
+    "versionSql": [
+      {
+        "version": "PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit"
+      }
+    ],
+    "versionPrincipal": [
+      {
+        "version": "PostgreSQL 16.10 (Debian 16.10-1.pgdg12+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit"
+      }
+    ]
+  },
+  "inicioProgramado": "2026-12-20T19:34:52.568Z",
+  "k6Efectivo": {
+    "servicio": "carga-k6",
+    "imagenId": "sha256:a5ad6bc089a08d77c3ec49f3db8c6fa7a148e4073efcac44c675dbaf3568d8e1",
+    "memoriaBytes": 536870912,
+    "memoriaSwapBytes": 1073741824,
+    "nanoCpus": 1000000000,
+    "cpuQuota": 0,
+    "cpuPeriod": 0,
+    "cpusetCpus": "",
+    "pidsLimit": null
+  },
+  "muestras": [
+    {
+      "indice": 0,
+      "fase": "calentamiento",
+      "programadoMs": 0,
+      "retrasoInicioMs": 11.344599999996717,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 620.0475000000006,
+      "error": null,
+      "escrituraMs": 116.88699999999517,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 1,
+      "fase": "calentamiento",
+      "programadoMs": 200,
+      "retrasoInicioMs": 4.111099999994622,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 488.38699999999517,
+      "error": null,
+      "escrituraMs": 70.36100000000442,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 2,
+      "fase": "calentamiento",
+      "programadoMs": 400,
+      "retrasoInicioMs": 12.771099999998114,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 347.72239999999874,
+      "error": null,
+      "escrituraMs": 31.720500000003085,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 3,
+      "fase": "calentamiento",
+      "programadoMs": 600,
+      "retrasoInicioMs": 0.3864999999932479,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 122.03450000000157,
+      "error": null,
+      "escrituraMs": 48.9745000000039,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 4,
+      "fase": "calentamiento",
+      "programadoMs": 800,
+      "retrasoInicioMs": 1.866199999996752,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 1042.8953000000038,
+      "error": null,
+      "escrituraMs": 38.62120000000141,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 5,
+      "fase": "calentamiento",
+      "programadoMs": 1000,
+      "retrasoInicioMs": 0.6713999999992666,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 843.9973000000027,
+      "error": null,
+      "escrituraMs": 37.13749999999709,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 6,
+      "fase": "calentamiento",
+      "programadoMs": 1200,
+      "retrasoInicioMs": 9.412399999993795,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 727.1021000000037,
+      "error": null,
+      "escrituraMs": 37.6987999999983,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 7,
+      "fase": "calentamiento",
+      "programadoMs": 1400,
+      "retrasoInicioMs": 0.3948999999993248,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 507.3891000000003,
+      "error": null,
+      "escrituraMs": 91.38550000000396,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 8,
+      "fase": "calentamiento",
+      "programadoMs": 1600,
+      "retrasoInicioMs": 8.79439999999886,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 385.77130000000034,
+      "error": null,
+      "escrituraMs": 44.134600000004866,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 9,
+      "fase": "calentamiento",
+      "programadoMs": 1800,
+      "retrasoInicioMs": 0.20149999999557622,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 990.6595000000016,
+      "error": null,
+      "escrituraMs": 184.0077999999994,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 10,
+      "fase": "medicion",
+      "programadoMs": 2000,
+      "retrasoInicioMs": 0.7139999999999418,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 973.6213999999964,
+      "error": null,
+      "escrituraMs": 56.18280000000232,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 11,
+      "fase": "medicion",
+      "programadoMs": 2200,
+      "retrasoInicioMs": 15.361099999994622,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 838.4421999999977,
+      "error": null,
+      "escrituraMs": 56.27219999999943,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 12,
+      "fase": "medicion",
+      "programadoMs": 2400,
+      "retrasoInicioMs": 4.318599999998696,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 610.3847999999998,
+      "error": null,
+      "escrituraMs": 23.106800000001385,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 13,
+      "fase": "medicion",
+      "programadoMs": 2600,
+      "retrasoInicioMs": 1.9500999999945634,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 459.53190000000177,
+      "error": null,
+      "escrituraMs": 89.73939999999857,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 14,
+      "fase": "medicion",
+      "programadoMs": 2800,
+      "retrasoInicioMs": 0.13009999999485444,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 233.35639999999694,
+      "error": null,
+      "escrituraMs": 37.08849999999802,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 15,
+      "fase": "medicion",
+      "programadoMs": 3000,
+      "retrasoInicioMs": 1.036099999997532,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 118.56459999999788,
+      "error": null,
+      "escrituraMs": 43.98440000000119,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 16,
+      "fase": "medicion",
+      "programadoMs": 3200,
+      "retrasoInicioMs": 0.4660999999905471,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 1050.087599999999,
+      "error": null,
+      "escrituraMs": 90.47209999999905,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 17,
+      "fase": "medicion",
+      "programadoMs": 3400,
+      "retrasoInicioMs": 0.16539999999804422,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 876.2654999999941,
+      "error": null,
+      "escrituraMs": 48.12269999999262,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 18,
+      "fase": "medicion",
+      "programadoMs": 3600,
+      "retrasoInicioMs": 8.31579999999667,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 793.3047999999981,
+      "error": null,
+      "escrituraMs": 47.436900000000605,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 19,
+      "fase": "medicion",
+      "programadoMs": 3800,
+      "retrasoInicioMs": 7.955099999991944,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 620.2675000000017,
+      "error": null,
+      "escrituraMs": 21.436000000001513,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 20,
+      "fase": "medicion",
+      "programadoMs": 4000,
+      "retrasoInicioMs": 15.37170000000333,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 159.8640999999916,
+      "error": null,
+      "escrituraMs": 278.059699999998,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 21,
+      "fase": "medicion",
+      "programadoMs": 4200,
+      "retrasoInicioMs": 5.881200000003446,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 1126.8649000000005,
+      "error": null,
+      "escrituraMs": 164.7231000000029,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 22,
+      "fase": "medicion",
+      "programadoMs": 4400,
+      "retrasoInicioMs": 0.021699999997508712,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 1161.4397000000026,
+      "error": null,
+      "escrituraMs": 63.280999999988126,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 23,
+      "fase": "medicion",
+      "programadoMs": 4600,
+      "retrasoInicioMs": 7.245199999990291,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 977.9616999999998,
+      "error": null,
+      "escrituraMs": 39.064299999998184,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 24,
+      "fase": "medicion",
+      "programadoMs": 4800,
+      "retrasoInicioMs": 1.04309999999532,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 895.5426000000007,
+      "error": null,
+      "escrituraMs": 43.8636000000115,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    }
+  ],
+  "lecturas": {
+    "rutas": {
+      "global": {
+        "peticiones": 24,
+        "errores": 0,
+        "p95": 68.64999999999998,
+        "p50": 18,
+        "p99": 123.12999999999997,
+        "max": 139,
+        "p95Exitos": 68.64999999999998
+      },
+      "filtrado": {
+        "peticiones": 24,
+        "errores": 0,
+        "p95": 102.54999999999991,
+        "p50": 18.5,
+        "p99": 128.25,
+        "max": 134,
+        "p95Exitos": 102.54999999999991
+      },
+      "cursor": {
+        "peticiones": 24,
+        "errores": 0,
+        "p95": 39.39999999999999,
+        "p50": 15,
+        "p99": 60.78999999999999,
+        "max": 67,
+        "p95Exitos": 39.39999999999999
+      },
+      "detalle": {
+        "peticiones": 24,
+        "errores": 0,
+        "p95": 31.24999999999999,
+        "p50": 12.5,
+        "p99": 88.97999999999996,
+        "max": 106,
+        "p95Exitos": 31.24999999999999
+      },
+      "indicadores": {
+        "peticiones": 22,
+        "errores": 0,
+        "p95": 80.99999999999999,
+        "p50": 26.5,
+        "p99": 132.55999999999995,
+        "max": 146,
+        "p95Exitos": 80.99999999999999
+      }
+    },
+    "duracionRealMs": 14247.976312
+  },
+  "finVentana": {
+    "instanteMs": 5003.49059999999,
+    "duracionConsultasMs": 55.46830000000773,
+    "pendientesOutbox": 4,
+    "originales": 25,
+    "recibidos": 10021,
+    "diferenciaRecuentos": 4,
+    "memoriaNode": {
+      "rss": 229662720,
+      "heapTotal": 207810560,
+      "heapUsed": 144086080,
+      "external": 30905207,
+      "arrayBuffers": 1524754
+    },
+    "cpuNode": {
+      "user": 8531000,
+      "system": 3421000
+    },
+    "desfaseRelojMs": 3.9922000000078697
+  },
+  "cierreVerificado": true,
+  "errorRecorrido": "Operation failed: QueueDeclare; 404 (NOT-FOUND) with message \"NOT_FOUND - no queue 'events' in vhost 'audit'\"",
+  "dictamenFinal": "INCOMPLETO"
+}

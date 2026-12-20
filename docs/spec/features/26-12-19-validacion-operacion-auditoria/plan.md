@@ -5,7 +5,7 @@
 - Especificación: [spec.md](spec.md).
 - Issue/PR prevista: [#279](https://github.com/PulsadorUrbano/urban-pulse/issues/279), hacia `dev`.
 - Rama creada: `feature/validacion-operacion-auditoria`, base `286ae6ad46e7acc0eaf42485da083643d2f108bd`.
-- Estado: #280 confirmada en 21cc3ab; #281 verificada el 2026-12-20, pendiente de commit de Artina. #282-#283 sin iniciar.
+- Estado: #280 confirmada en 21cc3ab; #281 confirmada en 62c9167; #282 verificada el 2026-12-20, pendiente de commit de Artina. #283 sin iniciar.
 
 ## Preparación y base
 
@@ -79,14 +79,16 @@ Los nombres auxiliares pueden ajustarse a la estructura real sin ampliar el alca
 
 **Criterios:** CA5, CA8. **Commit propuesto:** `test: medir carga y retraso del flujo de auditoría (#282)`.
 
-- [ ] Preparar lanzador separado que reutilice el entorno aislado, escenario k6 de consultas y sonda Node de disponibilidad. No modificar lanzadores generales de k6 ajenos.
-- [ ] Fijar imágenes/versiones usadas y registrar manifiesto real del equipo, recursos, revisión, índices y recuentos antes de medir. No rellenar recursos con suposiciones.
-- [ ] Cargar 10.000 eventos iniciales; comprobar 1.000 incidencias y datos representativos para filtros, cursores, detalle y estadísticas. Preparación fuera del tiempo medido.
-- [ ] Comprobar humo corto únicamente para validar el lanzador; después ejecutar escenario de spec: 30 s calentamiento, 120 s medidos, 5 cambios/s y 5 VUs de lecturas.
-- [ ] Registrar disponibilidad observada desde confirmación HTTP, intervalo de sondeo, timeouts, errores, descartados, tasas logradas y denominadores. Latencias separadas por ruta.
-- [ ] Evaluar 95 % < 5 s y p95 < 500 ms, documentar si se cumplen o incumplen y sus límites. Una ejecución incompleta queda pendiente, nunca superada.
-- [ ] Guardar resumen y datos numéricos sin secretos; comprobar limpieza/persistencia y evitar repetir carga si no hay cambios o dudas que lo justifiquen.
-- [ ] Dar comando de commit y esperar confirmación antes de #283. Si la ejecución externa está pendiente, mantener la subissue abierta hasta recibir evidencia.
+- [x] Preparar lanzador separado que reutilice el entorno aislado, escenario k6 de consultas y sonda Node de disponibilidad. No modificar lanzadores generales de k6 ajenos.
+- [x] Fijar imágenes/versiones usadas y registrar manifiesto real del equipo, recursos, revisión, índices y recuentos antes de medir. No rellenar recursos con suposiciones.
+- [x] Cargar 10.000 eventos iniciales; comprobar 1.000 incidencias y datos representativos para filtros, cursores, detalle y estadísticas. Preparación fuera del tiempo medido.
+- [x] Ejecutar humo corto y registrar sus fallos; después escenario completo de spec superado: 30 s calentamiento, 120 s medidos, 5 cambios/s y 5 VUs. No reclasificar como correcto el humo incompleto.
+- [x] Registrar disponibilidad observada desde confirmación HTTP, intervalo de sondeo, timeouts, errores, descartados, tasas logradas y denominadores. Latencias separadas por ruta.
+- [x] Evaluar 95 % < 5 s y p95 < 500 ms, documentar si se cumplen o incumplen y sus límites. Una ejecución incompleta queda pendiente, nunca superada.
+- [x] Guardar resumen y datos numéricos sin secretos; comprobar limpieza/persistencia y evitar repetir carga si no hay cambios o dudas que lo justifiquen.
+- [x] Dar comando de commit; esperar confirmación antes de #283.
+
+Manifiesto real antes/después, preparación sintética, escenario completo e informes numéricos/Markdown verificados en urbanpulse-integrada-728e8fb935da; límites y resultados en el registro final. No se atribuye éxito a los humos incompletos.
 
 ## #283: operación y restauración
 
@@ -195,3 +197,37 @@ Al cerrar se comprueban cero entregas en events/retry/failed en este recorrido, 
 Checks independientes: build/lint backend y 713 pruebas/50 suites correctos; dos avisos de lint previos. Tras recibir el recorrido completo solo cambia documentación y se revisan sintaxis, rutas y diff, sin repetir integración ni suites costosas. CA3, CA4 y aislamiento/cierre de CA8 correspondientes a #281 verificados con estos límites. No acredita AWS, Observe/AppModule completo, frontend, colector común, rendimiento #282 ni restauración #283.
 
 Entrega para commit: `test: verificar el flujo completo y la recuperación de auditoría (#281)`. Sin commits, push ni cambios en GitHub ejecutados. Esperar confirmación del commit de Artina antes de comenzar #282.
+
+### Inicio #282 - 2026-12-20
+
+Artina confirma el commit de #281: 62c9167 comprobado y árbol limpio antes de empezar. Reconsulta de #282 en GitHub: abierta, título «Auditoría: Preparar y ejecutar mediciones de carga y retraso de auditoría», mismo alcance aprobado, sin comentarios. Instrucciones y contratos de prioridad/listado/indicadores revisados. APIs k6 contrastadas con documentación oficial; Context7 no está disponible. Se fija grafana/k6:1.6.1 con resumen legacy explícito, sin instalar dependencias ni modificar escenarios de rendimiento ajenos.
+
+Preparados verify:auditoria-carga, escenario k6, preparación histórica sintética y evaluador con pruebas de límites/errores/denominadores. Se reutiliza el entorno integrado, conservando sus valores por defecto; solo el lanzador de carga solicita bind 0.0.0.0 para k6 en Docker Desktop. La historia inicial pasa por el validador productivo y Prisma, fuera de medición; no se atribuyen operaciones HTTP ni publicaciones históricas a esa preparación. El manifiesto registra recursos e índices reales, imágenes/revisión y hashes de scripts; informes bajo docs/auditoria/resultados-carga/, sin JWT ni cuerpos. Se conservan muestras de ambas fases, pendientes al acabar la ventana y reconciliación posterior, sin ocultar fallos.
+
+Checks independientes: build y lint backend correctos (los mismos dos avisos previos), suite completa de 727 pruebas/51 suites correcta. Tras añadir un caso que impide dar por bueno un humo con errores, suite focalizada de 15 casos correcta y lint focalizado correcto; no se repite la suite completa solo por esa ampliación de pruebas. Sintaxis Node, UTF-8, enlaces locales y git diff --check correctos. No cambia producción ni código de audit-service, por lo que no se repiten sus pruebas anteriores.
+
+Chequeo independiente de la preparación con el validador v1 real y límites SQL/HTTP sustituidos: detectó que el actor de alta sintética debía ser civic, no admin. Corregido en la fixture; los 10.000 eventos pasan el contrato, con 1.000 identificadores de detalle y prioridad final low. Este chequeo no acredita persistencia, consultas ni carga reales.
+
+Intento de humo del asistente bloqueado en docker info por Access is denied a dockerDesktopLinuxEngine, antes de crear recursos. Cierre confirma que no se llegaron a crear recursos Docker. Solicitado a Artina `npm run verify:auditoria-carga -- --humo` desde backend, con salida completa y cierre. Humo real, manifiesto del equipo de ejecución, medición completa, objetivos y CA5 siguen pendientes; no hay resultados numéricos inventados ni commit propuesto como listo.
+
+Primer humo de Artina: urbanpulse-integrada-dd91c6cf583f, bases integrada_f21fbf115f7841bbb4b40c6c5c5f713b. Migraciones/reaplicación, módulos y topología correctos; imagen k6 1.6.1 descargada (digest sha256:a5ad6bc089a08d77c3ec49f3db8c6fa7a148e4073efcac44c675dbaf3568d8e1). La preparación falla antes de iniciar carga: createMany de Incident sin ubicación infringe el trigger diferido de 20261118000000_close_model. Se corrige solo la fixture, insertando incidencias y ubicaciones en una misma transacción y exigiendo 1.000 filas de cada modelo; se conserva la restricción de producción. Cierre correcto, temporales propios eliminados y tres volúmenes conservados. El mensaje de contenedor k6 ausente procedía del intento de limpieza previo a su creación: ahora se comprueba su existencia antes de retirarlo. No hay latencias ni objetivos acreditados por este intento; repetición del humo pendiente.
+
+Segundo humo de Artina: urbanpulse-integrada-60aea27ddd53, bases integrada_cf70b59c16044c49b2c678175467f68b. Preparación real correcta: 1.000 incidencias/ubicaciones y 10.000 eventos, outbox vacía. Manifiesto y límites efectivos k6 (una CPU, 512 MiB) registrados. Se ejecuta k6: 15/15 escrituras medidas confirmadas y observadas, sin errores de sondeo; cinco rutas con peticiones sin errores. El recorrido falla después, en la inspección final: el runner usa events en vez de urbanpulse.audit.events. Se corrige la reconciliación para usar las constantes de nombres productivos y la sesión devuelta por abrir, sin cambiar broker ni producción. El primer inspect de k6 también esperaba un contenedor aún no creado; ahora se espera su existencia antes de inspeccionarlo, evitando ese diagnóstico transitorio. La deprecación de summary legacy es conocida y no causó el fallo; se mantiene versión fijada y parser.
+
+El informe original resultado.json conserva INCOMPLETO y el cierre verificado (temporales propios, aplicaciones, contenedores/red retirados, volúmenes conservados); no se reescribe para atribuir éxito posterior. Los datos del humo no acreditan 5 s/500 ms ni reconciliación completa. Tras comprobación estática del arreglo de nombres se solicita el escenario completo, que volverá a ejecutar preparación, carga y reconciliación; no se repite otro humo solo para comprobar esa corrección determinista. CA5 permanece pendiente de dicho recorrido y dictamen.
+
+### Cierre técnico de #282 - 2026-12-20
+
+Recorrido completo de Artina: urbanpulse-integrada-728e8fb935da, bases integrada_f2a3b145682749c48031c9d1b7d46ebe. Build y migraciones/reaplicación correctos, 1.000 incidencias/ubicaciones y 10.000 eventos iniciales validados. Calentamiento 30 s/150 escrituras; medición 120 s/600 escrituras programadas y cinco VUs. Dictamen CUMPLIDO confirmado por salida completa, revisión del JSON y recálculo independiente con el evaluador. Hashes de todos los scripts coinciden con el manifiesto al recibir el resultado.
+
+Confirmadas y visibles 600/600, todas dentro de la ventana, sin descartes ni errores de sondeo; 100 % consultables antes de 5 s, máximo observado 1.358,26 ms. Tasa lograda 5/s. Lecturas medidas: 5.345, cero errores; p95 global 20 ms, filtrado 20 ms, cursor 22,55 ms, detalle 18 ms e indicadores 34 ms. Son datos locales desde respuesta HTTP confirmada, no desde el commit SQL exacto.
+
+Manifiesto real completo: i7-1165G7/ocho CPU lógicas, RAM host 8.379.490.304 bytes; Docker 28.4.0/ocho CPU/3.999.506.432 bytes; Node 24.14.0. k6 una CPU y 512 MiB efectivos. Recursos estables y límites/índices/versiones registrados en JSON. Backend, audit-service, productor y sonda comparten proceso host; el resultado no representa despliegue cloud ni capacidad con procesos aislados.
+
+Al acabar la ventana se registran cinco pendientes de outbox; los recuentos separados no representan instantánea SQL. Reconciliación final: 750 originales reales, 10.750 recibidos, cero ausentes/pendientes, integridad exacta y tres colas con cero mensajes listos. Cierre comprobado: aplicaciones/pools/transporte, contenedores/red y temporales propios retirados, tres volúmenes conservados. Informe completo en docs/auditoria/resultados-carga/urbanpulse-integrada-728e8fb935da/; informe del humo anterior conservado como INCOMPLETO.
+
+Avisos: k6 legacy deprecado pero fijado; espera Node negativa de aproximadamente 0,31 ms por cruzar el plazo entre dos lecturas de performance.now. Se corrige solo la función de espera para calcular una vez el restante y retornar si ya venció. Comprobados localmente cruce de plazo y cancelación de la función con reloj/control de espera sustituidos, sin temporizadores negativos. Los informes/hashes originales se conservan; este ajuste de espera no cambia perfil, umbrales ni contratos y no justifica repetir carga. Cancelación global por señal sigue sin ensayo dinámico.
+
+Checks de esta subissue: suite backend completa de 727 pruebas/51 suites, ampliación posterior focalizada de 15 casos correcta, build/lint correctos con dos avisos previos; sintaxis, enlaces/UTF-8 y diff revisados. No se modifican dependencias ni producción. CA5 y aislamiento/cierre de CA8 de #282 verificados dentro de estos límites; colector común y #283 siguen pendientes.
+
+Entrega para commit: `test: medir carga y retraso del flujo de auditoría (#282)`. Sin commits, push ni cambios en GitHub ejecutados. Esperar confirmación del commit de Artina antes de comenzar #283.

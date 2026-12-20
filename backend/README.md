@@ -196,3 +196,7 @@ Logs seguros con correlación y métricas privadas opcionales en `GET /internal/
 ## Verificación integrada de auditoría (#281)
 
 Desde esta carpeta, `npm run verify:auditoria` comprueba operaciones HTTP/JWT → outbox → RabbitMQ → audit-db → consultas, incluidos permisos, rollback, caídas, reenvío y duplicados. Usa recursos aislados y conserva volúmenes; requiere dependencias de ambos servicios y Docker. Recorrido, límites externos y limpieza en la [guía de pruebas integradas](../docs/auditoria/pruebas-integradas.md). Resultados ejecutados y pendientes en el plan enlazado desde esa guía.
+
+## Mediciones locales de auditoría (#282)
+
+Desde esta carpeta, `npm run verify:auditoria-carga -- --humo` comprueba el lanzador; `npm run verify:auditoria-carga` ejecuta la carga completa. Usa k6 en Docker y recursos aislados, conserva volúmenes y guarda evidencias bajo `docs/auditoria/resultados-carga/`. Perfil, recursos, límites y criterios de dictamen en la [guía de carga](../docs/auditoria/carga.md). Preparar el script o superar el humo no acredita los objetivos de 5 s/500 ms.

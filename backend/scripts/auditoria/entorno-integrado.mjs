@@ -56,7 +56,9 @@ export class EntornoIntegrado {
   creado = false;
   arrancado = false;
 
-  constructor() {
+  constructor({ escuchaBackend = '127.0.0.1' } = {}) {
+    assert.ok(['127.0.0.1', '0.0.0.0'].includes(escuchaBackend));
+    this.escuchaBackend = escuchaBackend;
     this.entornoAnterior = Object.fromEntries(
       ['NODE_ENV', 'DEV_MODE'].map((clave) => [clave, process.env[clave]]),
     );
@@ -88,6 +90,7 @@ export class EntornoIntegrado {
       capturar = false,
       entrada = '',
       limpieza = false,
+      codigosAceptados = [0],
     } = {},
   ) {
     return new Promise((resolver, rechazar) => {
@@ -118,7 +121,7 @@ export class EntornoIntegrado {
       hijo.once('error', rechazar);
       hijo.once('close', (codigo) => {
         this.procesos.delete(hijo);
-        codigo === 0
+        codigosAceptados.includes(codigo)
           ? resolver(salida)
           : rechazar(new Error('COMANDO_INCOMPLETO'));
       });
@@ -396,7 +399,7 @@ export class EntornoIntegrado {
     const app = modulo.createNestApplication({ logger: this.logger });
     this.aplicaciones.add(app);
     this.appBackend = app;
-    await app.listen(0, '127.0.0.1');
+    await app.listen(0, this.escuchaBackend);
     this.urlBackend = 'http://127.0.0.1:' + app.getHttpServer().address().port;
   }
 
