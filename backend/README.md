@@ -192,3 +192,7 @@ Privacidad de telemetría: /audit y sus subrutas se excluyen de la captura HTTP 
 ## Observabilidad de auditoría (#280)
 
 Logs seguros con correlación y métricas privadas opcionales en `GET /internal/metrics`, con `AUDIT_METRICS_ENABLED` y un `AUDIT_METRICS_TOKEN` independiente. Configuración, catálogo, límites de los gauges e integración con el colector en la [guía de observabilidad](../docs/auditoria/observabilidad.md). Verificación aislada nueva desde `backend/`: `npm run verify:observabilidad`; no sustituye el recorrido completo ni las pruebas de carga.
+
+## Verificación integrada de auditoría (#281)
+
+Desde esta carpeta, `npm run verify:auditoria` comprueba operaciones HTTP/JWT → outbox → RabbitMQ → audit-db → consultas, incluidos permisos, rollback, caídas, reenvío y duplicados. Usa recursos aislados y conserva volúmenes; requiere dependencias de ambos servicios y Docker. Recorrido, límites externos y limpieza en la [guía de pruebas integradas](../docs/auditoria/pruebas-integradas.md). Resultados ejecutados y pendientes en el plan enlazado desde esa guía.

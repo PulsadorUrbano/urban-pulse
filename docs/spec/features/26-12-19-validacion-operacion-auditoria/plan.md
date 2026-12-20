@@ -5,7 +5,7 @@
 - Especificación: [spec.md](spec.md).
 - Issue/PR prevista: [#279](https://github.com/PulsadorUrbano/urban-pulse/issues/279), hacia `dev`.
 - Rama creada: `feature/validacion-operacion-auditoria`, base `286ae6ad46e7acc0eaf42485da083643d2f108bd`.
-- Estado: #280 implementada y verificada el 2026-12-19; pendiente del commit de Artina. #281–#283 sin iniciar.
+- Estado: #280 confirmada en 21cc3ab; #281 verificada el 2026-12-20, pendiente de commit de Artina. #282-#283 sin iniciar.
 
 ## Preparación y base
 
@@ -59,21 +59,21 @@ Los nombres auxiliares pueden ajustarse a la estructura real sin ampliar el alca
 - [x] Probar autenticación, desactivación, fallos, registro múltiple, cierre, cardinalidad y privacidad con valores sensibles centinela. Incluir guard/errores en las mediciones de consultas.
 - [x] Probar muestreo real y scrape local aislado; preparar ejemplo de integración común. Distinguir colector local probado de colector compartido pendiente.
 - [x] Ejecutar checks de los componentes modificados, registrar evidencia, revisar diff y actualizar spec/plan.
-- [ ] Dar comando de commit con archivos explícitos; incluir documentos iniciales. Esperar confirmación y comprobar commit antes de #281.
+- [x] Comando entregado y commit de Artina comprobado: 21cc3ab, del 2026-12-19 a las 13:09 +0100; árbol limpio al iniciar #281.
 
 ## #281: recorrido integrado y recuperación
 
 **Criterios:** CA3, CA4, CA8. **Commit propuesto:** `test: verificar el flujo completo y la recuperación de auditoría (#281)`.
 
-- [ ] Leer fichas de estado/asignación/fotos y reutilizar las fixtures y patrones de los verificadores previos; no copiar sus suites enteras.
-- [ ] Preparar proyecto/bases/puertos nuevos, credenciales exclusivas de prueba, SQL TCP antes de migrar y login real. Compilar ambos componentes automáticamente.
-- [ ] Cubrir las cinco acciones y actor automático real, con diferencias de frontera declaradas para fotos/S3 y dependencias externas.
-- [ ] Comparar evento de outbox con audit-db y detalle HTTP, más filtros, cursor y agregados del conjunto estabilizado.
-- [ ] Probar rechazo/rollback, permisos actuales, caídas separadas, acumulación, recuperación, fallido/reenvío y reentrega sin cambiar fila/receivedAt/conteos.
-- [ ] Verificar métricas y logs seguros durante esos fallos. Si hay un defecto de producción que bloquea el criterio, corregirlo con prueba útil y registrar el cambio.
-- [ ] Cerrar recursos y comprobar limpieza también en error/cancelación; preservar volúmenes identificados. Informar fallos de limpieza, sin ocultarlos con catch silencioso.
-- [ ] Ejecutar `npm run verify:auditoria` desde backend; si Docker está bloqueado, completar checks independientes y solicitar salida completa a Artina, incluido cierre y código de salida.
-- [ ] Revisar evidencia, documentación y diff; dar comando de commit y esperar confirmación antes de #282.
+- [x] Leer fichas de estado/asignación/fotos y reutilizar las fixtures y patrones de los verificadores previos; no copiar sus suites enteras.
+- [x] Preparar proyecto/bases/puertos nuevos, credenciales exclusivas de prueba, SQL TCP antes de migrar y login real. Compilar ambos componentes automáticamente.
+- [x] Cubrir las cinco acciones y actor automático real, con diferencias de frontera declaradas para fotos/S3 y dependencias externas.
+- [x] Comparar evento de outbox con audit-db y detalle HTTP, más filtros, cursor y agregados del conjunto estabilizado.
+- [x] Probar rechazo/rollback, permisos actuales, caídas separadas, acumulación, recuperación, fallido/reenvío y reentrega sin cambiar fila/receivedAt/conteos.
+- [x] Verificar métricas y logs seguros durante esos fallos. Si hay un defecto de producción que bloquea el criterio, corregirlo con prueba útil y registrar el cambio.
+- [x] Cerrar recursos y comprobar limpieza en éxito y error; preservar volúmenes identificados. Cancelación implementada y revisada, sin ensayo SIGINT/SIGTERM. Informar fallos de limpieza, sin ocultarlos con catch silencioso.
+- [x] Ejecutar `npm run verify:auditoria` desde backend; si Docker está bloqueado, completar checks independientes y solicitar salida completa a Artina, incluido cierre y código de salida.
+- [x] Revisar evidencia, documentación y diff; dar comando de commit y esperar confirmación antes de #282.
 
 ## #282: medir carga y disponibilidad
 
@@ -135,7 +135,7 @@ Tras cada subissue, sustituir pendientes por resultado real con fecha, responsab
 | CA8 | Cumplido para #280; pendiente en las siguientes fases | Proyecto aislado y cierre verificado en los tres recorridos de Artina, volúmenes conservados |
 
 - [x] Visto bueno inicial de Artina recibido el 2026-12-19.
-- [ ] #280 terminada, verificada y commit confirmado por Artina.
+- [x] #280 terminada, verificada y commit confirmado: 21cc3ab.
 - [ ] #281 terminada, verificada y commit confirmado por Artina.
 - [ ] #282 terminada, resultados reales revisados y commit confirmado por Artina.
 - [ ] #283 terminada, restauración/documentación verificadas y commit confirmado por Artina.
@@ -167,3 +167,31 @@ Resultados nuevos finales: backend 713 pruebas/50 suites y audit-service 277 pru
 Límites: la integración común de métricas sigue pendiente de acceso/aceptación del equipo; se entregan contrato y ejemplo de scrape, sin contactar a terceros. El verificador usa fixture SQL mínima y rutas HTTP controladas: no acredita migraciones, permisos de negocio, pipeline #281, carga #282 ni operación/restauración #283. El aviso de deprecación de prom-client está documentado. CA1, CA2 y la parte de CA8 de #280 quedan verificados con estos límites.
 
 Entrega para commit: `feat: observar el flujo de auditoría con logs y métricas (#280)`. Sin commit, push ni cambios en GitHub ejecutados. Esperar confirmación del commit de Artina antes de comenzar #281.
+
+### Inicio #281 — 2026-12-20
+
+Commit 21cc3ab y árbol limpio confirmados; Artina autoriza continuar. Reconsulta de #279/#281 en GitHub: abiertas, sin comentarios nuevos; #281 conserva el alcance de operación a consulta, permisos y recuperación. Leídas instrucciones, fichas de escrituras y verificadores previos. APIs de Test/overrideProvider, AMQP y Prisma config contrastadas con documentación oficial; Context7 no está disponible. Docker sigue denegando acceso al asistente.
+
+Preparado entorno compartido en scripts/auditoria/entorno-integrado.mjs y Compose en test/auditoria/integrada/: proyectos/bases/puertos nuevos, credenciales separadas, migraciones reales y reaplicación; módulos productivos de negocio/autenticación/publicación/consumo/consultas. Se sustituyen únicamente S3 y geocodificación, se desactiva contexto y no se arranca AppModule con Observe. Las fotos se prueban por HTTP multipart y su transacción SQL real, sin acreditar AWS. La CLI de fallidos se ejecuta en proceso separado con DOTENV_CONFIG_PATH apuntando al archivo vacío propio, para evitar leer .env personales.
+
+El escenario aplica pause/unpause real a broker/audit-db para conservar puertos y probar recuperación de las mismas instancias. Durante el fallo de audit-db no se presupone que un timeout excluya un commit tardío: la recuperación/reenvío admite esa incertidumbre y exige conciliación sin alterar fila/receivedAt. No se aceleran reintentos ni se cambia producción para forzar resultados. Evidencia funcional nueva pendiente.
+
+Comprobaciones independientes nuevas del asistente para #281 (2026-12-20): build/lint backend correctos (mismos dos avisos previos), 713 pruebas/50 suites correctas. Scripts formateados y válidos con node --check; Compose aislado válido con base de prueba explícita. Importaciones resueltas después de compilar; un intento previo durante regeneración de dist no podía importar el cliente, sin llegar a ejecutar casos. El recorrido posterior se bloquea en docker info por Access is denied, antes de crear recursos; cierre confirma que no se crearon recursos Docker. No se repiten unitarias de audit-service, cuyo código no cambia en #281. Verificación real solicitada a Artina mediante npm run verify:auditoria desde backend; pendiente de salida completa.
+
+Primer recorrido de Artina de verify:auditoria: urbanpulse-integrada-6e17234901b5, bases integrada_94a2de9f750d44c1a24835a4ac83478c. Build backend correcto; PostgreSQL y audit-db saludables. RabbitMQ termina con código 1 durante up --wait, antes de migrar o iniciar aplicaciones. No acredita ningún caso funcional. Contenedores/red retirados, temporales propios eliminados y tres volúmenes conservados. Se añade diagnóstico de ps/logs del broker antes de cleanup cuando falle el arranque; causa del cierre aún sin determinar. No se altera producción ni topología para asumir una solución sin logs.
+
+Segundo recorrido de Artina: urbanpulse-integrada-6ea64f51fd4f, base integrada_cf3d3ae9be63480c8acbc682c8eeffaa. Mismo fallo de arranque, ahora diagnosticado: RabbitMQ no puede leer /var/lib/rabbitmq/.erlang.cookie (eacces). Sin migraciones ni casos funcionales ejecutados; cierre correcto y volúmenes conservados. Revisados entrypoint y Dockerfile Alpine oficiales y documentación de cookie: broker y healthcheck se ejecutan ahora como usuario rabbitmq, y el healthcheck comprueba que la cookie exista y sea legible antes de lanzar herramientas Erlang. Evita creación adelantada como root; no se amplían permisos de la cookie, no se usan valores alternativos ni se borran volúmenes. Solo cambia el Compose de pruebas.
+
+Revisión adicional de aislamiento: dotenv 18 soporta DOTENV_PATH con prioridad sobre el nombre heredado DOTENV_CONFIG_PATH. El runner fija ambos nombres y quiet explícitamente para que un valor ambiental no seleccione un archivo personal; API confirmada con README/código instalado. Sintaxis y Compose revisados tras los ajustes.
+
+### Cierre técnico de #281 - 2026-12-20
+
+Tercer recorrido ejecutado por Artina: proyecto urbanpulse-integrada-e3d79c4a1ff6, bases integrada_5e5fc0e52412436488c1515bcc16def6. La salida completa termina con Verificación integrada completada. RabbitMQ arranca correctamente con el ajuste de usuario/healthcheck. Migraciones reales: 14 del backend y una de auditoría aplicadas, y segunda aplicación sin pendientes; compilación de ambos componentes correcta.
+
+Comprobados 12 eventos originales de extremo a extremo: cinco acciones y actor automático, valores/identidad/versiones y detalle exactos, fotos idempotentes con S3 sustituido, filtros/cursor/indicadores, ocho roles, permisos vigentes y DEV_MODE con JWT real. Rechazos y fallo SQL de outbox revierten negocio, versión y evento; operación posterior confirmada correctamente. Caídas separadas de broker, consumidor, servicio y audit-db conservan los eventos y recuperan consultas; agotamiento de tres reintentos reales, failed e inspección/reenvío CLI correctos. Reentrega sin modificar fila/receivedAt ni incrementar indicadores; logs correlacionados sin contenido centinela ni tokens.
+
+Al cerrar se comprueban cero entregas en events/retry/failed en este recorrido, aplicaciones/pools/transporte cerrados, contenedores/red retirados, temporales propios eliminados y tres volúmenes conservados. Los dos intentos anteriores siguen registrados como fallos de arranque, con cierre comprobado, sin atribuirles pruebas funcionales. Cancelación por señal implementada/revisada, sin ensayo SIGINT/SIGTERM; no se presenta como verificada dinámicamente.
+
+Checks independientes: build/lint backend y 713 pruebas/50 suites correctos; dos avisos de lint previos. Tras recibir el recorrido completo solo cambia documentación y se revisan sintaxis, rutas y diff, sin repetir integración ni suites costosas. CA3, CA4 y aislamiento/cierre de CA8 correspondientes a #281 verificados con estos límites. No acredita AWS, Observe/AppModule completo, frontend, colector común, rendimiento #282 ni restauración #283.
+
+Entrega para commit: `test: verificar el flujo completo y la recuperación de auditoría (#281)`. Sin commits, push ni cambios en GitHub ejecutados. Esperar confirmación del commit de Artina antes de comenzar #282.

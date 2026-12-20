@@ -2,7 +2,7 @@
 
 - Desarrolladora responsable: Artina (`artina09`).
 - Asistente de IA: Codex; modelo GPT-6, variante exacta no expuesta.
-- Estado: #280 implementada y verificada el 2026-12-19; pendiente del commit de Artina. #281–#283 sin iniciar.
+- Estado: #280 confirmada en 21cc3ab; #281 en implementación desde el 2026-12-20. #282–#283 sin iniciar.
 - Rama: `feature/validacion-operacion-auditoria`, desde `origin/dev` en `286ae6ad46e7acc0eaf42485da083643d2f108bd`.
 - Issue: [#279](https://github.com/PulsadorUrbano/urban-pulse/issues/279); subissues [#280](https://github.com/PulsadorUrbano/urban-pulse/issues/280), [#281](https://github.com/PulsadorUrbano/urban-pulse/issues/281), [#282](https://github.com/PulsadorUrbano/urban-pulse/issues/282) y [#283](https://github.com/PulsadorUrbano/urban-pulse/issues/283).
 - Referencias: [plan](plan.md), [diseño final](../../../disenyo/disenyo.md), [ADR 0011](../../../adr/0011-microservicio-auditoria.md), [contratos](../../../auditoria/contratos.md).
@@ -58,7 +58,7 @@ No hay configuración Prometheus/Grafana versionada en la base revisada; backend
 
 ## #281: verificación del flujo completo
 
-Nuevo comando previsto desde backend: `npm run verify:auditoria`, que compila ambos componentes y ejecuta un entorno con PostGIS, audit-db y RabbitMQ propios. Reutilizar patrones de los verificadores actuales, sin convertir la prueba en una concatenación costosa de los seis comandos anteriores.
+Comando implementado y verificado desde backend: `npm run verify:auditoria`, que compila ambos componentes y ejecuta un entorno con PostGIS, audit-db y RabbitMQ propios. Reutilizar patrones de los verificadores actuales, sin convertir la prueba en una concatenación costosa de los seis comandos anteriores.
 
 - Crear cuentas y relaciones desechables, login/JWT real, altas y cambios de estado, prioridad manual y asignación por HTTP. Prioridad automática por el método interno real, sin inventar una ruta pública.
 - Cubrir fotos con la confirmación transaccional real y almacenamiento S3 sustituido solo en el límite externo, siguiendo verify:outbox. Declarar expresamente que no acredita AWS ni subida real. Consultar las fichas de cada escritura antes de preparar los casos.
@@ -122,4 +122,4 @@ En éxito, fallo o cancelación, cerrar procesos hijos, HTTP, pools, AMQP, tempo
 | CA7 | Documentación refleja implementación y límites reales | #283 | ADR/guías revisados; sin aprobación de cliente supuesta |
 | CA8 | Pruebas aisladas, limpieza comprobada y estado honesto | Todas | Recursos identificados, cierre verificado y registro de superadas/fallidas/pendientes |
 
-CA1–CA2 están implementados y verificados para #280: unitarias/HTTP local del asistente y recorrido SQL/AMQP/Prometheus aislado completo de Artina. La integración con el colector común permanece pendiente explícitamente. Los demás criterios no se han implementado/verificado en esta issue. Los objetivos de rendimiento pueden resultar incumplidos: la entrega debe reflejarlo, sin marcar su cumplimiento por haber creado un script.
+CA1–CA2 están implementados y verificados para #280: unitarias/HTTP local del asistente y recorrido SQL/AMQP/Prometheus aislado completo de Artina. La integración con el colector común permanece pendiente explícitamente. CA3-CA4 y el aislamiento/cierre de CA8 de #281 están verificados por el recorrido integrado completo de Artina del 2026-12-20 (12 eventos originales), con evidencia en el plan y la guía de pruebas integradas. La cancelación por señal está implementada y revisada, sin ensayo dinámico. CA5-CA7 siguen pendientes de #282-#283. Los objetivos de rendimiento pueden resultar incumplidos: la entrega debe reflejarlo, sin marcar su cumplimiento por haber creado un script.
