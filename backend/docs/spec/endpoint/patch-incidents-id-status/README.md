@@ -13,4 +13,11 @@ El estado y su historial se escriben atómicamente con el actor autenticado y co
 - [Validación](../../../../src/incidents/cambiar-estado-incidencia.pipe.ts).
 - [Servicio](../../../../src/incidents/incidents.service.ts).
 
-> Excepción local: con `DEV_MODE=true` y `NODE_ENV=development` se omiten JWT, rol y propiedad, usando las identidades de desarrollo. Las validaciones y las escrituras reales se mantienen. Véase [especificación de DEV_MODE](../../features/26-11-29-swagger-dev-mode/spec.md).
+> Las escrituras requieren JWT real y rol vigente incluso con DEV_MODE; no utilizan identidades simuladas.
+
+## Outbox transaccional (2026-12-08)
+
+El cambio, sus historiales actuales, la versión por incidencia y un evento pendiente se guardan en la misma transacción. Si falla la outbox se revierte todo; el fallo de persistencia responde 503. El contador y el evento no se exponen en la respuesta. Esta fase no publica en RabbitMQ.
+
+- [Especificación de outbox](../../features/26-12-08-outbox-auditoria/spec.md).
+- [Plan y comprobaciones](../../features/26-12-08-outbox-auditoria/plan.md).

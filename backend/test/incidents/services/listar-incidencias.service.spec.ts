@@ -1,10 +1,13 @@
+import { OutboxAuditoriaService } from '../../../src/auditoria/services/outbox-auditoria.service.js';
 import {
   BadRequestException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { IncidentsService } from '../../../src/incidents/incidents.service.js';
+import { GeocodificacionInversaService } from '../../../src/incidents/services/geocodificacion-inversa.service.js';
 import { PrismaService } from '../../../src/prisma/prisma.service.js';
+import { crearGeocodificadorInversoFalso } from './geocodificador-inverso.fake.js';
 import { crearPrismaIncidenciasFake } from './prisma-incidencias.fake.js';
 
 const idCiudadano = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -20,7 +23,12 @@ describe('Listado de incidencias por ciudadano', () => {
     modulo = await Test.createTestingModule({
       providers: [
         IncidentsService,
+        OutboxAuditoriaService,
         { provide: PrismaService, useValue: prisma.prisma },
+        {
+          provide: GeocodificacionInversaService,
+          useValue: crearGeocodificadorInversoFalso(),
+        },
       ],
     }).compile();
     servicio = modulo.get(IncidentsService);
@@ -33,28 +41,37 @@ describe('Listado de incidencias por ciudadano', () => {
 
   it('filtra por ciudadano normalizado, ordena y devuelve únicamente el resumen', async () => {
     vi.setSystemTime(new Date('2026-10-23T08:00:00Z'));
-    const antigua = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Farola apagada',
-      civicId: idCiudadano,
-    });
+    const antigua = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Farola apagada',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
     vi.setSystemTime(new Date('2026-10-23T09:00:00Z'));
-    const reciente = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Banco roto',
-      civicId: idCiudadano,
-    });
-    await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Otra incidencia',
-      civicId: otroCiudadano,
-    });
+    const reciente = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Banco roto',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
+    await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Otra incidencia',
+        civicId: otroCiudadano,
+      },
+      { id: otroCiudadano, role: 'civic', ciudadanoId: otroCiudadano },
+    );
 
     await expect(
       servicio.listarPorCiudadano(idCiudadano.toUpperCase()),
@@ -70,13 +87,16 @@ describe('Listado de incidencias por ciudadano', () => {
 
   it('devuelve una lista vacía si no hay coincidencias', async () => {
     await expect(servicio.listarPorCiudadano(idCiudadano)).resolves.toEqual([]);
-    await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Otra incidencia',
-      civicId: otroCiudadano,
-    });
+    await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Otra incidencia',
+        civicId: otroCiudadano,
+      },
+      { id: otroCiudadano, role: 'civic', ciudadanoId: otroCiudadano },
+    );
     await expect(servicio.listarPorCiudadano(idCiudadano)).resolves.toEqual([]);
   });
 });
@@ -92,7 +112,12 @@ describe('Listado de todas las incidencias', () => {
     modulo = await Test.createTestingModule({
       providers: [
         IncidentsService,
+        OutboxAuditoriaService,
         { provide: PrismaService, useValue: prisma.prisma },
+        {
+          provide: GeocodificacionInversaService,
+          useValue: crearGeocodificadorInversoFalso(),
+        },
       ],
     }).compile();
     servicio = modulo.get(IncidentsService);
@@ -104,13 +129,16 @@ describe('Listado de todas las incidencias', () => {
   });
 
   it('incluye ubicación y categoría en el resumen para el mapa', async () => {
-    const creada = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Farola apagada',
-      civicId: idCiudadano,
-    });
+    const creada = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Farola apagada',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
 
     const pagina = await servicio.listarPagina(10, undefined, idCiudadano);
     expect(pagina.items[0]).toMatchObject({
@@ -124,21 +152,27 @@ describe('Listado de todas las incidencias', () => {
 
   it('devuelve resúmenes de todos los ciudadanos, ordenados del más reciente', async () => {
     vi.setSystemTime(new Date('2026-11-08T08:00:00Z'));
-    const antigua = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Farola apagada',
-      civicId: idCiudadano,
-    });
+    const antigua = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Farola apagada',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
     vi.setSystemTime(new Date('2026-11-08T09:00:00Z'));
-    const reciente = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Banco roto',
-      civicId: otroCiudadano,
-    });
+    const reciente = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Banco roto',
+        civicId: otroCiudadano,
+      },
+      { id: otroCiudadano, role: 'civic', ciudadanoId: otroCiudadano },
+    );
 
     await expect(servicio.listarPagina(10)).resolves.toMatchObject({
       items: [reciente, antigua].map(({ id, title, status, createdAt }) => ({
@@ -159,13 +193,16 @@ describe('Listado de todas las incidencias', () => {
   });
 
   it('devuelve resúmenes aislados que no permiten alterar el almacenamiento', async () => {
-    const creada = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Farola apagada',
-      civicId: idCiudadano,
-    });
+    const creada = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Farola apagada',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
     const listado = await servicio.listarPagina(10);
     listado.items[0].title = 'Título modificado';
     listado.items.length = 0;
@@ -182,29 +219,38 @@ describe('Listado de todas las incidencias', () => {
 
   it('pagina con cursor keyset sin repetir registros y considera la primera página la 0', async () => {
     vi.setSystemTime(new Date('2026-11-08T08:00:00Z'));
-    const primera = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Primera incidencia',
-      civicId: idCiudadano,
-    });
+    const primera = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Primera incidencia',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
     vi.setSystemTime(new Date('2026-11-08T09:00:00Z'));
-    const segunda = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Segunda incidencia',
-      civicId: otroCiudadano,
-    });
+    const segunda = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Segunda incidencia',
+        civicId: otroCiudadano,
+      },
+      { id: otroCiudadano, role: 'civic', ciudadanoId: otroCiudadano },
+    );
     vi.setSystemTime(new Date('2026-11-08T10:00:00Z'));
-    const tercera = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Tercera incidencia',
-      civicId: idCiudadano,
-    });
+    const tercera = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Tercera incidencia',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
 
     const paginaCero = await servicio.listarPagina(2);
     expect(paginaCero.pagina).toBe(0);
@@ -239,20 +285,26 @@ describe('Listado de todas las incidencias', () => {
   });
 
   it('mantiene el filtro por ciudadano al paginar', async () => {
-    await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Ciudadano A',
-      civicId: idCiudadano,
-    });
-    await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Ciudadano B',
-      civicId: otroCiudadano,
-    });
+    await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Ciudadano A',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
+    await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Ciudadano B',
+        civicId: otroCiudadano,
+      },
+      { id: otroCiudadano, role: 'civic', ciudadanoId: otroCiudadano },
+    );
     expect(
       (await servicio.listarPagina(10, undefined, idCiudadano)).items,
     ).toHaveLength(1);
@@ -265,29 +317,38 @@ describe('Listado de todas las incidencias', () => {
   it('aplica estado, prioridad, categoría y fechas en la consulta antes de paginar', async () => {
     const categoria = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
     vi.setSystemTime(new Date('2026-11-25T00:00:00.000Z'));
-    const primera = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Primera válida',
-      civicId: idCiudadano,
-    });
+    const primera = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Primera válida',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
     vi.setSystemTime(new Date('2026-11-25T23:59:59.999Z'));
-    const segunda = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Segunda válida',
-      civicId: idCiudadano,
-    });
+    const segunda = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Segunda válida',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
     vi.setSystemTime(new Date('2026-11-26T00:00:00.000Z'));
-    await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Fuera de fecha',
-      civicId: idCiudadano,
-    });
+    await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Fuera de fecha',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
     for (const row of prisma.incidencias.slice(0, 2)) {
       row.status = 'validated';
       row.priority = 'high';
@@ -342,28 +403,37 @@ describe('Listado de todas las incidencias', () => {
 
   it('cada filtro individual limita el resultado y oldest pagina con desempate por id', async () => {
     vi.setSystemTime(new Date('2026-11-24T12:00:00.000Z'));
-    const primera = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Primera',
-      civicId: idCiudadano,
-    });
-    const segunda = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Segunda',
-      civicId: idCiudadano,
-    });
+    const primera = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Primera',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
+    const segunda = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Segunda',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
     vi.setSystemTime(new Date('2026-11-25T12:00:00.000Z'));
-    const tercera = await servicio.create({
-      category: 'Iluminación',
-      latitude: 36.72,
-      longitude: -4.42,
-      title: 'Tercera',
-      civicId: idCiudadano,
-    });
+    const tercera = await servicio.create(
+      {
+        category: 'Iluminación',
+        latitude: 36.72,
+        longitude: -4.42,
+        title: 'Tercera',
+        civicId: idCiudadano,
+      },
+      { id: idCiudadano, role: 'civic', ciudadanoId: idCiudadano },
+    );
     const categoria = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
     Object.assign(prisma.incidencias[2], {
       status: 'validated',
@@ -387,10 +457,12 @@ describe('Listado de todas las incidencias', () => {
       ).toEqual([tercera.id]);
     }
     expect(
-      (await servicio.listarPagina(10, undefined, undefined, {
-        order: 'newest',
-        to: '2026-11-24',
-      })).items.map(({ id }) => id),
+      (
+        await servicio.listarPagina(10, undefined, undefined, {
+          order: 'newest',
+          to: '2026-11-24',
+        })
+      ).items.map(({ id }) => id),
     ).toEqual([primera.id, segunda.id].sort());
     const pagina = await servicio.listarPagina(1, undefined, undefined, {
       order: 'oldest',

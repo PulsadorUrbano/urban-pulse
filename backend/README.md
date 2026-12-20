@@ -50,11 +50,35 @@ Swagger se publica en `http://localhost:3000/`. `GET /health` devuelve `{ "statu
 
 ### Acceso libre para desarrollo
 
-Para ejecutar los endpoints desde Swagger sin iniciar sesión, configura `NODE_ENV=development` y `DEV_MODE=true` en `backend/.env` y reinicia. En Compose, usa el `.env` de la raíz. El modo afecta a todos los clientes HTTP de esa instancia. Omite JWT (incluso tokens inválidos), roles y propiedad. Usa el administrador de desarrollo para auditoría, y el ciudadano de desarrollo como propietario de incidencias nuevas. `/auth/me` devuelve el administrador de desarrollo.
+Con `NODE_ENV=development` y `DEV_MODE=true`, las consultas conservan el acceso de desarrollo para todos los clientes de la instancia. Configúralo en `backend/.env` o en el `.env` de la raíz para Compose y reinicia. `/auth/me` conserva el administrador de desarrollo; esa respuesta no acredita la identidad para una escritura.
 
-Las operaciones escriben en PostgreSQL y S3 normalmente; necesitan su configuración. Se mantienen las validaciones, transiciones legales, límites de fotos e idempotencia. El arranque falla si faltan las identidades de desarrollo o si DEV_MODE=true se usa fuera de development. Swagger indica el modo activo y no exige Bearer. Para restaurar JWT y permisos, configura `DEV_MODE=false` y reinicia. Login y registro conservan sus contratos.
+Crear incidencias, cambiar estado/prioridad/asignación y añadir fotos requieren JWT real y permisos vigentes incluso con DEV_MODE. En Swagger, inicia sesión y usa **Authorize** con ese token. Alta y fotos requieren rol `civic` y vínculo ciudadano; los demás cambios mantienen sus permisos de negocio. Las operaciones escriben en PostgreSQL y S3 normalmente. El arranque falla si faltan las identidades de desarrollo o si DEV_MODE=true se usa fuera de development. Login y registro conservan sus contratos.
 
 Especificación y plan: [acceso libre de desarrollo](docs/spec/features/26-11-29-swagger-dev-mode/spec.md).
+
+### Auditoría mediante outbox
+
+Antes de arrancar esta versión sobre una base existente, aplica sus migraciones desde `backend/`:
+
+```bash
+npx --yes pnpm@10.34.8 exec prisma migrate deploy --config prisma7.config.ts
+```
+
+Incidencia, historiales actuales, contador y evento pendiente se guardan en la misma transacción de la base principal. Si falla la outbox, se revierte el cambio. La primera operación auditada de una incidencia antigua empieza en la versión 1; no se importan historiales. S3 queda fuera de la transacción SQL. El evento de fotos contiene únicamente sus identificadores y un reintento de tanda confirmada no genera otro evento.
+
+La tabla `audit_outbox` conserva pendientes con `fechaPublicacion=null`. Esta entrega no los publica ni necesita RabbitMQ o `audit-service` disponibles para confirmar cambios. El publicador y consumidor se implementarán en issues posteriores; mientras tanto, los pendientes se acumulan sin limpieza automática.
+
+Para verificar migración, rollback y concurrencia con PostgreSQL real, desde `backend/` y con Docker Desktop disponible:
+
+```bash
+npm run verify:outbox
+```
+
+El comando compila y ejecuta los servicios sobre un PostgreSQL aislado del proyecto Compose `urbanpulse-outbox-verificacion`, con puerto local dinámico y una base nueva por ejecución. Usa credenciales de prueba y un doble de S3; no utiliza la base habitual, RabbitMQ ni AWS real. Aplica las migraciones anteriores, inserta datos de prueba, aplica la nueva y comprueba su reaplicación; después verifica eventos, versiones, idempotencia y rollback mediante un fallo SQL inyectado. Retira contenedores/red al finalizar y conserva el volumen y la base de evidencias. No ejecutes simultáneamente dos verificaciones con el mismo proyecto.
+
+Al ejecutar automáticamente `docker compose exec/run`, usar siempre `-T`.
+
+Alcance y resultados: [spec](docs/spec/features/26-12-08-outbox-auditoria/spec.md) y [plan](docs/spec/features/26-12-08-outbox-auditoria/plan.md).
 
 ## API
 
@@ -77,7 +101,9 @@ La PR #158 permite al frontend móvil crear incidencias mediante JSON y JWT. La 
 | `PATCH /incidents/:id/assignment` | Asignar departamento y equipo con motivo e historial. |
 | `GET /incidents/:id/assignments` | Consultar el historial de asignaciones según el ámbito del usuario. |
 
-El alta recibe JSON con `title` de 4 a 35 caracteres y coordenadas obligatorias. La categoría, la descripción, el activo y la dirección son opcionales. Si se indica una categoría debe estar activa. La descripción no tiene longitud mínima. `civicId` procede de la sesión y no se admite en el cuerpo. Tampoco se admiten `images`, archivos ni multipart en esa ruta. Devuelve `201`, el recurso y la cabecera `Location`. Las fotos se suben después por `POST /incidents/:id/images`; el detalle incluye URL de lectura temporales. Sin `S3_BUCKET` o `S3_REGION`, la subida devuelve `503` con un mensaje de configuración y la incidencia se puede crear sin fotos.
+El alta recibe JSON con `title` de 4 a 35 caracteres y coordenadas obligatorias. La categoría, la descripción, el activo y la dirección son opcionales. Si no se envía una dirección, el backend intenta resolverla con Nominatim; una dirección manual tiene prioridad. Los resultados solo se guardan si incluyen vía, número, código postal de cinco dígitos y distrito de Málaga reconocido. Los fallos del geocodificador no impiden crear la incidencia. `civicId` procede de la sesión y no se admite en el cuerpo. Tampoco se admiten `images`, archivos ni multipart en esa ruta. Devuelve `201`, el recurso y la cabecera `Location`. Las fotos se suben después por `POST /incidents/:id/images`; el detalle incluye URL de lectura temporales. Sin `S3_BUCKET` o `S3_REGION`, la subida devuelve `503` con un mensaje de configuración y la incidencia se puede crear sin fotos.
+
+La geocodificación usa `NOMINATIM_ENDPOINT`, `NOMINATIM_USER_AGENT` y `NOMINATIM_TIMEOUT_MS`, configurables en `backend/.env` al ejecutar el backend fuera de Compose o en el `.env` raíz para Compose. Solo se envían las coordenadas; no se envían el título, la descripción, el token ni la identidad del ciudadano. El cliente limita las consultas a una por segundo por proceso, abandona la cola al superar un segundo y mantiene el timeout activo hasta leer el cuerpo JSON. Si vence cualquiera de esos límites, la incidencia se crea sin dirección y la consulta vencida no se ejecuta después. Los resultados se guardan en una caché en memoria durante 24 horas. El servicio público de Nominatim es de baja capacidad: varias réplicas requieren un limitador compartido o un proveedor/servicio propio. Se debe respetar la [política de uso de Nominatim](https://operations.osmfoundation.org/policies/nominatim/) y, si los resultados se muestran directamente a usuarios, incluir la atribución de OpenStreetMap que exige el proveedor.
 
 `GET /auth/me` y las rutas de incidencia individuales utilizan `JwtAuthGuard`; el listado y el filtro `civicId` siguen sin requerir autenticación. El listado usa cursor keyset, no OFFSET. El arranque no configura CORS explícitamente.
 
@@ -101,6 +127,18 @@ Desde `backend/`:
 | `pnpm run format` | Reescribir el formato de los archivos TypeScript de `src/` y `test/`. |
 
 La configuración unitaria descubre `**/*.spec.ts` y la e2e `**/*.e2e-spec.ts`. 
+
+## Publicación de auditoría
+
+El publicador opcional envía los eventos de `audit_outbox` fuera de la transacción de negocio. Aplica la migración `20261209000000_publicador_outbox_auditoria` antes de activarlo. Conserva los eventos y su identidad al reintentar; pueden llegar repetidos o fuera de orden. Publicado significa confirmado y enrutado por RabbitMQ, no consumido por `audit-service` (pendiente de #262).
+
+Configura `AUDIT_PUBLISHER_ENABLED=true` y `AUDIT_RABBITMQ_URL` en tu entorno. Usa host `localhost` y el puerto publicado para el backend local, o `rabbitmq:5672` dentro de Compose, con vhost `audit`. Los ejemplos están en `backend/.env.example` y `.env.example` raíz. Arranca el broker desde la raíz con `docker compose --profile audit up -d rabbitmq`; el backend puede arrancar antes o continuar si RabbitMQ cae. No se requiere activar `audit-service` para publicar.
+
+Las reservas duran 30 segundos, la conexión/topología y la confirmación tienen un límite de 5 segundos cada una y los reintentos esperan de 1 a 60 segundos con variación acotada. Los tiempos se comparan con el reloj de PostgreSQL. Las reservas abandonadas se recuperan tras su caducidad y la próxima fecha persistida; no hay límite de reintentos ni eliminación automática. Para detener el envío, configura `AUDIT_PUBLISHER_ENABLED=false` y reinicia el backend: los cambios seguirán acumulando su outbox. Conserva la migración y los datos.
+
+Desde `backend/`, `npm run verify:publicador` (o `pnpm run verify:publicador`) comprueba migración, coordinación, fallos y recuperación en PostGIS/RabbitMQ aislados. Requiere Docker Desktop; crea un proyecto/base nuevos con puertos dinámicos y retira sus contenedores al terminar, conservando los volúmenes. No usa la base habitual ni AWS. Incluye una espera real de unos 32 segundos. La pérdida de confirmación se simula ocultando al trabajador una confirmación recibida realmente; el cierre de conexión en vuelo se prueba aparte.
+
+El consumo de mensajes del script solo inspecciona el broker de prueba. Resultados y limitaciones: [plan de #257](../docs/spec/features/26-12-09-publicador-outbox-auditoria/plan.md).
 
 ## Estructura del subproyecto
 
@@ -130,3 +168,23 @@ Las asignaciones requieren `cause` y resultado con departamento y equipo; se gua
 Las transiciones adicionales están implementadas con autorización por departamento o técnico asignado; las incidencias se conservan permanentemente y las fotos se guardan en S3.
 Los clientes deben enviar coordenadas al crear, y motivo al asignar. No se han adaptado los frontends en este cambio.
 La migración se detiene ante datos históricos incompatibles. La secuencia completa se comprobó en un PostgreSQL temporal; ninguna base existente fue modificada.
+
+## Rol auditor (#268, 2026-12-13)
+
+El rol `auditor` es lector independiente de `analyst`. Login y perfil actual lo admiten; el registro público sigue creando exclusivamente `civic` y rechaza `role`. No concede administración de incidencias ni amplía actores productores v1.
+
+Cuenta de desarrollo: con `NODE_ENV=development`, activar `DEV_AUDITOR_ENABLED=true` y definir `DEV_AUDITOR_PASSWORD` (mínimo 12 caracteres, máximo 72 bytes UTF-8). El seed prepara `auditor` / `auditor@urbanpulse.dev`, guarda hash y no reactiva bajas. No existe contraseña predeterminada. Las consultas de auditoría se implementan en #267.
+
+## Consultas de auditoría (#267)
+
+El backend ofrece GET /audit/events, GET /audit/events/:eventId y GET /audit/statistics exclusivamente a usuarios activos admin/auditor, validando JWT y rol actual en la base principal incluso con DEV_MODE. El servicio interno autentica cada consulta con AUDIT_INTERNAL_TOKEN; no recibe JWT del usuario ni consulta la base principal.
+
+Activar AUDIT_QUERY_ENABLED=true en ambos procesos; configurar origen AUDIT_SERVICE_URL y token aleatorio base64url de 32 bytes en backend, el mismo token y otra clave AUDIT_CURSOR_SECRET de 32 bytes en audit-service. No reutilizar JWT_SECRET. Compose local usa http://audit-service:3001 y exige AUDIT_INTERNAL_ALLOW_HTTP=true explícito: no cifra transporte, usar HTTPS en entornos no confiables. Mantener secretos fuera de Git y rotarlos coordinadamente; la rotación de cursor invalida recorridos anteriores. Desactivado conserva salud/consumidor y responde 503 a consultas públicas autorizadas.
+
+Filtros: incidentId, actorType, actorId compatible con tipo, action, from/to UTC reales; se intersectan y rechazan repeticiones, anidaciones, vacíos y desconocidos. Listado: limit=20 por defecto, máximo 100, cursor opaco autenticado ligado a filtros, orden occurredAt/eventId descendente, sin instantánea entre páginas. Cambiar limit está permitido; cambiar filtros exige reiniciar. Motivo y changes solo en detalle.
+
+Indicadores: granularity=day|week|month, UTC con semanas desde lunes; ambos extremos temporales o ninguno (últimos 30 días incluyendo hoy), máximo 366 inclusivos; cinco acciones y períodos con ceros. Una sentencia garantiza coherencia de sumas. coverageStartedAt=null porque no existe activación global confirmada; consistency=eventual. Caídas y timeouts son 503, nunca resultados vacíos ficticios.
+
+Verificación nueva, desde backend: `npm run verify:consultas-auditoria`. Requiere dependencias de ambos componentes ya instaladas y Docker accesible; compila audit-service automáticamente, crea proyecto/bases con nombres únicos (PostGIS y PostgreSQL), conserva volúmenes y no usa bases habituales, AWS ni telemetría. Incluye HTTP real de módulos de consultas/autenticación sin arrancar el AppModule con Observe; no demuestra integración externa de telemetría ni recorrido completo #279. Regresión del consumidor, desde audit-service: `npm run verify:consumidor`. No borrar volúmenes para repetir.
+
+Privacidad de telemetría: /audit y sus subrutas se excluyen de la captura HTTP automática de Observe para no registrar URLs con filtros o cursores. Se conserva el logger HTTP de plantilla de ruta, estado y duración; no se verificó un colector externo.

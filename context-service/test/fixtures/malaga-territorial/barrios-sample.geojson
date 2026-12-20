@@ -1,0 +1,99 @@
+{
+  "type": "FeatureCollection",
+  "timeStamp": "2026-12-01T06:00:00.000Z",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "da_cartografiaBarrio.1481",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-4.51447866, 36.65539812, 0.00003728],
+            [-4.51120112, 36.65539812, 0.00003728],
+            [-4.51120112, 36.65810455, 0.00003728],
+            [-4.51447866, 36.65810455, 0.00003728],
+            [-4.51447866, 36.65539812, 0.00003728]
+          ]
+        ]
+      },
+      "properties": {
+        "ID_BARRIO": 1481,
+        "NUMBARRIO": 307,
+        "NOMBARRIO": "CAÑADA DE CEUTA               ",
+        "NOMCOMUNBAR": "CAÑADA DE CEUTA               ",
+        "NUMDIST": 8,
+        "NOMDIST": "CHURRIANA   "
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "da_cartografiaBarrio.102",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-4.4251, 36.7192, 12.5],
+            [-4.4195, 36.7192, 12.5],
+            [-4.4195, 36.7235, 12.5],
+            [-4.4251, 36.7235, 12.5],
+            [-4.4251, 36.7192, 12.5]
+          ]
+        ]
+      },
+      "properties": {
+        "ID_BARRIO": 102,
+        "NUMBARRIO": 58,
+        "NOMBARRIO": "CENTRO   HISTORICO         ",
+        "NOMCOMUNBAR": "CENTRO HISTORICO"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "da_cartografiaBarrio.103",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-4.4194, 36.7195, 11.2],
+            [-4.4162, 36.7195, 11.2],
+            [-4.4162, 36.7221, 11.2],
+            [-4.4194, 36.7221, 11.2],
+            [-4.4194, 36.7195, 11.2]
+          ]
+        ]
+      },
+      "properties": {
+        "ID_BARRIO": 103,
+        "NUMBARRIO": 58,
+        "NOMBARRIO": "CENTRO HISTORICO",
+        "NUMDIST": 1,
+        "NOMDIST": "CENTRO"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "da_cartografiaBarrio.1620",
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [-4.4785, 36.7145, 0.0],
+              [-4.4721, 36.7145, 0.0],
+              [-4.4721, 36.7198, 0.0],
+              [-4.4785, 36.7198, 0.0],
+              [-4.4785, 36.7145, 0.0]
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "ID_BARRIO": 1620,
+        "NUMBARRIO": 517,
+        "NOMBARRIO": "TEATINOS - UNIVERSIDAD     ",
+        "NOMCOMUNBAR": "TEATINOS"
+      }
+    }
+  ]
+}

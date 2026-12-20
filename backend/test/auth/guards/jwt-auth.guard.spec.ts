@@ -6,11 +6,14 @@ import type { TokenPayload } from '../../../src/auth/token-payload.js';
 
 const ID_CIUDADANO = '8d2f6a4e-1b3c-4d5e-9f70-a1b2c3d4e5f6';
 
-function contextoCon(headers: Record<string, string>): {
+function contextoCon(headers: Record<string, string | undefined>): {
   context: ExecutionContext;
-  request: { headers: Record<string, string>; user?: TokenPayload };
+  request: { headers: Record<string, string | undefined>; user?: TokenPayload };
 } {
-  const request: { headers: Record<string, string>; user?: TokenPayload } = {
+  const request: {
+    headers: Record<string, string | undefined>;
+    user?: TokenPayload;
+  } = {
     headers,
   };
   const context = {
@@ -20,6 +23,27 @@ function contextoCon(headers: Record<string, string>): {
 }
 
 describe('JwtAuthGuard', () => {
+  it('exige JWT real en una escritura auditada incluso en DEV_MODE', async () => {
+    vi.stubEnv('DEV_MODE', 'true');
+    vi.stubEnv('NODE_ENV', 'development');
+    const manejador = () => undefined;
+    Reflect.defineMetadata('autenticacionReal', true, manejador);
+    const { context } = contextoCon({});
+    context.getHandler = () => manejador;
+    await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    const token = await jwt.signAsync({
+      sub: ID_CIUDADANO,
+      userId: ID_CIUDADANO,
+      username: 'ciudadano',
+      role: 'civic',
+    });
+    const autentico = contextoCon({ authorization: `Bearer ${token}` });
+    autentico.context.getHandler = () => manejador;
+    await guard.canActivate(autentico.context);
+    expect(autentico.request.user?.userId).toBe(ID_CIUDADANO);
+  });
   afterEach(() => vi.unstubAllEnvs());
   const jwt = new JwtService({
     secret: 'secreto-de-prueba',

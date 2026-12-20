@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { IncidentGallery } from '../../components/incident-gallery';
 import { LogoutModal } from '../../components/logout-modal';
 import { TechnicalConsole } from '../../components/technical-console';
+import { DetalleAuditoria } from '../../components/detalle-auditoria';
 import type { useAuth } from '../../hooks/use-auth';
 import type { UseDialogDismissOptions } from '../../hooks/use-dialog-dismiss';
 import type { CreatedIncidentImage } from '../../types/incident';
@@ -25,6 +26,9 @@ vi.mock('react', async (original) => ({
 
 vi.mock('../../hooks/use-dialog-dismiss', () => ({
   useDialogDismiss: mocks.useDialogDismiss,
+}));
+vi.mock('../../hooks/use-detalle-auditoria', () => ({
+  useDetalleAuditoria: () => ({ resultado: null, reintentar: () => {} }),
 }));
 
 type AnyProps = Record<string, unknown>;
@@ -57,6 +61,18 @@ beforeEach(() => {
 
 afterEach(() => {
   harness.unmount();
+});
+
+it('el detalle de auditoría vincula foco inicial y trampa al modal y devuelve el cierre a Escape', () => {
+  const cerrar = vi.fn();
+  const tree = harness.render(() => DetalleAuditoria({ token: 'jwt', evento: 'evento', alCerrar: cerrar, invalidarAcceso: vi.fn() }));
+  const [, callback, opciones] = mocks.useDialogDismiss.mock.calls[0];
+  const dialogo = findElement(tree, (elemento) => elemento.props.role === 'dialog');
+  const boton = findElement(tree, (elemento) => elemento.type === 'button' && elemento.props.children === 'Cerrar detalle');
+  expect(dialogo?.props.ref).toBe(opciones.containerRef);
+  expect(dialogo?.props['aria-modal']).toBe('true');
+  expect(boton?.props.ref).toBe(opciones.initialFocusRef);
+  callback(); expect(cerrar).toHaveBeenCalledOnce();
 });
 
 it('LogoutModal vincula containerRef al diálogo y initialFocusRef al botón de cancelar', () => {

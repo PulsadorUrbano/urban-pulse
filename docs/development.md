@@ -7,6 +7,7 @@ Cada aplicación tiene su propio manifiesto y lockfile. No hay instalación ni s
 | Componente | Gestor | Lockfile | Instalación |
 | --- | --- | --- | --- |
 | Backend | pnpm | `pnpm-lock.yaml` | `pnpm install --frozen-lockfile` |
+| Auditoría | pnpm | `pnpm-lock.yaml` | `pnpm install --frozen-lockfile` desde `audit-service/` |
 | Web | npm | `package-lock.json` | `npm ci` |
 | Móvil | pnpm | `pnpm-lock.yaml` | `pnpm install --frozen-lockfile` |
 
@@ -32,6 +33,7 @@ Para contribuir, crea la rama adecuada según [CONTRIBUTING.md](../CONTRIBUTING.
 | Interfaz web | Vite y navegador; API para las solicitudes de autenticación. | [Web](../frontend-web/README.md). |
 | Aplicación ciudadana | Expo, navegador o dispositivo, y backend o mock para los flujos de datos. | [Móvil](../frontend-mobile/README.md). |
 | Aplicación web en contenedores | Docker Compose con PostgreSQL/PostGIS, backend y panel web. | [Despliegue](deployment.md). |
+| Base del microservicio de auditoría | Node.js y PostgreSQL propio; RabbitMQ preparado en Compose. | [Auditoría](../audit-service/README.md) y [perfil Compose](deployment.md#auditoría-opcional). |
 
 Cada README contiene los comandos de instalación, arranque y calidad de su componente. Si partes de una base de datos vacía en Compose, sigue los [pasos de primera ejecución](deployment.md#primera-ejecución-con-una-base-de-datos-vacía) para aplicar las migraciones antes de iniciar el backend. Para el flujo simulado móvil, inicia su servidor mock antes de utilizarlo. Compose espera a que la base de datos esté saludable para iniciar la API.
 
@@ -82,10 +84,30 @@ Para combinar una aplicación local con un servicio en contenedor, utiliza una d
 
 ## Comprobaciones
 
+El publicador del backend se verifica desde `backend/` mediante `npm run verify:publicador`. Usa PostGIS/RabbitMQ, proyecto y base nuevos, puertos dinámicos y volúmenes separados que se conservan. Comprueba reservas concurrentes, publicación persistente, broker caído, mensajes sin destino y recuperación con posibles duplicados. Para activar/desactivar y configurar el publicador, consulta el [README del backend](../backend/README.md#publicación-de-auditoría); resultados en el [plan de #257](spec/features/26-12-09-publicador-outbox-auditoria/plan.md).
+
+El consumidor de #262 se verifica desde `audit-service/` con `npm run verify:consumidor`: PostgreSQL/RabbitMQ aislados, proyecto/base nuevos, puertos dinámicos y volúmenes conservados. Comprueba commits/ack, concurrencia, conflictos, huecos, caídas, reintentos, fallidos y reenvío individual, sin conectarse a la base principal. Incluye puntos controlados de fallos diferenciados de cortes/reinicios reales. Configuración y CLI en el [README de auditoría](../audit-service/README.md#consumidor-y-recuperación); procedencia y límites de la evidencia en el [plan de #262](spec/features/26-12-13-consumidor-auditoria/plan.md).
+
+Para auditoría, utiliza los comandos de su [README](../audit-service/README.md). La infraestructura se comprueba desde `audit-service/` con `npm run verify:infra` (equivalente a `pnpm run verify:infra`): construye las imágenes en un proyecto Compose de prueba separado, comprueba migración/reaplicación, duplicados, solo adición, salud y recuperación tras caída de la base, y persistencia de configuración del broker tras reinicio. No prueba todavía el flujo completo de eventos.
+
+La prueba usa el proyecto `urbanpulse-audit-verificacion` y los puertos locales 43190, 54330, 56730 y 15673. Requiere Docker Desktop disponible desde la terminal. Al finalizar retira los contenedores/red del proyecto de prueba y conserva sus volúmenes para poder inspeccionarlos. No utiliza los volúmenes de la aplicación ni modifica archivos `.env`.
+
 - Comprueba `node --version` y la versión de npm o pnpm antes de instalar.
 - Utiliza el lockfile del componente y la instalación de la tabla inicial.
 - Para comprobar la API, consulta Swagger y `/health` según el [README del backend](../backend/README.md).
 - Para probar en un teléfono, sigue la preparación de red y dispositivo del [README móvil](../frontend-mobile/README.md).
 - Ejecuta las comprobaciones de calidad del componente según [contribución](../CONTRIBUTING.md).
 
-Los procedimientos se han contrastado por lectura de manifiestos, scripts y configuración. No se han ejecutado instalaciones, servicios ni suites de aplicación durante esta revisión documental.
+Los procedimientos originales se contrastaron por lectura de manifiestos, scripts y configuración. Las comprobaciones posteriores de auditoría y sus limitaciones se registran en su [plan](spec/features/08-12-26-infraestructura-auditoria/plan.md).
+
+## Consultas de auditoría (#267)
+
+El backend ofrece GET /audit/events, GET /audit/events/:eventId y GET /audit/statistics exclusivamente a usuarios activos admin/auditor, validando JWT y rol actual en la base principal incluso con DEV_MODE. El servicio interno autentica cada consulta con AUDIT_INTERNAL_TOKEN; no recibe JWT del usuario ni consulta la base principal.
+
+Activar AUDIT_QUERY_ENABLED=true en ambos procesos; configurar origen AUDIT_SERVICE_URL y token aleatorio base64url de 32 bytes en backend, el mismo token y otra clave AUDIT_CURSOR_SECRET de 32 bytes en audit-service. No reutilizar JWT_SECRET. Compose local usa http://audit-service:3001 y exige AUDIT_INTERNAL_ALLOW_HTTP=true explícito: no cifra transporte, usar HTTPS en entornos no confiables. Mantener secretos fuera de Git y rotarlos coordinadamente; la rotación de cursor invalida recorridos anteriores. Desactivado conserva salud/consumidor y responde 503 a consultas públicas autorizadas.
+
+Filtros: incidentId, actorType, actorId compatible con tipo, action, from/to UTC reales; se intersectan y rechazan repeticiones, anidaciones, vacíos y desconocidos. Listado: limit=20 por defecto, máximo 100, cursor opaco autenticado ligado a filtros, orden occurredAt/eventId descendente, sin instantánea entre páginas. Cambiar limit está permitido; cambiar filtros exige reiniciar. Motivo y changes solo en detalle.
+
+Indicadores: granularity=day|week|month, UTC con semanas desde lunes; ambos extremos temporales o ninguno (últimos 30 días incluyendo hoy), máximo 366 inclusivos; cinco acciones y períodos con ceros. Una sentencia garantiza coherencia de sumas. coverageStartedAt=null porque no existe activación global confirmada; consistency=eventual. Caídas y timeouts son 503, nunca resultados vacíos ficticios.
+
+Verificación nueva, desde backend: `npm run verify:consultas-auditoria`. Requiere dependencias de ambos componentes ya instaladas y Docker accesible; compila audit-service automáticamente, crea proyecto/bases con nombres únicos (PostGIS y PostgreSQL), conserva volúmenes y no usa bases habituales, AWS ni telemetría. Incluye HTTP real de módulos de consultas/autenticación sin arrancar el AppModule con Observe; no demuestra integración externa de telemetría ni recorrido completo #279. Regresión del consumidor, desde audit-service: `npm run verify:consumidor`. No borrar volúmenes para repetir.

@@ -8,6 +8,7 @@ interface OpcionesFalsoPrisma {
   falloCrearIncidencia?: Error;
   falloCrearCambioEstado?: Error;
   falloCrearCambioPrioridad?: Error;
+  falloCrearEvento?: Error;
   falloCommitDespuesDeGuardar?: Error;
   falloLecturaConciliacion?: Error;
 }
@@ -39,6 +40,7 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
   const ubicaciones: Registro[] = [];
   const cambiosEstado: Registro[] = [];
   const cambiosPrioridad: Registro[] = [];
+  const eventos: Registro[] = [];
   const consultasIncidencias: Registro[] = [];
   let direccionActual: Registro | null = null;
   let leyendoConciliacion = false;
@@ -54,6 +56,7 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
         ...data,
         status: 'reported',
         priority: 'low',
+        versionAuditoria: 0n,
         departmentId: null,
         teamId: null,
         technicianId: null,
@@ -145,9 +148,16 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
         createdAt: row.createdAt,
         categoryId: row.categoryId,
         urbanAssetId: row.urbanAssetId,
-        categoria: obtenerAgregado(String(row.id)).categoria,
-        location: obtenerAgregado(String(row.id)).location,
+        categoria: obtenerAgregado(String(row.id))?.categoria,
+        location: obtenerAgregado(String(row.id))?.location,
       }));
+    },
+    update: async (argumentos: unknown) => {
+      const id = String(objeto(objeto(argumentos).where).id);
+      const fila = incidencias.find((row) => row.id === id);
+      if (!fila) throw new Error('Incidencia ausente');
+      fila.versionAuditoria = BigInt(String(fila.versionAuditoria)) + 1n;
+      return { versionAuditoria: fila.versionAuditoria };
     },
     updateMany: async (argumentos: unknown) => {
       const args = objeto(argumentos);
@@ -210,6 +220,16 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
   }
 
   const fake = {
+    $queryRaw: async (_consulta: unknown, id: string) =>
+      incidencias.filter((row) => row.id === id).map((row) => ({ id: row.id })),
+    eventoOutboxAuditoria: {
+      create: async (argumentos: unknown) => {
+        if (opciones.falloCrearEvento) throw opciones.falloCrearEvento;
+        const fila = clonar(objeto(objeto(argumentos).data));
+        eventos.push(fila);
+        return fila;
+      },
+    },
     incident: incidente,
     address: {
       upsert: async (argumentos: unknown) => {
@@ -253,6 +273,7 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
         ubicaciones,
         cambiosEstado,
         cambiosPrioridad,
+        eventos,
       });
       try {
         const result = await callback(fake as unknown as PrismaService);
@@ -266,6 +287,7 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
           reemplazar(ubicaciones, snapshot.ubicaciones);
           reemplazar(cambiosEstado, snapshot.cambiosEstado);
           reemplazar(cambiosPrioridad, snapshot.cambiosPrioridad);
+          reemplazar(eventos, snapshot.eventos);
         } else {
           leyendoConciliacion = true;
         }
@@ -286,6 +308,7 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
     ubicaciones,
     cambiosEstado,
     cambiosPrioridad,
+    eventos,
     consultasIncidencias,
   };
 }

@@ -26,7 +26,7 @@ describe('AlmacenamientoFotosS3Service', () => {
       if (clave === 'S3_REGION') return 'eu-south-2';
       throw new Error(`Variable no configurada: ${clave}`);
     },
-  } as ConfigService;
+  } as unknown as ConfigService;
 
   beforeEach(() => {
     vi.clearAllMocks();

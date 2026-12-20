@@ -41,6 +41,7 @@ export const WEB_PANEL_ROLES: readonly UserRole[] = [
   'team',
   'technician',
   'analyst',
+  'auditor',
 ];
 
 export function canUseWebPanel(role: UserRole): boolean {
@@ -220,12 +221,17 @@ export async function restoreSession(): Promise<CurrentSession | null> {
 
   if (current.token.source === 'mock') {
     const reachability = await validateBackendSession(current.token.accessToken);
+    const vigente = getCurrentSession();
+    if (JSON.stringify(vigente) !== JSON.stringify(current)) return vigente;
     if (reachability === 'unknown') return current;
     clearSession();
     return null;
   }
 
   const me = await fetchCurrentUser(current.token.accessToken);
+  // Otra pestaña puede cerrar o sustituir la sesión durante la petición.
+  const vigente = getCurrentSession();
+  if (JSON.stringify(vigente) !== JSON.stringify(current)) return vigente;
   if (me.status === 'invalid') {
     clearSession();
     return null;

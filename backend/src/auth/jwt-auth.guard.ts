@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { requiereAutenticacionReal } from './autenticacion-real.js';
 import type { Request } from 'express';
 import { esModoDesarrollo } from '../configuracion/modo-desarrollo.js';
 import {
@@ -27,7 +28,7 @@ export class JwtAuthGuard implements CanActivate {
       .getRequest<Request & { user?: TokenPayloadVerificado }>();
 
     delete request.user;
-    if (esModoDesarrollo()) {
+    if (esModoDesarrollo() && !requiereAutenticacionReal(context)) {
       const ahora = Math.floor(Date.now() / 1000);
       request.user = {
         sub: DEV_ADMIN_ID,

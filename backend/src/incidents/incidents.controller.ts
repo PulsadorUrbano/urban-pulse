@@ -6,6 +6,7 @@ import {
   Get,
   Headers,
   Logger,
+  Optional,
   UploadedFiles,
   UseInterceptors,
   Param,
@@ -27,6 +28,7 @@ import {
   ApiConsumes,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiExtension,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -38,6 +40,7 @@ import {
 import type { Response } from 'express';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { AUTENTICACION_REAL } from '../auth/autenticacion-real.js';
 import {
   AddressDistrict,
   IncidentPriority,
@@ -63,11 +66,13 @@ import {
   type ConsultaListadoIncidencias,
 } from './listar-incidencias.pipe.js';
 import { IncidentsService } from './incidents.service.js';
+import { ContextoUrbanoService } from './services/contexto-urbano.service.js';
 import { FotosIncidenciaService } from './services/fotos-incidencia.service.js';
 import {
   validarFotosIncidencia,
   type ArchivoFoto,
 } from './validar-fotos-incidencia.js';
+import type { RespuestaContextoIncidencia } from './types/contexto-urbano.js';
 import type { UsuarioIncidencias } from './types/usuario-incidencias.js';
 
 const esquemaPrioridad = {
@@ -75,6 +80,27 @@ const esquemaPrioridad = {
   enum: Object.values(IncidentPriority),
   description:
     'Prioridad de la incidencia: Baja (low), Media (medium) o Alta (high).',
+};
+
+const esquemaResumenContextoUrbano = {
+  type: 'object',
+  nullable: true,
+  description:
+    'Resumen persistido del contexto urbano en la ubicación de la incidencia.',
+  properties: {
+    weather: { type: 'string', nullable: true },
+    traffic: { type: 'string', nullable: true },
+    mobility: { type: 'string', nullable: true },
+    environment: { type: 'string', nullable: true },
+    demography: { type: 'integer', nullable: true },
+  },
+};
+
+const esquemaContextoExterno = {
+  type: 'object',
+  nullable: true,
+  description:
+    'Contexto urbano detallado devuelto por context-service cuando está habilitado y disponible.',
 };
 
 const incidentSchema = {
@@ -151,6 +177,8 @@ const incidentSchema = {
     teamId: { type: 'string', format: 'uuid', nullable: true },
     technicianId: { type: 'string', format: 'uuid', nullable: true },
     createdAt: { type: 'string', format: 'date-time' },
+    urbanContext: esquemaResumenContextoUrbano,
+    externalContext: esquemaContextoExterno,
   },
 };
 
@@ -162,6 +190,7 @@ export class IncidentsController {
   constructor(
     private readonly incidentsService: IncidentsService,
     private readonly fotosService: FotosIncidenciaService,
+    @Optional() private readonly contextoUrbano?: ContextoUrbanoService,
   ) {}
 
   @Get('assignment-options')
@@ -282,7 +311,16 @@ export class IncidentsController {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['id', 'title', 'status', 'createdAt', 'categoryId', 'category', 'urbanAssetId', 'location'],
+        required: [
+          'id',
+          'title',
+          'status',
+          'createdAt',
+          'categoryId',
+          'category',
+          'urbanAssetId',
+          'location',
+        ],
         properties: {
           id: { type: 'string', format: 'uuid' },
           title: { type: 'string' },
@@ -292,9 +330,13 @@ export class IncidentsController {
           category: { type: 'string', nullable: true },
           urbanAssetId: { type: 'string', format: 'uuid', nullable: true },
           location: {
-            type: 'object', nullable: true,
+            type: 'object',
+            nullable: true,
             required: ['latitude', 'longitude'],
-            properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+            properties: {
+              latitude: { type: 'number' },
+              longitude: { type: 'number' },
+            },
           },
         },
       },
@@ -354,6 +396,8 @@ export class IncidentsController {
   }
 
   @Post()
+  @ApiExtension('x-autenticacion-real', true)
+  @SetMetadata(AUTENTICACION_REAL, true)
   @ApiBearerAuth()
   @ApiUnauthorizedResponse({
     description: 'JWT inválido o usuario inexistente.',
@@ -367,7 +411,7 @@ export class IncidentsController {
   @ApiOperation({
     summary: 'Crear una incidencia del ciudadano autenticado',
     description:
-      'Acepta exclusivamente JSON. El propietario procede de la identidad autenticada; civicId e imágenes se rechazan en el cuerpo. Incidencia y ubicación se guardan de forma asíncrona y atómica en PostgreSQL.',
+      'Acepta exclusivamente JSON. El propietario procede de la identidad autenticada; civicId e imágenes se rechazan en el cuerpo. Si no se envía address, se intenta resolver la dirección desde las coordenadas mediante geocodificación inversa best-effort. Incidencia y ubicación se guardan atómicamente en PostgreSQL.',
   })
   @ApiBody({
     schema: {
@@ -398,7 +442,7 @@ export class IncidentsController {
   })
   @ApiCreatedResponse({
     description:
-      'Incidencia y ubicación persistidas en PostgreSQL. images comienza vacío; las fotos se añaden después.',
+      'Incidencia y ubicación persistidas en PostgreSQL; location.address puede ser null si no se resolvió. images comienza vacío; las fotos se añaden después.',
     schema: incidentSchema,
     headers: {
       Location: {
@@ -422,15 +466,22 @@ export class IncidentsController {
     if (!usuario.ciudadanoId) {
       throw new ForbiddenException('Se requiere un ciudadano vinculado');
     }
-    const incident = await this.incidentsService.create({
-      ...input,
-      civicId: usuario.ciudadanoId,
-    });
+    const incident = await this.incidentsService.create(
+      {
+        ...input,
+        civicId: usuario.ciudadanoId,
+      },
+      usuario,
+    );
     response.setHeader('Location', `/incidents/${incident.id}`);
-    return incident;
+    return this.contextoUrbano
+      ? this.contextoUrbano.registrarEnIncidencia(incident)
+      : incident;
   }
 
   @Post(':id/images')
+  @ApiExtension('x-autenticacion-real', true)
+  @SetMetadata(AUTENTICACION_REAL, true)
   @UseGuards(JwtAuthGuard, AccesoIncidenciasGuard)
   @SetMetadata('rolesIncidencias', ['civic'])
   @UseInterceptors(
@@ -497,13 +548,15 @@ export class IncidentsController {
     }
     return this.fotosService.subir(
       id,
-      usuario.ciudadanoId,
+      usuario,
       validarFotosIncidencia(archivos ?? []),
       claveIdempotencia?.toLowerCase(),
     );
   }
 
   @Patch(':id/status')
+  @ApiExtension('x-autenticacion-real', true)
+  @SetMetadata(AUTENTICACION_REAL, true)
   @ApiBearerAuth()
   @ApiUnauthorizedResponse({
     description: 'JWT inválido o usuario inexistente.',
@@ -570,6 +623,8 @@ export class IncidentsController {
   }
 
   @Patch(':id/priority')
+  @ApiExtension('x-autenticacion-real', true)
+  @SetMetadata(AUTENTICACION_REAL, true)
   @ApiBearerAuth()
   @ApiUnauthorizedResponse({
     description: 'JWT inválido o usuario inexistente.',
@@ -614,12 +669,14 @@ export class IncidentsController {
     const incidencia = await this.incidentsService.cambiarPrioridad(
       idIncidencia,
       entrada,
-      usuario.id,
+      usuario,
     );
     return this.responderConFotos(incidencia);
   }
 
   @Patch(':id/assignment')
+  @ApiExtension('x-autenticacion-real', true)
+  @SetMetadata(AUTENTICACION_REAL, true)
   @UseGuards(JwtAuthGuard, AccesoIncidenciasGuard)
   @SetMetadata('rolesIncidencias', ['admin', 'administrative', 'department'])
   @ApiBearerAuth()
@@ -688,6 +745,96 @@ export class IncidentsController {
     return this.incidentsService.consultarCambiosAsignacion(id, usuario);
   }
 
+  @Get(':id/context')
+  @UseGuards(JwtAuthGuard, AccesoIncidenciasGuard)
+  @SetMetadata('rolesIncidencias', [
+    'civic',
+    'admin',
+    'administrative',
+    'department',
+    'team',
+    'technician',
+  ])
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Consultar el contexto urbano de una incidencia',
+    description:
+      'Devuelve el resumen persistido y el contexto urbano en vivo desde context-service cuando está habilitado y disponible.',
+  })
+  @ApiQuery({
+    name: 'radius',
+    required: false,
+    type: Number,
+    minimum: 10,
+    maximum: 2000,
+    description: 'Radio de búsqueda en metros (10 a 2000).',
+  })
+  @ApiOkResponse({
+    description: 'Contexto urbano disponible para la incidencia.',
+    schema: {
+      type: 'object',
+      required: ['incidentId', 'urbanContext', 'externalContext', 'available'],
+      properties: {
+        incidentId: { type: 'string', format: 'uuid' },
+        urbanContext: esquemaResumenContextoUrbano,
+        externalContext: esquemaContextoExterno,
+        available: { type: 'boolean' },
+      },
+    },
+  })
+  @ApiBadRequestResponse({
+    description: 'El identificador no es un UUID o radius está fuera de rango.',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'JWT inválido o usuario inexistente.',
+  })
+  @ApiForbiddenResponse({
+    description:
+      'El rol actual o la vinculación ciudadana no permite la operación.',
+  })
+  @ApiNotFoundResponse({
+    description: 'La incidencia no existe o no pertenece al ciudadano.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'PostgreSQL no está disponible.',
+  })
+  async consultarContexto(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @UsuarioIncidenciasActual() usuario: UsuarioIncidencias,
+    @Query('radius') radiusParam?: string,
+  ): Promise<RespuestaContextoIncidencia> {
+    const radius = this.parsearRadioContexto(radiusParam);
+    const incidencia = await this.incidentsService.findOne(id, usuario);
+    if (!this.contextoUrbano) {
+      return {
+        incidentId: id,
+        urbanContext: null,
+        externalContext: null,
+        available: false,
+      };
+    }
+    return this.contextoUrbano.consultarParaIncidencia(incidencia, radius);
+  }
+
+  private parsearRadioContexto(valor?: string): number | undefined {
+    if (valor === undefined) {
+      return undefined;
+    }
+    const limpio = valor.trim();
+    if (!/^\d+$/.test(limpio)) {
+      throw new BadRequestException(
+        'El parámetro radius debe ser un entero entre 10 y 2000.',
+      );
+    }
+    const numero = Number(limpio);
+    if (!Number.isInteger(numero) || numero < 10 || numero > 2000) {
+      throw new BadRequestException(
+        'El parámetro radius debe ser un entero entre 10 y 2000.',
+      );
+    }
+    return numero;
+  }
+
   private async responderConFotos(incidencia: Incident): Promise<Incident> {
     try {
       return await this.fotosService.agregarA(incidencia);
@@ -735,8 +882,11 @@ export class IncidentsController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @UsuarioIncidenciasActual() usuario: UsuarioIncidencias,
   ): Promise<Incident> {
-    return this.fotosService.agregarA(
+    const conFotos = await this.fotosService.agregarA(
       await this.incidentsService.findOne(id, usuario),
     );
+    return this.contextoUrbano
+      ? this.contextoUrbano.enriquecerDetalle(conFotos)
+      : conFotos;
   }
 }
