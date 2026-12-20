@@ -104,8 +104,11 @@ extraer_campo_json() {
 }
 
 detectar_acceso_bd() {
+  DB_MODE="none"
+  DATABASE_URL_RESUELTA=""
+  DOCKER_CMD_RESUELTO="docker"
+
   if [[ "${SKIP_DB_BOOTSTRAP:-false}" == "true" ]]; then
-    printf 'none'
     return 0
   fi
 
@@ -117,19 +120,47 @@ detectar_acceso_bd() {
     db_url="$(leer_env_de_archivo "$REPO_DIR/.env" DATABASE_URL 2>/dev/null || true)"
   fi
 
+  if [[ -z "$db_url" ]]; then
+    local db_user="${DB_USER:-$(leer_env_de_archivo "$REPO_DIR/.env" DB_USER 2>/dev/null || leer_env_de_archivo "$BACKEND_DIR/.env" DB_USER 2>/dev/null || true)}"
+    local db_pass="${DB_PASSWORD:-$(leer_env_de_archivo "$REPO_DIR/.env" DB_PASSWORD 2>/dev/null || leer_env_de_archivo "$BACKEND_DIR/.env" DB_PASSWORD 2>/dev/null || true)}"
+    local db_name="${DB_NAME:-$(leer_env_de_archivo "$REPO_DIR/.env" DB_NAME 2>/dev/null || leer_env_de_archivo "$BACKEND_DIR/.env" DB_NAME 2>/dev/null || true)}"
+    local db_port="${DB_PORT:-$(leer_env_de_archivo "$REPO_DIR/.env" DB_PORT 2>/dev/null || printf '5432')}"
+    if [[ -n "$db_user" && -n "$db_pass" && -n "$db_name" ]]; then
+      db_url="postgres://${db_user}:${db_pass}@127.0.0.1:${db_port}/${db_name}"
+    fi
+  fi
+
   if [[ -n "$db_url" ]] && command -v psql >/dev/null 2>&1; then
     DATABASE_URL_RESUELTA="$db_url"
-    printf 'psql'
+    DB_MODE="psql"
     return 0
   fi
 
-  if command -v docker >/dev/null 2>&1 &&
-    docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$DB_CONTAINER"; then
-    printf 'docker'
-    return 0
-  fi
+  if command -v docker >/dev/null 2>&1; then
+    local docker_cmd="docker"
+    local lista_contenedores=""
+    if lista_contenedores="$(docker ps --format '{{.Names}}\t{{.Image}}' 2>/dev/null)"; then
+      docker_cmd="docker"
+    elif command -v sudo >/dev/null 2>&1 && lista_contenedores="$(sudo -n docker ps --format '{{.Names}}\t{{.Image}}' 2>/dev/null)"; then
+      docker_cmd="sudo docker"
+    fi
 
-  printf 'none'
+    if [[ -n "$lista_contenedores" ]]; then
+      if printf '%s\n' "$lista_contenedores" | cut -f1 | grep -qx "$DB_CONTAINER"; then
+        DOCKER_CMD_RESUELTO="$docker_cmd"
+        DB_MODE="docker"
+        return 0
+      fi
+      local detectado
+      detectado="$(printf '%s\n' "$lista_contenedores" | awk -F'\t' 'tolower($2) ~ /postgis|postgres/ || tolower($1) ~ /(db|postgres)/ { print $1; exit }')"
+      if [[ -n "$detectado" ]]; then
+        DB_CONTAINER="$detectado"
+        DOCKER_CMD_RESUELTO="$docker_cmd"
+        DB_MODE="docker"
+        return 0
+      fi
+    fi
+  fi
 }
 
 ejecutar_sql_stdin() {
@@ -138,7 +169,7 @@ ejecutar_sql_stdin() {
       psql "$DATABASE_URL_RESUELTA" -v ON_ERROR_STOP=1 -q
       ;;
     docker)
-      docker exec -i "$DB_CONTAINER" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q'
+      $DOCKER_CMD_RESUELTO exec -i "$DB_CONTAINER" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q'
       ;;
     *)
       return 1
@@ -158,7 +189,7 @@ consultar_sql_escalar() {
       psql "$DATABASE_URL_RESUELTA" -t -A -v ON_ERROR_STOP=1 -c "$consulta" 2>/dev/null | tr -d '[:space:]'
       ;;
     docker)
-      docker exec -i "$DB_CONTAINER" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t -A -v ON_ERROR_STOP=1 -c "$1"' -- "$consulta" 2>/dev/null | tr -d '[:space:]'
+      $DOCKER_CMD_RESUELTO exec -i "$DB_CONTAINER" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t -A -v ON_ERROR_STOP=1 -c "$1"' -- "$consulta" 2>/dev/null | tr -d '[:space:]'
       ;;
     *)
       return 1
@@ -173,7 +204,7 @@ listar_indices_incident() {
       psql "$DATABASE_URL_RESUELTA" -t -A -c "$consulta" 2>/dev/null || true
       ;;
     docker)
-      docker exec -i "$DB_CONTAINER" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t -A -c "$1"' -- "$consulta" 2>/dev/null || true
+      $DOCKER_CMD_RESUELTO exec -i "$DB_CONTAINER" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t -A -c "$1"' -- "$consulta" 2>/dev/null || true
       ;;
     *)
       printf 'sin-acceso-bd\n'
@@ -362,14 +393,17 @@ fi
 # ---------------------------------------------------------------------------
 # Resumen y unica confirmacion
 # ---------------------------------------------------------------------------
-DATABASE_URL_RESUELTA=""
-DB_MODE="$(detectar_acceso_bd)"
+detectar_acceso_bd
 
 printf '\nResumen de ejecucion:\n'
 printf '  Destino : %s\n' "$BASE_URL"
 printf '  Suites  : %s\n' "${pruebas[*]}"
 printf '  Perfil  : %s\n' "$PERFIL"
-printf '  Acceso BD: %s\n' "$DB_MODE"
+if [[ "$DB_MODE" == "docker" ]]; then
+  printf '  Acceso BD: docker (%s)\n' "$DB_CONTAINER"
+else
+  printf '  Acceso BD: %s\n' "$DB_MODE"
+fi
 [[ "$ejecutar_saturacion" == true ]] && printf '  #187    : endpoint=%s, modos=%s\n' "$SAT_ENDPOINT" "${SAT_MODOS[*]}"
 [[ "$ejecutar_stress" == true ]] && printf '  #207    : modos=%s\n' "${STRESS_MODOS[*]}"
 [[ "$ejecutar_scale" == true ]] && printf '  #208    : tamano=%s, indices=%s\n' "$SCALE_TARGET" "$SCALE_INDEX_PLAN"
