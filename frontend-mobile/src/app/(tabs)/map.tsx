@@ -1,38 +1,88 @@
 import { Redirect, useFocusEffect } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Card } from '@/components/card';
 import { IncidentMap } from '@/components/incident-map';
 import { IncidentMapFilterBar } from '@/components/incident-map-filter-bar';
-import { IncidentMapGroupSheet } from '@/components/incident-map-group-sheet';
+import {
+  GROUP_SHEET_EXIT_DURATION_MS,
+  IncidentMapGroupSheet,
+} from '@/components/incident-map-group-sheet';
 import { IncidentMapSheet } from '@/components/incident-map-sheet';
-import { LocateMeButton } from '@/components/locate-me-button';
+import { InlineNotice } from '@/components/inline-notice';
+import { LOCATE_ME_BUTTON_SIZE, LocateMeButton } from '@/components/locate-me-button';
+import { PrimaryButton } from '@/components/primary-button';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { ZenFilterBar } from '@/components/zen-filter-bar';
+import { ZEN_FILTER_TRIGGER_SIZE, ZenFilterTrigger } from '@/components/zen-filter-trigger';
+import { ZenFilterWheel } from '@/components/zen-filter-wheel';
 import { BottomTabInset } from '@/constants/theme';
 import { useCategories } from '@/hooks/use-categories';
 import { useIncidentGroupThumbnails } from '@/hooks/use-incident-group-thumbnails';
 import { useIncidentMapDetail } from '@/hooks/use-incident-map-detail';
 import { useIncidentMapFilters } from '@/hooks/use-incident-map-filters';
 import { useMapIncidents } from '@/hooks/use-map-incidents';
+import { useMapZenMode } from '@/hooks/use-map-zen-mode';
 import { useSession } from '@/hooks/use-session';
+import { useTheme } from '@/hooks/use-theme';
 import type { MapIncident } from '@/types/incident-map';
 import type { LocationCoordinates } from '@/types/location';
+import {
+  CLOSED_ZEN_WHEEL_STATE,
+  type ZenFilterBarKind,
+  type ZenWheelOption,
+  type ZenWheelState,
+} from '@/types/zen-mode';
+import {
+  ALL_CATEGORIES_BAR_ITEM_ID,
+  buildAgeBarItems,
+  buildCategoryBarItems,
+} from '@/utils/map/zen-filter-bar-items';
 
 // Separación entre los controles flotantes y la tab bar.
 const FLOATING_MARGIN = 16;
+// Margen derecho (`right-4`) y separación vertical (`gap-3`) de la columna de
+// controles flotantes. Si cambian las clases, hay que cambiar también estos valores.
+const FLOATING_CONTROLS_RIGHT = 16;
+const FLOATING_CONTROLS_GAP = 12;
+// La barra lateral del modo zen (`right-3`, 56 dp) comparte eje vertical con el
+// circulito y el botón de mi ubicación (`right-4`, 48 dp) y se queda encima de ellos.
+const ZEN_BAR_TOP_MARGIN = 16;
 
 export default function MapScreen() {
   // Los hooks se llaman siempre antes de cualquier return condicional.
   const { user, token, isRestoringSession } = useSession();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { incidents, isLoading, errorMessage, backendFallbackNotice, reload } = useMapIncidents(
     user?.civicId ?? null,
     token,
   );
   const { categories } = useCategories();
-  const { age, categoryIds, setAge, toggleCategory, clearCategories, filteredIncidents } =
-    useIncidentMapFilters(incidents);
+  const {
+    age,
+    categoryIds,
+    setAge,
+    toggleCategory,
+    clearCategories,
+    selectSingleCategory,
+    clearFilters,
+    filteredIncidents,
+  } = useIncidentMapFilters(incidents);
+  const { isZenModeEnabled, setZenModeEnabled } = useMapZenMode();
+  // Barra lateral del modo zen abierta desde la rueda (categorías o antigüedad).
+  const [zenFilterBarKind, setZenFilterBarKind] = useState<ZenFilterBarKind>(null);
+  // Rueda de filtros abierta mientras se mantiene pulsado el circulito.
+  const [zenWheelState, setZenWheelState] = useState<ZenWheelState>(CLOSED_ZEN_WHEEL_STATE);
+
+  // En modo zen solo cabe una categoría: si al entrar había varias, se conserva
+  // la primera. Ajuste de estado durante el render, permitido por React.
+  if (isZenModeEnabled && categoryIds.length > 1) {
+    selectSingleCategory(categoryIds[0]);
+  }
 
   // Las tabs no desmontan esta pantalla: tras crear una incidencia y volver, el
   // mapa quedaba obsoleto porque `useMapIncidents` solo carga al montar. El
@@ -52,6 +102,8 @@ export default function MapScreen() {
   const [selectedIncident, setSelectedIncident] = useState<MapIncident | null>(null);
   // Incidencias superpuestas del cluster pulsado que el zoom no puede separar.
   const [selectedIncidentGroup, setSelectedIncidentGroup] = useState<MapIncident[] | null>(null);
+  // La ficha abierta desde la lista del grupo entra cuando la lista ya ha bajado.
+  const [isIncidentFromGroup, setIsIncidentFromGroup] = useState(false);
   const [focusCoordinates, setFocusCoordinates] = useState<LocationCoordinates | null>(null);
 
   const detail = useIncidentMapDetail(selectedIncident?.id ?? null, user?.civicId ?? null, token);
@@ -83,13 +135,46 @@ export default function MapScreen() {
 
   // Al pulsar una incidencia suelta se cierra la lista del grupo, y viceversa.
   const handleSelectIncident = (incident: MapIncident) => {
+    setIsIncidentFromGroup(false);
     setSelectedIncidentGroup(null);
     setSelectedIncident(incident);
+  };
+
+  // Desde la lista: la ficha retrasa su entrada para no cruzarse con la salida de la lista.
+  const handleSelectIncidentFromGroup = (incident: MapIncident) => {
+    handleSelectIncident(incident);
+    setIsIncidentFromGroup(true);
   };
 
   const handleSelectIncidentGroup = (incidentGroup: MapIncident[]) => {
     setSelectedIncident(null);
     setSelectedIncidentGroup(incidentGroup);
+  };
+
+  // Opción elegida en la rueda del modo zen (o con VoiceOver).
+  const handleZenWheelOption = (option: ZenWheelOption) => {
+    if (option === 'category' || option === 'age') {
+      setZenFilterBarKind(option);
+      return;
+    }
+    // Limpiar y salir quitan también la barra lateral.
+    setZenFilterBarKind(null);
+    if (option === 'clear') {
+      clearFilters();
+      return;
+    }
+    setZenModeEnabled(false);
+  };
+
+  // Elemento elegido en la barra de categorías: en modo zen, una sola o ninguna.
+  const handleSelectZenCategory = (itemId: string) => {
+    selectSingleCategory(itemId === ALL_CATEGORIES_BAR_ITEM_ID ? null : itemId);
+  };
+
+  // Cierra la ficha o la lista abierta (al tocar fuera de ellas).
+  const closeSheets = () => {
+    setSelectedIncident(null);
+    setSelectedIncidentGroup(null);
   };
 
   // Mismo guard de sesión que HomeScreen y MyIncidentsScreen.
@@ -98,6 +183,18 @@ export default function MapScreen() {
   }
 
   const isMapEmpty = !isLoading && !errorMessage && filteredIncidents.length === 0;
+  // Las fichas flotan justo encima de la tab bar, que en iOS es translúcida y se
+  // suma a la zona segura inferior; así no queda mapa «colándose» por debajo.
+  const sheetBottomOffset = BottomTabInset + insets.bottom + FLOATING_MARGIN;
+  const isAnySheetOpen = selectedIncident !== null || selectedIncidentGroup !== null;
+  // Borde inferior de la barra lateral: justo encima del circulito.
+  const zenBarBottom =
+    BottomTabInset +
+    FLOATING_MARGIN +
+    LOCATE_ME_BUTTON_SIZE +
+    FLOATING_CONTROLS_GAP +
+    ZEN_FILTER_TRIGGER_SIZE +
+    FLOATING_CONTROLS_GAP;
 
   return (
     <View className="flex-1">
@@ -108,46 +205,68 @@ export default function MapScreen() {
         focusCoordinates={focusCoordinates}
       />
 
+      {/* Barra lateral fija del modo zen. Va antes que los avisos de arriba para que
+          el error con «Reintentar» quede por encima; con una hoja abierta se oculta. */}
+      {isZenModeEnabled && zenFilterBarKind !== null && !isAnySheetOpen ? (
+        <View
+          testID="map-zen-filter-bar"
+          pointerEvents="box-none"
+          className="absolute right-3"
+          // Alto calculado a partir de la zona segura y de la columna de controles.
+          style={{ top: insets.top + ZEN_BAR_TOP_MARGIN, bottom: zenBarBottom }}>
+          {zenFilterBarKind === 'category' ? (
+            <ZenFilterBar
+              items={buildCategoryBarItems(categories, categoryIds)}
+              onSelectItem={handleSelectZenCategory}
+              accessibilityLabel="Filtrar por categoría"
+            />
+          ) : (
+            <ZenFilterBar
+              items={buildAgeBarItems(age)}
+              onSelectItem={setAge}
+              accessibilityLabel="Filtrar por antigüedad"
+            />
+          )}
+        </View>
+      ) : null}
+
       {/* Capa superior: `box-none` deja pasar los toques al mapa fuera de los controles. */}
       <SafeAreaView edges={['top']} pointerEvents="box-none" className="absolute inset-x-0 top-0">
         <View pointerEvents="box-none" className="gap-2 pt-2">
-          <IncidentMapFilterBar
-            age={age}
-            onAgeChange={setAge}
-            categories={categories}
-            selectedCategoryIds={categoryIds}
-            onToggleCategory={toggleCategory}
-            onClearCategories={clearCategories}
-          />
+          {/* En modo zen no hay controles a la vista: se filtra con el circulito */}
+          {isZenModeEnabled ? null : (
+            <IncidentMapFilterBar
+              age={age}
+              onAgeChange={setAge}
+              categories={categories}
+              selectedCategoryIds={categoryIds}
+              onToggleCategory={toggleCategory}
+              onClearCategories={clearCategories}
+              onEnableZenMode={() => setZenModeEnabled(true)}
+            />
+          )}
 
-          {backendFallbackNotice ? (
-            <ThemedView type="backgroundElement" className="mx-4 rounded-2xl px-4 py-2">
-              <ThemedText type="small" themeColor="error" className="text-center">
-                {backendFallbackNotice}
-              </ThemedText>
-            </ThemedView>
+          {backendFallbackNotice && !isZenModeEnabled ? (
+            // Base opaca con sombra: el fondo rojizo translúcido del aviso no se leería sobre el mapa
+            <View className="mx-4 rounded-control bg-surface shadow-md">
+              <InlineNotice message={backendFallbackNotice} />
+            </View>
           ) : null}
 
           {errorMessage ? (
-            <ThemedView type="backgroundElement" className="mx-4 gap-2 rounded-2xl px-4 py-3">
-              <ThemedText type="small" themeColor="error" className="text-center">
-                {errorMessage}
-              </ThemedText>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Reintentar"
-                onPress={reload}
-                className="items-center rounded-full py-2 active:opacity-70">
-                <ThemedText type="smallBold">Reintentar</ThemedText>
-              </Pressable>
-            </ThemedView>
+            <View className="mx-4 rounded-control bg-surface shadow-md">
+              <InlineNotice message={errorMessage}>
+                <PrimaryButton label="Reintentar" variant="secondary" onPress={reload} />
+              </InlineNotice>
+            </View>
           ) : null}
 
           {isLoading ? (
             <View pointerEvents="none" className="items-center" testID="map-loading">
-              <ThemedView type="backgroundElement" className="rounded-full p-2">
-                <ActivityIndicator />
-              </ThemedView>
+              <View className="rounded-full bg-surface p-2 shadow-md">
+                {/* `ActivityIndicator` no admite `className` para el color: se lee del tema */}
+                <ActivityIndicator color={theme.brand} />
+              </View>
             </View>
           ) : null}
         </View>
@@ -158,37 +277,85 @@ export default function MapScreen() {
           pointerEvents="none"
           className="absolute inset-x-0 top-1/2 items-center px-6"
           testID="map-empty-state">
-          <ThemedView type="backgroundElement" className="rounded-2xl px-4 py-3">
+          <Card className="flex-row items-center gap-2 px-4 py-3">
+            {/* Icono decorativo: el texto ya explica el estado vacío */}
+            <MaterialIcons
+              name="map"
+              size={20}
+              color={theme.textSecondary}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
             <ThemedText type="small" themeColor="textSecondary" className="text-center">
               No tienes incidencias activas en el mapa
             </ThemedText>
-          </ThemedView>
+          </Card>
         </View>
       ) : null}
 
-      {/* Con una hoja abierta el botón quedaría tapado, así que se oculta. */}
-      {selectedIncident === null && selectedIncidentGroup === null ? (
+      {/* Rueda del modo zen, en abanico alrededor del circulito. Se pinta antes que
+          la columna de controles para que el circulito quede por encima del velo. */}
+      {isZenModeEnabled && zenWheelState.isOpen ? (
+        <ZenFilterWheel
+          highlightedOption={zenWheelState.highlightedOption}
+          // Centro del circulito: la rueda sale alrededor de él.
+          anchorRight={FLOATING_CONTROLS_RIGHT + ZEN_FILTER_TRIGGER_SIZE / 2}
+          anchorBottom={
+            BottomTabInset +
+            FLOATING_MARGIN +
+            LOCATE_ME_BUTTON_SIZE +
+            FLOATING_CONTROLS_GAP +
+            ZEN_FILTER_TRIGGER_SIZE / 2
+          }
+        />
+      ) : null}
+
+      {/* Columna de controles a la derecha, sobre la tab bar: en modo zen, el
+          circulito va justo encima del botón de mi ubicación. Con una hoja abierta
+          quedarían tapados, así que se ocultan. */}
+      {!isAnySheetOpen ? (
         <View
-          className="absolute right-4"
+          testID="map-floating-controls"
+          pointerEvents="box-none"
+          className="absolute right-4 items-center gap-3"
           style={{ bottom: BottomTabInset + FLOATING_MARGIN }}>
+          {isZenModeEnabled ? (
+            <ZenFilterTrigger
+              onSelectOption={handleZenWheelOption}
+              onWheelStateChange={setZenWheelState}
+            />
+          ) : null}
           <LocateMeButton onLocate={setFocusCoordinates} />
         </View>
+      ) : null}
+
+      {/* Con una ficha abierta, tocar fuera de ella la cierra. Capa transparente
+          por encima del mapa y de los filtros, y por debajo de las fichas. */}
+      {isAnySheetOpen ? (
+        <Pressable
+          testID="map-sheet-backdrop"
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar ficha"
+          onPress={closeSheets}
+          className="absolute inset-0"
+        />
       ) : null}
 
       <IncidentMapGroupSheet
         incidents={selectedIncidentGroup}
         thumbnailUrlById={groupThumbnails.thumbnailUrlById}
         isLoadingThumbnails={groupThumbnails.isLoading}
-        onSelectIncident={handleSelectIncident}
+        onSelectIncident={handleSelectIncidentFromGroup}
         onClose={() => setSelectedIncidentGroup(null)}
-        bottomOffset={BottomTabInset}
+        bottomOffset={sheetBottomOffset}
       />
 
       <IncidentMapSheet
         incident={selectedIncident}
         detail={detail}
         onClose={() => setSelectedIncident(null)}
-        bottomOffset={BottomTabInset}
+        bottomOffset={sheetBottomOffset}
+        enterDelayMs={isIncidentFromGroup ? GROUP_SHEET_EXIT_DURATION_MS : 0}
       />
     </View>
   );

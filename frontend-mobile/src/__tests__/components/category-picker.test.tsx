@@ -1,9 +1,14 @@
 /// <reference types="jest" />
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { CategoryPicker, type CategoryPickerProps } from '@/components/category-picker';
+import {
+  CATEGORY_SELECTION_CLOSE_DELAY_MS,
+  CategoryPicker,
+  type CategoryPickerProps,
+} from '@/components/category-picker';
 import type { Category } from '@/types/category';
+import { getCategoryTintColor } from '@/utils/map/category-colors';
 
 const categories: Category[] = [
   { id: '1', name: 'Transporte' },
@@ -94,5 +99,70 @@ describe('CategoryPicker', () => {
     await user.press(screen.getByRole('button', { name: 'Quitar categoría' }));
 
     expect(props.onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it('muestra las categorías en una cuadrícula de 3 columnas', async () => {
+    const user = userEvent.setup();
+    await renderCategoryPicker();
+
+    await user.press(screen.getByRole('button', { name: 'Añadir categoría' }));
+
+    // Cada casilla ocupa un tercio del ancho de la fila
+    expect(screen.getByRole('button', { name: 'Categoría Transporte' })).toHaveProp(
+      'className',
+      expect.stringContaining('w-1/3'),
+    );
+  });
+
+  it('tras elegir una categoría la hoja sigue abierta un momento y luego se cierra', async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    await renderCategoryPicker();
+
+    await user.press(screen.getByRole('button', { name: 'Añadir categoría' }));
+    await user.press(screen.getByRole('button', { name: 'Categoría Transporte' }));
+
+    expect(screen.getByText('Elige una categoría')).toBeOnTheScreen();
+
+    await act(async () => {
+      jest.advanceTimersByTime(CATEGORY_SELECTION_CLOSE_DELAY_MS);
+    });
+
+    expect(screen.queryByText('Elige una categoría')).not.toBeOnTheScreen();
+  });
+
+  it('al reabrir la hoja la categoría elegida aparece marcada', async () => {
+    const user = userEvent.setup();
+    await renderCategoryPicker({ selectedCategoryId: '2' });
+
+    await user.press(screen.getByRole('button', { name: 'Cambiar categoría, actual: Alumbrado público' }));
+
+    expect(screen.getByRole('button', { name: 'Categoría Alumbrado público' })).toHaveProp(
+      'accessibilityState',
+      { selected: true },
+    );
+    expect(screen.getAllByTestId('category-tile-check', { includeHiddenElements: true })).toHaveLength(1);
+  });
+
+  it('con categoría, el botón se rellena con el color clarito de la categoría', async () => {
+    await renderCategoryPicker({ selectedCategoryId: '2' });
+
+    const trigger = screen.getByRole('button', {
+      name: 'Cambiar categoría, actual: Alumbrado público',
+    }).parent;
+    expect(StyleSheet.flatten(trigger?.props.style).backgroundColor).toBe(
+      getCategoryTintColor('Alumbrado público'),
+    );
+  });
+
+  it('el error de categorías usa el color de error del tema', async () => {
+    const user = userEvent.setup();
+    await renderCategoryPicker({ errorMessage: 'No se pudieron cargar las categorías.' });
+
+    await user.press(screen.getByRole('button', { name: 'Añadir categoría' }));
+
+    expect(screen.getByText('No se pudieron cargar las categorías.')).toHaveProp(
+      'className',
+      expect.stringContaining('text-danger'),
+    );
   });
 });

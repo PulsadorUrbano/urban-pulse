@@ -9,6 +9,10 @@ export interface UseIncidentMapFiltersResult {
   setAge: (age: IncidentAgeFilter) => void;
   toggleCategory: (categoryId: string) => void;
   clearCategories: () => void;
+  // Modo zen: deja como mucho una categoría elegida (null = ninguna).
+  selectSingleCategory: (categoryId: string | null) => void;
+  // Quita la antigüedad y las categorías a la vez.
+  clearFilters: () => void;
   filteredIncidents: MapIncident[];
 }
 
@@ -41,6 +45,14 @@ export function useIncidentMapFilters(
     setFilters((previous) => ({ ...previous, categoryIds: [] }));
   }, []);
 
+  const selectSingleCategory = useCallback((categoryId: string | null) => {
+    setFilters((previous) => ({ ...previous, categoryIds: categoryId === null ? [] : [categoryId] }));
+  }, []);
+
+  const clearFilters = useCallback(() => {
+    setFilters({ age: 'all', categoryIds: [] });
+  }, []);
+
   const filteredIncidents = useMemo(
     () => applyIncidentMapFilters(incidents, filters, referenceDate),
     [incidents, filters, referenceDate],
@@ -52,6 +64,8 @@ export function useIncidentMapFilters(
     setAge,
     toggleCategory,
     clearCategories,
+    selectSingleCategory,
+    clearFilters,
     filteredIncidents,
   };
 }

@@ -3,7 +3,11 @@ import { render, screen, within } from '@testing-library/react-native';
 import React from 'react';
 
 import { STATUS_LABELS } from '@/components/incident-status-badge';
-import { IncidentTrackingTimeline } from '@/components/incident-tracking-timeline';
+import {
+  IncidentTrackingTimeline,
+  PENDING_RING_CLASS,
+  PENDING_SEGMENT_CLASS,
+} from '@/components/incident-tracking-timeline';
 import { INCIDENT_TRACKING_MESSAGES } from '@/constants/incident-tracking-messages';
 import { IncidentStatusColors } from '@/constants/theme';
 import { type IncidentStatus } from '@/types/incident';
@@ -26,7 +30,6 @@ jest.mock('@/components/incident-tracking-current-dot', () => {
 
 const CREATED_AT_FIXTURE = '2026-12-03T12:00:00.000Z';
 const CREATED_AT_FORMATTED = '3 de diciembre de 2026';
-const PENDING_GREY = '#B0B4BA';
 
 const MAIN_PATH_STATUSES: IncidentStatus[] = [
   'reported',
@@ -81,12 +84,14 @@ describe('IncidentTrackingTimeline', () => {
     it('colorea el primer segmento y deja grises los siguientes', async () => {
       await renderTimeline('reported');
 
-      expect(screen.getByTestId('incident-tracking-segment-reported')).toHaveStyle({
-        backgroundColor: PENDING_GREY,
-      });
-      expect(screen.getByTestId('incident-tracking-segment-validated')).toHaveStyle({
-        backgroundColor: PENDING_GREY,
-      });
+      expect(screen.getByTestId('incident-tracking-segment-reported')).toHaveProp(
+        'className',
+        expect.stringContaining(PENDING_SEGMENT_CLASS),
+      );
+      expect(screen.getByTestId('incident-tracking-segment-validated')).toHaveProp(
+        'className',
+        expect.stringContaining(PENDING_SEGMENT_CLASS),
+      );
     });
 
     it('muestra la fecha de creación formateada solo en la fila de reported', async () => {
@@ -141,12 +146,14 @@ describe('IncidentTrackingTimeline', () => {
       expect(screen.getByTestId('incident-tracking-segment-assigned')).toHaveStyle({
         backgroundColor: IncidentStatusColors.assigned,
       });
-      expect(screen.getByTestId('incident-tracking-segment-in_progress')).toHaveStyle({
-        backgroundColor: PENDING_GREY,
-      });
-      expect(screen.getByTestId('incident-tracking-segment-resolved')).toHaveStyle({
-        backgroundColor: PENDING_GREY,
-      });
+      expect(screen.getByTestId('incident-tracking-segment-in_progress')).toHaveProp(
+        'className',
+        expect.stringContaining(PENDING_SEGMENT_CLASS),
+      );
+      expect(screen.getByTestId('incident-tracking-segment-resolved')).toHaveProp(
+        'className',
+        expect.stringContaining(PENDING_SEGMENT_CLASS),
+      );
     });
 
     it('no muestra la fecha de creación fuera de la fila de reported', async () => {
@@ -272,6 +279,18 @@ describe('IncidentTrackingTimeline', () => {
 
       expect(getStepRow('reported')).toBeOnTheScreen();
       expect(within(getStepRow('reported')).queryByText(/de \d{4}$/)).toBeNull();
+    });
+  });
+
+  it('los pasos pendientes usan el anillo gris del tema', async () => {
+    await renderTimeline('reported');
+
+    const pendingRings = screen.getAllByTestId('incident-tracking-pending-ring', {
+      includeHiddenElements: true,
+    });
+    expect(pendingRings.length).toBeGreaterThan(0);
+    pendingRings.forEach((ring) => {
+      expect(ring).toHaveProp('className', expect.stringContaining(PENDING_RING_CLASS));
     });
   });
 });

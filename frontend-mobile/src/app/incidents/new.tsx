@@ -1,17 +1,16 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  TextInput,
-  View,
-} from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Card } from '@/components/card';
 import { CategoryPicker } from '@/components/category-picker';
+import { InlineNotice } from '@/components/inline-notice';
 import { LOCATION_TOGGLE_SIZE, LocationToggle } from '@/components/location-toggle';
 import { PhotoPicker } from '@/components/photo-picker';
 import { PrimaryButton } from '@/components/primary-button';
+import { FIELD_CONTAINER_CLASSES, TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -138,7 +137,15 @@ export default function NewIncidentScreen() {
     return (
       <ThemedView className="flex-1 flex-row justify-center">
         <SafeAreaView className="flex-1 w-full" edges={['bottom', 'left', 'right']}>
-          <ThemedView className="flex-1 items-center justify-center gap-4 px-6">
+          <View className="w-full max-w-[800px] flex-1 items-center justify-center gap-4 self-center px-6">
+            {/* Icono decorativo de confirmación; el título ya lo anuncia */}
+            <MaterialIcons
+              name="check-circle"
+              size={72}
+              color={theme.brand}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
             <ThemedText type="subtitle" className="text-center">
               Incidencia registrada
             </ThemedText>
@@ -148,40 +155,29 @@ export default function NewIncidentScreen() {
             </ThemedText>
 
             {imagesUploadErrorMessage ? (
-              <ThemedView type="backgroundElement" className="w-full gap-2 rounded-2xl px-4 py-2">
-                <ThemedText type="small" themeColor="error" className="text-center">
-                  {imagesUploadErrorMessage}
-                </ThemedText>
+              <InlineNotice message={imagesUploadErrorMessage} className="self-stretch">
                 <PrimaryButton
                   label="Reintentar subida de fotos"
                   accessibilityLabel="Reintentar subida de fotos"
+                  variant="secondary"
                   disabled={isRetryingImageUpload}
                   isLoading={isRetryingImageUpload}
                   onPress={retryImageUpload}
                 />
-              </ThemedView>
+              </InlineNotice>
             ) : null}
 
             {backendFallbackNotice ? (
-              <ThemedView type="backgroundElement" className="rounded-2xl px-4 py-2">
-                <ThemedText type="small" themeColor="error" className="text-center">
-                  {backendFallbackNotice}
-                </ThemedText>
-              </ThemedView>
+              <InlineNotice message={backendFallbackNotice} className="self-stretch" />
             ) : null}
 
-            <Pressable
-              accessibilityRole="button"
+            <PrimaryButton
+              label="Volver"
               accessibilityLabel="Volver al inicio"
               onPress={() => router.back()}
-              className="active:opacity-70 rounded-3xl">
-              <ThemedView
-                type="backgroundElement"
-                className="items-center justify-center rounded-3xl px-6 py-4">
-                <ThemedText type="smallBold">Volver</ThemedText>
-              </ThemedView>
-            </Pressable>
-          </ThemedView>
+              className="self-stretch"
+            />
+          </View>
         </SafeAreaView>
       </ThemedView>
     );
@@ -191,13 +187,13 @@ export default function NewIncidentScreen() {
     <ThemedView className="flex-1 flex-row justify-center">
       <SafeAreaView className="flex-1 w-full" edges={['bottom', 'left', 'right']}>
         <ScrollView
-          contentContainerClassName="gap-6 px-6 pt-6"
+          contentContainerClassName="w-full max-w-[800px] gap-4 self-center px-6 pt-6"
           contentContainerStyle={{
             // Reserva la altura del footer fijo para que no tape el contenido al
-            // final del scroll: paddings verticales del footer más la altura de
+            // final del scroll: paddings verticales del footer (más un margen) y la altura de
             // su fila (el toggle de ubicación, LOCATION_TOGGLE_SIZE, es el
             // elemento más alto).
-            paddingBottom: insets.bottom + Spacing.three + Spacing.two + LOCATION_TOGGLE_SIZE,
+            paddingBottom: insets.bottom + Spacing.three * 2 + LOCATION_TOGGLE_SIZE,
           }}
           keyboardShouldPersistTaps="handled">
           <ThemedText type="small" themeColor="textSecondary">
@@ -205,81 +201,79 @@ export default function NewIncidentScreen() {
             categoría y la descripción son opcionales, aunque recomendables.
           </ThemedText>
 
-          <ThemedView className="gap-2">
-            <ThemedText type="smallBold">Título</ThemedText>
-            <TextInput
-              accessibilityLabel="Título de la incidencia"
-              value={title}
-              onChangeText={setTitle}
-              placeholder="Ej. Bache en la calle principal"
-              placeholderTextColor={theme.textSecondary}
-              maxLength={INCIDENT_TITLE_MAX_LENGTH}
-              className="rounded-2xl border px-4 py-2 text-[16px]"
-              style={{ color: theme.text, borderColor: theme.backgroundSelected }}
-            />
-            {validationErrors.title ? (
-              <ThemedText type="small" themeColor="error">
-                {validationErrors.title}
-              </ThemedText>
-            ) : null}
-          </ThemedView>
+          <Card className="gap-4">
+            <ThemedText type="smallBold" themeColor="textSecondary" className="uppercase tracking-wide">
+              Detalles
+            </ThemedText>
 
-          <ThemedView className="gap-2">
-            <ThemedText type="smallBold">Descripción</ThemedText>
-            <ThemedView
-              className="overflow-hidden rounded-2xl border"
-              style={{ borderColor: theme.backgroundSelected }}>
-              <TextInput
-                accessibilityLabel="Descripción de la incidencia"
-                value={description}
-                onChangeText={setDescription}
-                placeholder="Explica qué ocurre, desde cuándo y cualquier detalle útil."
-                placeholderTextColor={theme.textSecondary}
-                multiline
-                numberOfLines={6}
-                maxLength={INCIDENT_DESCRIPTION_MAX_LENGTH}
-                className="min-h-[120px] px-4 py-2 text-[16px]"
-                style={[
-                  { color: theme.text },
-                  // `textAlignVertical` no tiene utility equivalente en
-                  // Tailwind/NativeWind (alinea el texto arriba en Android);
-                  // se mantiene como estilo inline.
-                  { textAlignVertical: 'top' },
-                ]}
+            <View className="gap-2">
+              <ThemedText type="smallBold">Título</ThemedText>
+              <TextField
+                accessibilityLabel="Título de la incidencia"
+                value={title}
+                onChangeText={setTitle}
+                placeholder="Ej. Bache en la calle principal"
+                maxLength={INCIDENT_TITLE_MAX_LENGTH}
               />
-              {/* La categoría vive en la esquina inferior del campo de descripción. */}
-              <View className="flex-row justify-end px-2 pb-2">
-                <CategoryPicker
-                  categories={categories}
-                  selectedCategoryId={selectedCategoryId}
-                  isLoading={isCategoriesLoading}
-                  errorMessage={categoriesErrorMessage}
-                  onSelectCategory={handleSelectCategory}
-                  onClear={clearCategory}
+              {validationErrors.title ? (
+                <ThemedText type="small" themeColor="error">
+                  {validationErrors.title}
+                </ThemedText>
+              ) : null}
+            </View>
+
+            <View className="gap-2">
+              <ThemedText type="smallBold">Descripción</ThemedText>
+              <View className={`overflow-hidden ${FIELD_CONTAINER_CLASSES}`}>
+                <TextInput
+                  accessibilityLabel="Descripción de la incidencia"
+                  value={description}
+                  onChangeText={setDescription}
+                  placeholder="Explica qué ocurre, desde cuándo y cualquier detalle útil."
+                  // El color del placeholder es una prop (no un estilo): se lee del tema
+                  placeholderTextColor={theme.textSecondary}
+                  multiline
+                  numberOfLines={6}
+                  maxLength={INCIDENT_DESCRIPTION_MAX_LENGTH}
+                  className="min-h-[120px] px-4 py-3.5 text-base text-foreground"
+                  // `textAlignVertical` no tiene clase en NativeWind (alinea el
+                  // texto arriba en Android): se mantiene en `style`.
+                  style={{ textAlignVertical: 'top' }}
                 />
+                {/* La categoría vive en la esquina inferior del campo de descripción. */}
+                <View className="flex-row justify-end px-2 pb-2">
+                  <CategoryPicker
+                    categories={categories}
+                    selectedCategoryId={selectedCategoryId}
+                    isLoading={isCategoriesLoading}
+                    errorMessage={categoriesErrorMessage}
+                    onSelectCategory={handleSelectCategory}
+                    onClear={clearCategory}
+                  />
+                </View>
               </View>
-            </ThemedView>
 
-            {validationErrors.description ? (
-              <ThemedText type="small" themeColor="error">
-                {validationErrors.description}
-              </ThemedText>
-            ) : null}
+              {validationErrors.description ? (
+                <ThemedText type="small" themeColor="error">
+                  {validationErrors.description}
+                </ThemedText>
+              ) : null}
 
-            {validationErrors.category ? (
-              <ThemedText type="small" themeColor="error">
-                {validationErrors.category}
-              </ThemedText>
-            ) : null}
-          </ThemedView>
+              {validationErrors.category ? (
+                <ThemedText type="small" themeColor="error">
+                  {validationErrors.category}
+                </ThemedText>
+              ) : null}
+            </View>
+          </Card>
 
           {/* Sección de fotos: adjuntos opcionales para la incidencia. */}
-          <ThemedView className="gap-2">
-            {selectedPhotoUris.length > 0 ? (
-              <ThemedText type="smallBold">
-                Imágenes subidas ({selectedPhotoUris.length}):
-              </ThemedText>
-            ) : null}
+          <Card className="gap-3">
+            <ThemedText type="smallBold" themeColor="textSecondary" className="uppercase tracking-wide">
+              {selectedPhotoUris.length > 0
+                ? `Imágenes subidas (${selectedPhotoUris.length}):`
+                : 'Fotos'}
+            </ThemedText>
             <PhotoPicker
               selectedPhotoUris={selectedPhotoUris}
               isProcessingPhoto={isProcessingPhoto}
@@ -289,30 +283,18 @@ export default function NewIncidentScreen() {
               onRemovePhoto={removePhoto}
               disabled={isSubmitting || isResolvingLocation}
             />
-          </ThemedView>
+          </Card>
 
           {validationErrors.location ? (
-            <ThemedView type="backgroundElement" className="rounded-2xl px-4 py-2">
-              <ThemedText type="small" themeColor="error">
-                {validationErrors.location}
-              </ThemedText>
-            </ThemedView>
+            <InlineNotice message={validationErrors.location} />
           ) : null}
 
           {errorMessage ? (
-            <ThemedView type="backgroundElement" className="rounded-2xl px-4 py-2">
-              <ThemedText type="small" themeColor="error">
-                {errorMessage}
-              </ThemedText>
-            </ThemedView>
+            <InlineNotice message={errorMessage} />
           ) : null}
 
           {submitErrorMessage ? (
-            <ThemedView type="backgroundElement" className="rounded-2xl px-4 py-2">
-              <ThemedText type="small" themeColor="error">
-                {submitErrorMessage}
-              </ThemedText>
-            </ThemedView>
+            <InlineNotice message={submitErrorMessage} />
           ) : null}
         </ScrollView>
 
@@ -320,12 +302,11 @@ export default function NewIncidentScreen() {
             solapa al toggle) y el toggle de ubicación a su derecha, ambos
             centrados verticalmente y separados por gap-2. */}
         <View
-          className="z-10 flex-row items-center gap-2 px-6 pt-2"
+          className="z-10 flex-row items-center gap-2 border-t border-border bg-surface px-6 pt-3"
           style={[
             { paddingBottom: insets.bottom + Spacing.three },
-            // Tailwind/NativeWind no dispone de utility para `elevation`
-            // (sombra en Android); se mantiene inline junto al `z-10` del
-            // className para que el footer siga en la capa superior.
+            // NativeWind no tiene clase para `elevation` (capa en Android); se
+            // mantiene en `style` junto al `z-10` para que el footer quede encima.
             { elevation: 10 },
           ]}>
           <PrimaryButton

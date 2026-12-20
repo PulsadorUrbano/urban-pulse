@@ -82,4 +82,17 @@ describe('IncidentClusterMarker', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(onPress).toHaveBeenCalledWith(cluster);
   });
+
+  it('la burbuja usa el color de marca', async () => {
+    await render(<IncidentClusterMarker cluster={buildCluster()} onPress={jest.fn()} />);
+
+    expect(screen.getByTestId('incident-cluster-bubble')).toHaveProp(
+      'className',
+      expect.stringContaining('bg-brand'),
+    );
+    expect(screen.getByText('4')).toHaveProp(
+      'className',
+      expect.stringContaining('text-brand-foreground'),
+    );
+  });
 });

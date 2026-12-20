@@ -8,6 +8,30 @@ import { useSession, type SessionContextValue } from '@/hooks/use-session';
 import type { AuthToken } from '@/types/token';
 import type { User } from '@/types/user';
 
+// `react-native-reanimated` arrastra `react-native-worklets`, cuyo módulo nativo no existe
+// en Jest. El título con brillo del login lo usa; se sustituye por versiones simples.
+jest.mock('react-native-reanimated', () => {
+  const mockReact = jest.requireActual<typeof import('react')>('react');
+  const { View: MockView } = jest.requireActual<typeof import('react-native')>('react-native');
+
+  const AnimatedView = (props: Record<string, unknown> & { children?: import('react').ReactNode }) =>
+    mockReact.createElement(MockView, props, props.children);
+
+  return {
+    __esModule: true,
+    default: { View: AnimatedView },
+    Easing: { inOut: (easingFn: unknown) => easingFn, ease: (progress: number) => progress },
+    useSharedValue: (initialValue: number) => ({ value: initialValue }),
+    useAnimatedStyle: (styleFactory: () => unknown) => styleFactory(),
+    withRepeat: (animation: unknown) => animation,
+    withSequence: (...animations: unknown[]) => animations[0],
+    withDelay: (_delayMs: number, animation: unknown) => animation,
+    withTiming: (toValue: number) => toValue,
+    cancelAnimation: jest.fn(),
+    useReducedMotion: () => false,
+  };
+});
+
 // ---------------------------------------------------------------------------
 // Test del FLUJO DE ENVÍO de la pantalla de login (`src/app/login.tsx`).
 // Complementa a `login-session-restore.test.tsx` (que solo cubre el gate de

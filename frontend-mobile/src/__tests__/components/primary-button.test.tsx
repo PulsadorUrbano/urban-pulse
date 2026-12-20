@@ -54,4 +54,26 @@ describe('PrimaryButton', () => {
     // El mock de RN serializa el indicador con su nombre de tipo.
     expect(JSON.stringify(screen.toJSON())).toContain('"type":"ActivityIndicator"');
   });
+
+  it('por defecto usa el color de marca para el fondo y el texto', async () => {
+    await render(<PrimaryButton label="Enviar" onPress={jest.fn()} />);
+
+    const button = screen.getByRole('button', { name: 'Enviar' });
+    expect(button.children[0]).toHaveProp('className', expect.stringContaining('bg-brand'));
+    expect(screen.getByText('Enviar')).toHaveProp(
+      'className',
+      expect.stringContaining('text-brand-foreground'),
+    );
+  });
+
+  it('con variant="secondary" usa el fondo neutro y el texto principal', async () => {
+    await render(<PrimaryButton label="Cancelar" variant="secondary" onPress={jest.fn()} />);
+
+    const button = screen.getByRole('button', { name: 'Cancelar' });
+    expect(button.children[0]).toHaveProp('className', expect.stringContaining('bg-element'));
+    expect(screen.getByText('Cancelar')).toHaveProp(
+      'className',
+      expect.stringContaining('text-foreground'),
+    );
+  });
 });

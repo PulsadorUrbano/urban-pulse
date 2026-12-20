@@ -87,4 +87,38 @@ describe('IncidentPhotoViewer', () => {
     const imageStyle = StyleSheet.flatten(screen.getAllByRole('image')[0].props.style);
     expect(imageStyle.width).toBe(320);
   });
+
+  it('con varias fotos muestra el contador «1 / N» y lo actualiza al deslizar', async () => {
+    const images = [buildIncidentImage(1), buildIncidentImage(2), buildIncidentImage(3)];
+    await render(<IncidentPhotoViewer images={images} />);
+    await layoutViewer(320);
+
+    expect(screen.getByText('1 / 3')).toBeOnTheScreen();
+
+    await fireEvent(screen.getByTestId('incident-photo-viewer').children[0] as never, 'momentumScrollEnd', {
+      nativeEvent: { contentOffset: { x: 640, y: 0 } },
+    });
+
+    expect(screen.getByText('3 / 3')).toBeOnTheScreen();
+  });
+
+  it('con una sola foto no muestra el contador', async () => {
+    await render(<IncidentPhotoViewer images={[buildIncidentImage(1)]} />);
+
+    expect(screen.queryByTestId('incident-photo-viewer-counter')).toBeNull();
+  });
+
+  it('el visor y el estado vacío usan las esquinas de tarjeta', async () => {
+    const { rerender } = await render(<IncidentPhotoViewer images={[buildIncidentImage(1)]} />);
+    expect(screen.getByTestId('incident-photo-viewer')).toHaveProp(
+      'className',
+      expect.stringContaining('rounded-card'),
+    );
+
+    await rerender(<IncidentPhotoViewer images={[]} />);
+    expect(screen.getByTestId('incident-photo-viewer-empty')).toHaveProp(
+      'className',
+      expect.stringContaining('rounded-card'),
+    );
+  });
 });

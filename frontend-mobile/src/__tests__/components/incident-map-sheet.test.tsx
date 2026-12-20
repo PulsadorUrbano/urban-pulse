@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 import { router } from 'expo-router';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -8,6 +8,7 @@ import { IncidentMapSheet } from '@/components/incident-map-sheet';
 import { STATUS_LABELS } from '@/components/incident-status-badge';
 import type { CreatedIncidentImage } from '@/types/incident';
 import type { MapIncident, MapIncidentDetailState } from '@/types/incident-map';
+import { getCategoryColor } from '@/utils/map/category-colors';
 
 jest.mock('expo-router', () => ({
   router: {
@@ -28,12 +29,19 @@ jest.mock('react-native-reanimated', () => {
 
   const AnimatedView = (props: Record<string, unknown> & { children?: React.ReactNode }) =>
     mockReact.createElement(MockView, props, props.children);
-  const slideInDownBuilder = { duration: () => slideInDownBuilder };
+  const slideInDownBuilder = {
+    duration: () => slideInDownBuilder,
+    delay: () => slideInDownBuilder,
+  };
 
   return {
     __esModule: true,
     default: { View: AnimatedView },
     SlideInDown: slideInDownBuilder,
+    // Misma API encadenable para la animación de salida.
+    SlideOutDown: slideInDownBuilder,
+    // Transición de cambio de tamaño, con la misma API encadenable.
+    LinearTransition: slideInDownBuilder,
   };
 });
 
@@ -170,16 +178,17 @@ describe('IncidentMapSheet', () => {
     expect(screen.getByText('Sin categoría')).toBeOnTheScreen();
   });
 
-  it('con images vacío muestra "Sin fotos" y no renderiza el visor', async () => {
+  it('con images vacío muestra "Sin imágenes" y no renderiza el visor', async () => {
     await render(
       <IncidentMapSheet incident={buildMapIncident()} detail={buildDetail({ images: [] })} onClose={jest.fn()} />,
     );
 
-    expect(screen.getByText('Sin fotos')).toBeOnTheScreen();
+    expect(screen.getByTestId('incident-map-sheet-no-images')).toBeOnTheScreen();
+    expect(screen.getByText('Sin imágenes')).toBeOnTheScreen();
     expect(screen.queryByTestId('incident-photo-viewer')).not.toBeOnTheScreen();
   });
 
-  it('con imágenes renderiza el visor con todas ellas y no muestra "Sin fotos"', async () => {
+  it('con imágenes renderiza el visor con todas ellas y no muestra "Sin imágenes"', async () => {
     const images = [buildCreatedIncidentImage(1), buildCreatedIncidentImage(2)];
 
     await render(
@@ -188,7 +197,7 @@ describe('IncidentMapSheet', () => {
 
     expect(screen.getByTestId('incident-photo-viewer')).toBeOnTheScreen();
     expect(screen.getByLabelText('visor con 2 fotos')).toBeOnTheScreen();
-    expect(screen.queryByText('Sin fotos')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Sin imágenes')).not.toBeOnTheScreen();
   });
 
   it('"Ver detalle" navega con router.push a /incidents/<id>', async () => {
@@ -237,13 +246,13 @@ describe('IncidentMapSheet', () => {
     expect(screen.getByLabelText('Cargando fotos')).toBeOnTheScreen();
   });
 
-  it('con detail.isLoading no muestra el visor de fotos ni "Sin fotos"', async () => {
+  it('con detail.isLoading no muestra el visor de fotos ni "Sin imágenes"', async () => {
     await render(
       <IncidentMapSheet incident={buildMapIncident()} detail={buildDetail({ isLoading: true })} onClose={jest.fn()} />,
     );
 
     expect(screen.queryByTestId('incident-photo-viewer')).not.toBeOnTheScreen();
-    expect(screen.queryByText('Sin fotos')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Sin imágenes')).not.toBeOnTheScreen();
   });
 
   it('con detail.isLoading mantiene visibles título, estado y categoría', async () => {
@@ -336,7 +345,7 @@ describe('IncidentMapSheet', () => {
     expect(screen.queryByLabelText('Cargando fotos')).toBeNull();
   });
 
-  it('con detail.errorMessage e images vacío no muestra "Sin fotos"', async () => {
+  it('con detail.errorMessage e images vacío no muestra "Sin imágenes"', async () => {
     await render(
       <IncidentMapSheet
         incident={buildMapIncident()}
@@ -346,7 +355,7 @@ describe('IncidentMapSheet', () => {
     );
 
     expect(screen.getByText('Error de red')).toBeOnTheScreen();
-    expect(screen.queryByText('Sin fotos')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Sin imágenes')).not.toBeOnTheScreen();
   });
 
   it('con backendFallbackNotice muestra el aviso', async () => {
@@ -385,4 +394,74 @@ describe('IncidentMapSheet', () => {
     expect(screen.getByLabelText('Cargando fotos')).toBeOnTheScreen();
     expect(screen.getByText('Mostrando datos del mock.')).toBeOnTheScreen();
   });
+
+  it('la tarjeta lleva el borde del color de su categoría y la categoría en un badge sobre el borde', async () => {
+    const incident = buildMapIncident();
+    await render(<IncidentMapSheet incident={incident} detail={buildDetail()} onClose={jest.fn()} />);
+
+    expect(
+      StyleSheet.flatten(screen.getByTestId('incident-map-sheet-card').props.style).borderColor,
+    ).toBe(getCategoryColor(incident.category));
+    expect(screen.getByTestId('category-frame-badge')).toBeOnTheScreen();
+    expect(screen.getByText('Ver detalle')).toBeOnTheScreen();
+    expect(screen.queryByText('✕')).not.toBeOnTheScreen();
+  });
+
+  it('muestra la fecha relativa de la incidencia', async () => {
+    const createdToday = new Date().toISOString();
+    await render(
+      <IncidentMapSheet
+        incident={buildMapIncident({ createdAt: createdToday })}
+        detail={buildDetail()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('· hoy')).toBeOnTheScreen();
+    // El estado va como texto, sin pastilla
+    expect(screen.getByTestId('incident-status-text')).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['con fotos', [buildCreatedIncidentImage(1)]],
+    ['sin fotos', []],
+  ])(
+    '%s, el botón de cerrar va sobre el borde en la esquina superior derecha, del color de la categoría',
+    async (_caseName, images) => {
+      await render(
+        <IncidentMapSheet
+          incident={buildMapIncident()}
+          detail={buildDetail({ images })}
+          onClose={jest.fn()}
+        />,
+      );
+
+      const accessory = screen.getByTestId('category-frame-accessory');
+      const closeButton = within(accessory).getByRole('button', { name: 'Cerrar' });
+      expect(accessory).toHaveProp('className', expect.stringContaining('right-4 top-0'));
+      expect(StyleSheet.flatten(closeButton.props.style).backgroundColor).toBe(
+        getCategoryColor(buildMapIncident().category),
+      );
+      // Solo hay un botón de cerrar
+      expect(screen.getAllByRole('button', { name: 'Cerrar' })).toHaveLength(1);
+    },
+  );
+
+  it('sin fotos, el botón de cerrar no queda dentro de «Sin imágenes»', async () => {
+    await render(
+      <IncidentMapSheet incident={buildMapIncident()} detail={buildDetail()} onClose={jest.fn()} />,
+    );
+
+    const noImagesBox = screen.getByTestId('incident-map-sheet-no-images');
+    expect(within(noImagesBox).queryByRole('button', { name: 'Cerrar' })).toBeNull();
+  });
+
+  it('ajusta su tamaño con una transición de layout (sin saltos al cargar las fotos)', async () => {
+    await render(
+      <IncidentMapSheet incident={buildMapIncident()} detail={buildDetail()} onClose={jest.fn()} />,
+    );
+
+    expect(screen.getByTestId('incident-map-sheet').props.layout).toBeDefined();
+  });
 });
+

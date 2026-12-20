@@ -21,8 +21,12 @@ export function IncidentClusterMarker({ cluster, onPress }: IncidentClusterMarke
       tracksViewChanges={false}
       zIndex={CLUSTER_MARKER_Z_INDEX}
       accessibilityLabel={`${cluster.count} incidencias agrupadas`}>
-      <View className="h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-blue-600">
-        <Text className="text-sm font-bold text-white">{cluster.count}</Text>
+      {/* Borde blanco para destacar sobre cualquier mapa. Con `tracksViewChanges`
+          desactivado, el color de marca se fija al pintar el marcador. */}
+      <View
+        testID="incident-cluster-bubble"
+        className="h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-brand">
+        <Text className="text-sm font-bold text-brand-foreground">{cluster.count}</Text>
       </View>
     </Marker>
   );
