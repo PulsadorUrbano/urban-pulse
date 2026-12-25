@@ -1,0 +1,104 @@
+import { NotFoundException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DestinatariosService } from '../../../src/notificaciones/services/destinatarios.service.js';
+import type { PrismaService } from '../../../src/prisma/prisma.service.js';
+
+const ciudadano = {
+  id: 'ciudadano',
+  email: 'ciudadano@example.com',
+  isActive: true,
+};
+const tecnico = { id: 'tecnico', email: 'tecnico@example.com', isActive: true };
+
+describe('Destinatarios de notificaciones', () => {
+  const findUnique = vi.fn();
+  const findMany = vi.fn();
+  const servicio = new DestinatariosService({
+    incident: { findUnique },
+    user: { findMany },
+  } as unknown as PrismaService);
+
+  function incidencia(cambios: object = {}) {
+    findUnique.mockResolvedValue({
+      title: 'Farola rota',
+      civic: { user: ciudadano },
+      technician: { user: tecnico },
+      ...cambios,
+    });
+  }
+
+  beforeEach(() => {
+    findUnique.mockReset();
+    findMany.mockReset();
+    incidencia();
+  });
+
+  it('avisa del alta al personal municipal activo', async () => {
+    findMany.mockResolvedValue([tecnico]);
+    await expect(
+      servicio.consultar('incidencia', { notice: 'created' }),
+    ).resolves.toEqual({
+      title: 'Farola rota',
+      recipients: [{ userId: 'tecnico', email: 'tecnico@example.com' }],
+    });
+    expect(findMany.mock.calls[0][0].where).toEqual({
+      role: {
+        in: ['admin', 'administrative', 'department', 'team', 'technician'],
+      },
+      isActive: true,
+    });
+  });
+
+  it('avisa de la resolución solo a quien creó la incidencia', async () => {
+    await expect(
+      servicio.consultar('incidencia', { notice: 'resolved' }),
+    ).resolves.toEqual({
+      title: 'Farola rota',
+      recipients: [{ userId: 'ciudadano', email: 'ciudadano@example.com' }],
+    });
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('avisa de la asignación al técnico vigente', async () => {
+    const { recipients } = await servicio.consultar('incidencia', {
+      notice: 'assigned',
+      technicianId: 'tecnico',
+    });
+    expect(recipients).toEqual([
+      { userId: 'tecnico', email: 'tecnico@example.com' },
+    ]);
+  });
+
+  it.each([
+    ['se ha reasignado', { technician: { user: { ...tecnico, id: 'otro' } } }],
+    ['ya no hay técnico', { technician: null }],
+    [
+      'su cuenta está inactiva',
+      { technician: { user: { ...tecnico, isActive: false } } },
+    ],
+  ])('no avisa al técnico si %s', async (_, cambios) => {
+    incidencia(cambios);
+    await expect(
+      servicio.consultar('incidencia', {
+        notice: 'assigned',
+        technicianId: 'tecnico',
+      }),
+    ).resolves.toEqual({ title: 'Farola rota', recipients: [] });
+  });
+
+  it('no avisa a un ciudadano con la cuenta inactiva', async () => {
+    incidencia({ civic: { user: { ...ciudadano, isActive: false } } });
+    const { recipients } = await servicio.consultar('incidencia', {
+      notice: 'resolved',
+    });
+    expect(recipients).toEqual([]);
+  });
+
+  it('responde 404 si la incidencia no existe', async () => {
+    findUnique.mockResolvedValue(null);
+    await expect(
+      servicio.consultar('incidencia', { notice: 'created' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});

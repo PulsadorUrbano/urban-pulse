@@ -7,6 +7,7 @@ describe('Privacidad de las consultas en telemetría automática', () => {
     '/audit/events/identificador',
     '/audit/statistics?from=2026-01-01',
     '/AUDIT/events',
+    '/internal/incidents/identificador/recipients?notice=created',
   ])('excluye %s', (originalUrl) => {
     expect(ignorarTelemetriaAuditoria({ originalUrl })).toBe(true);
   });
@@ -19,6 +20,7 @@ describe('Privacidad de las consultas en telemetría automática', () => {
     { originalUrl: '/incidents?limit=20' },
     { originalUrl: '/auditoria' },
     { originalUrl: '/audit-other' },
+    { originalUrl: '/internal-other' },
   ])('conserva política de otras rutas %j', (req) => {
     expect(ignorarTelemetriaAuditoria(req)).toBe(false);
   });
