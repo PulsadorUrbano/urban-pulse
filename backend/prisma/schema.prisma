@@ -278,7 +278,19 @@ model Citizen {
   created_at DateTime   @default(now())
   user       User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
   incidents  Incident[]
+  dispositivosPush DispositivoPush[]
   @@map("citizens")
+}
+
+// Un token identifica un móvil y pertenece a un solo ciudadano a la vez.
+model DispositivoPush {
+  token         String   @id @db.VarChar(255)
+  ciudadanoId   String   @map("citizen_id") @db.Uuid
+  ciudadano     Citizen  @relation(fields: [ciudadanoId], references: [user_id], onDelete: Cascade)
+  fechaRegistro DateTime @default(now()) @map("registered_at") @db.Timestamptz(3)
+
+  @@index([ciudadanoId])
+  @@map("push_devices")
 }
 
 model DepartmentMember {
