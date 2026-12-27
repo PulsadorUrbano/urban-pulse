@@ -195,10 +195,15 @@ function resumirMeteorologia(
     partes.push(`prob. lluvia ${Math.round(probLluvia)}%`);
   }
 
-  if (warnings.length === 1) {
+  const avisosConRiesgo = warnings.filter((aviso) => {
+    const nivel = leerTextoLimpio(aviso?.level)?.toLowerCase();
+    return nivel !== 'verde' && nivel !== 'green';
+  });
+
+  if (avisosConRiesgo.length === 1) {
     partes.push('1 aviso meteorologico activo');
-  } else if (warnings.length > 1) {
-    partes.push(`${warnings.length} avisos meteorologicos activos`);
+  } else if (avisosConRiesgo.length > 1) {
+    partes.push(`${avisosConRiesgo.length} avisos meteorologicos activos`);
   }
 
   return partes.length > 0 ? partes.join(', ') : null;
