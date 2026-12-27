@@ -14,6 +14,17 @@ export function isGzipBuffer(buffer: Buffer): boolean {
   return buffer.length >= 2 && buffer[0] === 0x1f && buffer[1] === 0x8b;
 }
 
+/**
+ * Comprueba si el buffer corresponde a un archivo TAR POSIX/USTAR sin comprimir
+ * (`ustar` en los bytes 257..261 de la cabecera).
+ */
+export function isTarBuffer(buffer: Buffer): boolean {
+  return (
+    buffer.length >= TAR_BLOCK_SIZE &&
+    buffer.subarray(257, 262).toString('ascii') === 'ustar'
+  );
+}
+
 function isZeroBlock(buffer: Buffer, offset: number): boolean {
   const end = offset + TAR_BLOCK_SIZE;
   for (let i = offset; i < end; i += 1) {

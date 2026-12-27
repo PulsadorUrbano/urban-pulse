@@ -7,7 +7,12 @@ import {
 } from '../../contracts/index.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { decodeAemetBuffer } from './aemet-client.service.js';
-import { extractTarGzFiles, isGzipBuffer } from './aemet-tar.utils.js';
+import {
+  extractTarFiles,
+  extractTarGzFiles,
+  isGzipBuffer,
+  isTarBuffer,
+} from './aemet-tar.utils.js';
 
 const MALAGA_AREA_NAME_REGEX =
   /m[aá]laga|sol y guadalhorce|axarqu[ií]a|ronda|antequera/i;
@@ -499,8 +504,10 @@ export function parseAemetWarningBatchFromBuffer(
     }
   };
 
-  if (isGzipBuffer(buffer)) {
-    const files = extractTarGzFiles(buffer);
+  if (isGzipBuffer(buffer) || isTarBuffer(buffer)) {
+    const files = isGzipBuffer(buffer)
+      ? extractTarGzFiles(buffer)
+      : extractTarFiles(buffer);
     for (const file of files) {
       const text = decodeAemetBuffer(file.content, null);
       const isXmlCandidate =
