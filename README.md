@@ -55,6 +55,7 @@ Completa las variables de auditoría de `.env.example` en tu `.env` local y sigu
 | [docs/deployment.md](docs/deployment.md) | Infraestructura y operación con Compose. |
 | [backend/](backend/README.md) | API, configuración, contratos y comprobaciones. |
 | [audit-service/](audit-service/README.md) | Servicio independiente de auditoría, migraciones y salud. |
+| [notification-service/](notification-service/README.md) | Servicio independiente de notificaciones y salud. |
 | [frontend-web/](frontend-web/README.md) | Instalación, scripts y estado del panel web. |
 | [frontend-mobile/](frontend-mobile/README.md) | Expo, dispositivos, navegación y limitaciones. |
 | [database/diagram.dbml](database/diagram.dbml) | Modelo de datos de referencia. |

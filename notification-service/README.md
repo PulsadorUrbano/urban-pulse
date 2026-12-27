@@ -4,11 +4,22 @@ Microservicio de Urban Pulse que avisará de los cambios relevantes en las incid
 
 ## Estado
 
-Disponible: arranque, configuración, conexión con la base y rutas de salud.
+Disponible: arranque, configuración, conexión con la base, rutas de salud, Docker Compose y CI.
 
-Pendiente: Docker Compose y CI (#307), consumo de RabbitMQ (#311), tablas y consumidor idempotente (#312), generación de avisos (#313) y envío por push y correo (#314).
+Pendiente: consumo de RabbitMQ (#311), tablas y consumidor idempotente (#312), generación de avisos (#313) y envío por push y correo (#314).
 
-## Puesta en marcha
+## Con Docker Compose
+
+Desde la raíz, con las variables `NOTIFICATIONS_*` de `.env.example` en tu `.env`:
+
+```bash
+docker compose --profile notifications up -d --build --wait notification-service
+curl http://127.0.0.1:3003/health/ready
+```
+
+Inicia el servicio y su base, sin el resto de la aplicación. Más detalles en la [guía de despliegue](../docs/deployment.md#notificaciones-opcional).
+
+## Sin Docker
 
 Requiere Node.js 22 o superior y pnpm 10.34.8. Desde esta carpeta:
 
@@ -23,7 +34,7 @@ pnpm start:dev
 | `PORT` | Puerto HTTP; 3003 por defecto. |
 | `NOTIFICATIONS_DATABASE_URL` | Conexión a la base propia. Obligatoria. |
 
-El servicio arranca aunque la base no esté disponible. Mientras #307 no la añada a Compose, `/health/ready` devolverá 503 si no se proporciona una.
+El servicio arranca aunque la base no esté disponible. Para iniciar solo la base, desde la raíz: `docker compose --profile notifications up -d notifications-db`.
 
 | Ruta | Respuesta |
 | --- | --- |

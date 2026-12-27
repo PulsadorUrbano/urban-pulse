@@ -227,6 +227,53 @@ services:
     networks:
       - urbanpulse_net
 
+  # Notificaciones se activa explícitamente con el perfil notifications.
+  notifications-db:
+    profiles: [notifications]
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${NOTIFICATIONS_DB_NAME:-urbanpulse_notifications}
+      POSTGRES_USER: ${NOTIFICATIONS_DB_USER:-notifications}
+      POSTGRES_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${NOTIFICATIONS_DB_PORT:-5435}:5432"
+    volumes:
+      - notifications_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      - urbanpulse_net
+
+  notification-service:
+    profiles: [notifications]
+    image: urban-pulse-notification-service:local
+    pull_policy: build
+    build:
+      context: ./notification-service
+      target: runtime
+    restart: unless-stopped
+    environment:
+      PORT: 3003
+      NOTIFICATIONS_DATABASE_URL: ${NOTIFICATIONS_DATABASE_URL:-}
+    ports:
+      - "127.0.0.1:${NOTIFICATIONS_PORT:-3003}:3003"
+    depends_on:
+      notifications-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health/ready', {signal: AbortSignal.timeout(3000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+    networks:
+      - urbanpulse_net
+
 # -------------------------------------------------------------
 # Volúmenes y Redes
 # -------------------------------------------------------------
@@ -235,6 +282,7 @@ volumes:
   context_pgdata:
   audit_pgdata:
   rabbitmq_data:
+  notifications_pgdata:
 
 networks:
   urbanpulse_net:
