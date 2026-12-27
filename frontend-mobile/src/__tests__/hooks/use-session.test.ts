@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 
 import { SessionProvider, useSession } from '@/hooks/use-session';
 import { validateBackendSession } from '@/services/auth.service';
+import { unregisterPushDevice } from '@/services/push-notifications.service';
 import { clearSessionUser, loadSessionUser, saveSessionUser } from '@/services/session-user-storage.service';
 import { clearToken, loadToken, saveToken } from '@/services/token-storage.service';
 import type { AuthToken } from '@/types/token';
@@ -20,6 +21,10 @@ jest.mock('@/services/session-user-storage.service', () => ({
   clearSessionUser: jest.fn(),
 }));
 
+jest.mock('@/services/push-notifications.service', () => ({
+  unregisterPushDevice: jest.fn(),
+}));
+
 jest.mock('@/services/auth.service', () => ({
   validateBackendSession: jest.fn(),
 }));
@@ -30,6 +35,7 @@ const mockedClearToken = jest.mocked(clearToken);
 const mockedSaveSessionUser = jest.mocked(saveSessionUser);
 const mockedLoadSessionUser = jest.mocked(loadSessionUser);
 const mockedClearSessionUser = jest.mocked(clearSessionUser);
+const mockedUnregisterPushDevice = jest.mocked(unregisterPushDevice);
 const mockedValidateBackendSession = jest.mocked(validateBackendSession);
 
 const userWithPasswordFixture: MockUser = {
@@ -168,6 +174,23 @@ describe('useSession / SessionProvider', () => {
   });
 
   describe('signOut', () => {
+    it('elimina el móvil con el token de la sesión sin esperar a que termine', async () => {
+      mockedUnregisterPushDevice.mockReturnValueOnce(new Promise(() => {}));
+      const { result } = await renderSessionHook();
+
+      await act(async () => {
+        await result.current.signIn(userWithPasswordFixture, backendTokenFixture);
+      });
+      await act(async () => {
+        await result.current.signOut();
+      });
+
+      expect(mockedUnregisterPushDevice).toHaveBeenCalledTimes(1);
+      expect(mockedUnregisterPushDevice).toHaveBeenCalledWith(backendTokenFixture);
+      expect(result.current.user).toBeNull();
+      expect(mockedClearToken).toHaveBeenCalledTimes(1);
+    });
+
     it('llama a clearToken y clearSessionUser y deja user/token en null', async () => {
       const { result } = await renderSessionHook();
 

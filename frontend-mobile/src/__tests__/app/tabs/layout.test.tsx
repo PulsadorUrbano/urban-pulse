@@ -3,11 +3,12 @@ import { render, screen } from '@testing-library/react-native';
 
 import TabsLayout from '@/app/(tabs)/_layout';
 import AppTabs from '@/components/app-tabs';
+import { usePushNotifications } from '@/hooks/use-push-notifications';
 
 // ---------------------------------------------------------------------------
 // Test de renderizado del layout del grupo `(tabs)` (`src/app/(tabs)/_layout.tsx`).
 //
-// El layout no tiene lógica propia: solo delega en `<AppTabs />`
+// El layout solo conecta los avisos push y delega en `<AppTabs />`
 // (`src/components/app-tabs.tsx`). Se sustituye `AppTabs` por un stub simple
 // para aislar este test de su lógica interna (NativeTabs, colores de tema,
 // etc.), que ya está cubierta por los tests dedicados de ese componente.
@@ -28,6 +29,8 @@ jest.mock('@/components/app-tabs', () => {
   };
 });
 
+jest.mock('@/hooks/use-push-notifications', () => ({ usePushNotifications: jest.fn() }));
+
 const mockedAppTabs = jest.mocked(AppTabs);
 
 describe('TabsLayout (src/app/(tabs)/_layout.tsx)', () => {
@@ -41,6 +44,12 @@ describe('TabsLayout (src/app/(tabs)/_layout.tsx)', () => {
 
     expect(mockedAppTabs).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId(mockAppTabsTestId)).toBeOnTheScreen();
+  });
+
+  it('conecta los avisos push', async () => {
+    await render(<TabsLayout />);
+
+    expect(jest.mocked(usePushNotifications)).toHaveBeenCalled();
   });
 
   it('no le pasa props a AppTabs', async () => {

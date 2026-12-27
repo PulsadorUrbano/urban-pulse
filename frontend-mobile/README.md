@@ -50,7 +50,8 @@ Desde `frontend-mobile/`:
 
 | Comando | Función |
 | --- | --- |
-| `pnpm run start` | Servidor de desarrollo de Expo. |
+| `pnpm run start` | Servidor de desarrollo para Expo Go. |
+| `pnpm run start:dev-client` | Servidor de desarrollo para la compilación propia de Android. |
 | `pnpm run web` | Abrir en navegador. |
 | `pnpm run android` | Abrir Android con el entorno preparado. |
 | `pnpm run ios` | Abrir el simulador iOS con el entorno preparado. |
@@ -86,7 +87,17 @@ Las pruebas usan el preset `jest-expo` y se encuentran en `src/__tests__/`. No h
 3. Ejecuta `pnpm run start` y abre el proyecto con el QR de Expo. El nombre y slug configurados son `frontend`.
 4. Para los flujos que usen API o mock, configura direcciones accesibles desde el dispositivo y arranca los servicios correspondientes.
 
-Expo Go ejecuta los módulos nativos incluidos en su aplicación. Si necesitas módulos o configuración nativa que no incluya, utiliza una compilación de desarrollo. El repositorio no incluye `expo-dev-client`, `eas.json` ni proyectos `android/` o `ios/`. El procedimiento de referencia es la [guía de compilaciones de desarrollo de Expo](https://docs.expo.dev/develop/development-builds/introduction/).
+Expo Go ejecuta los módulos nativos incluidos en su aplicación. Si necesitas módulos o configuración nativa que no incluya, utiliza una compilación de desarrollo. El repositorio incluye `expo-dev-client` y `eas.json`, pero no los proyectos `android/` e `ios/`, que genera Expo. El procedimiento de referencia es la [guía de compilaciones de desarrollo de Expo](https://docs.expo.dev/develop/development-builds/introduction/).
+
+Los avisos push solo funcionan en Android con una compilación propia. En Expo Go, iOS y web, la app funciona igual pero sin ellos. Detalles en la [especificación](docs/spec/features/27-12-26-avisos-push-app/spec.md).
+
+Para probarlos:
+
+1. Compila la app con una cuenta que tenga acceso al proyecto de Expo: `pnpm dlx eas-cli build -p android -e development`.
+2. Instálala en el móvil desde el enlace que muestra Expo. Solo hay que repetirlo si cambia algo nativo.
+3. Arranca el backend y `pnpm run start:dev-client`, y abre el proyecto desde la app instalada, en la misma Wi-Fi.
+
+En esta compilación la pestaña Mapa no está disponible todavía: Google Maps necesita una clave propia fuera de Expo Go.
 
 Para Android, configura Android Studio, SDK y un emulador iniciado. Para el simulador iOS se necesita macOS y Xcode. Los scripts `android` e `ios` inician Expo y abren la plataforma; no compilan una aplicación nativa propia.
 
