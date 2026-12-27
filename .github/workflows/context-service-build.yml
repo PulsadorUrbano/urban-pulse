@@ -6,7 +6,7 @@ on:
       - 'context-service/**'
       - '.github/workflows/context-service-build.yml'
   push:
-    branches: [dev]
+    branches: [dev, main]
     paths:
       - 'context-service/**'
       - '.github/workflows/context-service-build.yml'

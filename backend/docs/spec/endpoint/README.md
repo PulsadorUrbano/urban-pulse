@@ -55,6 +55,7 @@ Al añadir, modificar o retirar un endpoint, actualizar su carpeta en el mismo c
 
 - [Registrar incidencias](post-incidents/README.md): POST /incidents.
 - [Consultar una incidencia](get-incidents-id/README.md): GET /incidents/:id.
+- [Consultar el contexto urbano de una incidencia](get-incidents-id-context/README.md): GET /incidents/:id/context, resumen persistido y contexto en vivo desde `context-service`.
 - [Adjuntar fotos de una incidencia](post-incidents-id-images/README.md): POST /incidents/:id/images, para su propietario autenticado.
 - [Consultar el historial de asignaciones](get-incidents-id-assignments/README.md): GET /incidents/:id/assignments, con acceso por ámbito.
 - [Consultar categorías](get-categories/README.md): GET /categories.

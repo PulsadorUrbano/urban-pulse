@@ -11,6 +11,8 @@ La aplicación móvil incluye acceso, registro y pantallas para crear y consulta
 
 Consulta los README de [backend](backend/README.md), [web](frontend-web/README.md) y [móvil](frontend-mobile/README.md) para conocer el alcance y las instrucciones de cada módulo.
 
+El [microservicio de contexto externo](context-service/README.md) ingiere datos abiertos del Ayuntamiento de Málaga y de AEMET en su propia base PostGIS (`context-db`) y expone `/v1/context` y `/v1/sources`; el backend lo consulta de forma opcional y no bloqueante (`CONTEXT_SERVICE_ENABLED`) para enriquecer incidencias.
+
 El [microservicio de auditoría](audit-service/README.md) dispone de estructura NestJS, base PostgreSQL independiente, migraciones y comprobaciones de salud. Su infraestructura con RabbitMQ se activa mediante el perfil Compose `audit`; la producción/recepción de eventos y el dashboard se implementarán en las siguientes issues.
 
 ## Tecnologías
@@ -54,6 +56,7 @@ Completa las variables de auditoría de `.env.example` en tu `.env` local y sigu
 | [docs/development.md](docs/development.md) | Preparación del entorno y flujos locales. |
 | [docs/deployment.md](docs/deployment.md) | Infraestructura y operación con Compose. |
 | [backend/](backend/README.md) | API, configuración, contratos y comprobaciones. |
+| [context-service/](context-service/README.md) | Microservicio de contexto externo (Málaga y AEMET), PostGIS y API `/v1/context`. |
 | [audit-service/](audit-service/README.md) | Servicio independiente de auditoría, migraciones y salud. |
 | [frontend-web/](frontend-web/README.md) | Instalación, scripts y estado del panel web. |
 | [frontend-mobile/](frontend-mobile/README.md) | Expo, dispositivos, navegación y limitaciones. |
