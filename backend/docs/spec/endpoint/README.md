@@ -77,6 +77,11 @@ Las operaciones de incidencias requieren JWT y usan PostgreSQL mediante Prisma. 
 - [GET /audit/events/:eventId](get-audit-events-eventid/README.md): evento original y receivedAt.
 - [GET /audit/statistics](get-audit-statistics/README.md): total, distribución por acción y serie UTC consistente.
 
+## Dispositivos
+
+- [Registrar un móvil](put-devices-push-token/README.md): PUT /devices/push-token, solo ciudadanía.
+- [Eliminar un móvil](delete-devices-push-token/README.md): DELETE /devices/push-token, solo ciudadanía.
+
 ## Notificaciones
 
 - [GET /internal/incidents/:id/recipients](get-internal-incidents-id-recipients/README.md): título y destinatarios de un aviso, solo entre servicios con token propio.
