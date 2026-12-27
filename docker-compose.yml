@@ -152,7 +152,7 @@ services:
       - urbanpulse_net
 
   rabbitmq:
-    profiles: [audit]
+    profiles: [audit, notifications]
     image: rabbitmq:4-management-alpine
     hostname: urbanpulse-rabbitmq
     restart: unless-stopped
@@ -260,6 +260,8 @@ services:
     environment:
       PORT: 3003
       NOTIFICATIONS_DATABASE_URL: ${NOTIFICATIONS_DATABASE_URL:-}
+      NOTIFICATIONS_CONSUMER_ENABLED: ${NOTIFICATIONS_CONSUMER_ENABLED:-false}
+      NOTIFICATIONS_RABBITMQ_URL: ${NOTIFICATIONS_RABBITMQ_URL:-}
     ports:
       - "127.0.0.1:${NOTIFICATIONS_PORT:-3003}:3003"
     depends_on:

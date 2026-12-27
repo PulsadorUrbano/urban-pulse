@@ -5,11 +5,11 @@
 - Modelo de IA: Claude Opus 5.6 (`claude-opus-5-6`).
 - Especificación: [Comportamiento y criterios](spec.md).
 - Rama: `feature/311-cola-notificaciones`, creada desde `dev` en `c9616184`.
-- Estado: código implementado y verificado; Docker Compose pendiente de integrar #307.
+- Estado: implementado y verificado en local.
 
 ## Mapa de archivos
 
-Rutas relativas a `notification-service/`.
+Rutas relativas a `notification-service/`, salvo las indicadas como de la raíz y `docs/`.
 
 | Acción | Archivo | Responsabilidad |
 | --- | --- | --- |
@@ -22,6 +22,8 @@ Rutas relativas a `notification-service/`.
 | Crear | `test/consumo/` | Pruebas unitarias |
 | Crear | `scripts/verificar-consumidor.mjs` | Verificación con RabbitMQ real |
 | Modificar | `.env.example` y `package.json` | Variables y comando |
+| Modificar | `docker-compose.yml` y `.env.example` de la raíz | RabbitMQ en el perfil y variables |
+| Modificar | `README.md` del servicio y `docs/deployment.md` | Uso |
 
 ## Tareas
 
@@ -30,8 +32,8 @@ Rutas relativas a `notification-service/`.
 - [x] Consumir, reintentar y apartar eventos. Criterios 2, 3 y 4.
 - [x] Reconectar y cerrar de forma ordenada. Criterio 5.
 - [x] Añadir pruebas unitarias y verificación real.
-- [ ] Añadir RabbitMQ al perfil `notifications` de Compose, tras integrar #307.
-- [ ] Actualizar el README del servicio, tras integrar #307.
+- [x] Añadir RabbitMQ al perfil `notifications` de Compose, tras integrar #307.
+- [x] Actualizar el README del servicio y la guía de despliegue.
 
 ## Comprobaciones
 
@@ -40,11 +42,17 @@ Rutas relativas a `notification-service/`.
 | Unitarias | `pnpm test` | 65 correctas; 21 antes del cambio |
 | Compilación, tipos y lint | `pnpm build`, `pnpm typecheck` y `pnpm lint` | Correctos |
 | RabbitMQ real | `pnpm verify:consumidor` | Correcta |
+| Compose sin perfil | `docker compose config --services` | Los cinco servicios anteriores |
+| Compose, consumidor apagado | `up --wait notification-service` | Saludable, sin iniciar RabbitMQ |
+| Compose, consumidor encendido | `up --wait notification-service rabbitmq` | Saludable y conectado a su cola |
 
 La verificación real inicia un RabbitMQ temporal en Docker y acorta la espera de reintento a 300 ms. Comprobó la copia de auditoría, la recuperación al tercer intento, el paso a fallidos tras un intento y cinco reintentos, el evento inválido, la reconexión tras reiniciar RabbitMQ y que los eventos esperan con el servicio parado. No usa el backend: publica eventos de prueba.
+
+Compose se probó en un proyecto separado con los valores de `.env.example`: un evento válido pasó a reintentos y uno inválido a fallidos; al detener RabbitMQ el servicio siguió saludable y, al volver, se reconectó y las colas conservaron los mensajes. Los logs no mostraron contraseñas.
 
 ## Decisiones
 
 - Hasta #312, procesar un evento falla a propósito. Confirmarlo sin guardarlo lo perdería.
 - La espera de reintento la gestiona RabbitMQ, así que un evento fallido no bloquea a los demás.
+- `notification-service` no depende de RabbitMQ en Compose: el consumidor está apagado por defecto y se reconecta solo.
 - Se valida solo lo que utilizan los avisos, sin duplicar la validación estricta de auditoría.

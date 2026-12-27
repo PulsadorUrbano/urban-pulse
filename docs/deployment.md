@@ -177,7 +177,7 @@ docker compose --profile notifications up -d --build --wait notification-service
 docker compose --profile notifications ps
 ```
 
-Inicia solo `notifications-db` y `notification-service`, que espera a que la base acepte conexiones. El servicio recibe únicamente su puerto y su URL, sin las credenciales de los demás.
+Inicia solo `notifications-db` y `notification-service`, que espera a que la base acepte conexiones. El servicio recibe únicamente su puerto y la configuración de su base y de RabbitMQ.
 
 | Acceso | Dirección |
 | --- | --- |
@@ -185,7 +185,13 @@ Inicia solo `notifications-db` y `notification-service`, que espera a que la bas
 | Conexión con la base | `http://127.0.0.1:3003/health/ready` |
 | PostgreSQL de notificaciones local | `127.0.0.1:5435` |
 
-Todavía no consume eventos de RabbitMQ (#311) ni tiene migraciones (#312).
+RabbitMQ también pertenece a este perfil, compartido con `audit`, pero no se inicia con el comando anterior porque el consumidor está apagado. Para probarlo, define `NOTIFICATIONS_CONSUMER_ENABLED=true`, `NOTIFICATIONS_RABBITMQ_URL` y las variables `RABBITMQ_*` en tu `.env`, y añade `rabbitmq` al comando:
+
+```bash
+docker compose --profile notifications up -d --build --wait notification-service rabbitmq
+```
+
+No actives el consumidor en un entorno con datos hasta #312: todavía no guarda los eventos y acabarían en la cola de fallidos.
 
 ## Parada y persistencia
 
