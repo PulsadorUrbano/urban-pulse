@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { ConsultasAuditoriaModule } from './consultas-auditoria/consultas-auditoria.module.js';
 import { ignorarTelemetriaAuditoria } from './consultas-auditoria/privacidad.js';
 import { DispositivosModule } from './dispositivos/dispositivos.module.js';
+import { NotificacionesModule } from './notificaciones/notificaciones.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { DevSeedService } from './dev-seed/dev-seed.service.js';
 import { HealthModule } from './health/health.module.js';
@@ -33,6 +34,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     DispositivosModule,
     HealthModule,
     IncidentsModule,
+    NotificacionesModule,
   ],
   providers: [DevSeedService],
 })
