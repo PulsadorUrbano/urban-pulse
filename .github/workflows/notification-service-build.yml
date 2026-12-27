@@ -1,0 +1,72 @@
+name: Notificaciones - compilación, pruebas y arranque
+
+on:
+  pull_request:
+    paths:
+      - 'notification-service/**'
+      - 'docker-compose.yml'
+      - '.env.example'
+      - '.github/workflows/notification-service-build.yml'
+  push:
+    branches: [dev]
+    paths:
+      - 'notification-service/**'
+      - 'docker-compose.yml'
+      - '.env.example'
+      - '.github/workflows/notification-service-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    name: Compilar, analizar y probar notificaciones
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: notification-service
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v6
+      - name: Preparar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: notification-service/package.json
+          run_install: false
+      - name: Preparar Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: notification-service/pnpm-lock.yaml
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+      - name: Generar Prisma y compilar
+        run: pnpm run build
+      - name: Comprobar tipos
+        run: pnpm run typecheck
+      - name: Analizar código
+        run: pnpm run lint
+      - name: Ejecutar pruebas unitarias
+        run: pnpm test
+
+  arranque:
+    name: Arrancar notificaciones con PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v6
+      - name: Construir y arrancar el servicio
+        run: |
+          cp .env.example .env
+          docker compose --profile notifications up --detach --build --wait --wait-timeout 120 notification-service
+      - name: Comprobar que conecta con su base
+        run: curl --silent --show-error --fail --max-time 5 http://localhost:3003/health/ready
+      - name: Mostrar los logs si falla la prueba
+        if: failure()
+        run: docker compose --profile notifications logs --no-color notifications-db notification-service
+      - name: Detener Compose
+        if: always()
+        run: docker compose --profile notifications down

@@ -8,6 +8,7 @@ Cada aplicación tiene su propio manifiesto y lockfile. No hay instalación ni s
 | --- | --- | --- | --- |
 | Backend | pnpm | `pnpm-lock.yaml` | `pnpm install --frozen-lockfile` |
 | Auditoría | pnpm | `pnpm-lock.yaml` | `pnpm install --frozen-lockfile` desde `audit-service/` |
+| Notificaciones | pnpm | `pnpm-lock.yaml` | `pnpm install --frozen-lockfile` desde `notification-service/` |
 | Web | npm | `package-lock.json` | `npm ci` |
 | Móvil | pnpm | `pnpm-lock.yaml` | `pnpm install --frozen-lockfile` |
 
@@ -34,6 +35,7 @@ Para contribuir, crea la rama adecuada según [CONTRIBUTING.md](../CONTRIBUTING.
 | Aplicación ciudadana | Expo, navegador o dispositivo, y backend o mock para los flujos de datos. | [Móvil](../frontend-mobile/README.md). |
 | Aplicación web en contenedores | Docker Compose con PostgreSQL/PostGIS, backend y panel web. | [Despliegue](deployment.md). |
 | Base del microservicio de auditoría | Node.js y PostgreSQL propio; RabbitMQ preparado en Compose. | [Auditoría](../audit-service/README.md) y [perfil Compose](deployment.md#auditoría-opcional). |
+| Base del microservicio de notificaciones | Node.js y PostgreSQL propio. | [Notificaciones](../notification-service/README.md) y [perfil Compose](deployment.md#notificaciones-opcional). |
 
 Cada README contiene los comandos de instalación, arranque y calidad de su componente. Si partes de una base de datos vacía en Compose, sigue los [pasos de primera ejecución](deployment.md#primera-ejecución-con-una-base-de-datos-vacía) para aplicar las migraciones antes de iniciar el backend. Para el flujo simulado móvil, inicia su servidor mock antes de utilizarlo. Compose espera a que la base de datos esté saludable para iniciar la API.
 

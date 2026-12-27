@@ -166,6 +166,27 @@ Para ejecutar auditoría fuera de Docker, inicia `audit-db` y `rabbitmq` con el 
 
 La [verificación de infraestructura](development.md#comprobaciones) construye y comprueba estos servicios en un proyecto separado. Las evidencias ejecutadas y pendientes se registran en el [plan](spec/features/08-12-26-infraestructura-auditoria/plan.md).
 
+## Notificaciones opcional
+
+El arranque habitual no activa notificaciones ni requiere sus variables. Para habilitarlo, incorpora a tu `.env` local las variables `NOTIFICATIONS_DB_*`, `NOTIFICATIONS_DATABASE_URL` y `NOTIFICATIONS_PORT` de `.env.example`, y sustituye la contraseña de ejemplo por una propia. La contraseña de la URL debe coincidir, con sus caracteres reservados codificados.
+
+Desde la raíz:
+
+```bash
+docker compose --profile notifications up -d --build --wait notification-service
+docker compose --profile notifications ps
+```
+
+Inicia solo `notifications-db` y `notification-service`, que espera a que la base acepte conexiones. El servicio recibe únicamente su puerto y su URL, sin las credenciales de los demás.
+
+| Acceso | Dirección |
+| --- | --- |
+| Salud del proceso | `http://127.0.0.1:3003/health` |
+| Conexión con la base | `http://127.0.0.1:3003/health/ready` |
+| PostgreSQL de notificaciones local | `127.0.0.1:5435` |
+
+Todavía no consume eventos de RabbitMQ (#311) ni tiene migraciones (#312).
+
 ## Parada y persistencia
 
 ```bash
