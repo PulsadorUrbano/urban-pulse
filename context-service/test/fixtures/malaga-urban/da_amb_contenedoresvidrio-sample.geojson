@@ -1,0 +1,36 @@
+{
+  "type": "FeatureCollection",
+  "totalFeatures": 2,
+  "features": [
+    {
+      "type": "Feature",
+      "id": "da_amb_contenedoresvidrio.fid-10867",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-4.381738, 36.725295]
+      },
+      "properties": {
+        "ogc_fid": 10867,
+        "name": "MLG0365",
+        "description": "Cerrado de Calderon",
+        "referencia": "MLG0365",
+        "direccion": "Cerrado de Calderon"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "da_amb_contenedoresvidrio.fid-10868",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-4.421412, 36.721274, 15.25]
+      },
+      "properties": {
+        "ogc_fid": 10868,
+        "name": "  MLG0366 ",
+        "description": "Centro Historico",
+        "referencia": "MLG0366",
+        "direccion": "  Calle Larios, 4  "
+      }
+    }
+  ]
+}

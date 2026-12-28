@@ -5,8 +5,34 @@ import type {
 } from '../../generated/prisma/enums.js';
 
 export type ActorAuditoria =
-  | { type: 'user'; id: string; role: profile_role }
+  | { type: 'user'; id: string; role: RolProductorAuditoria }
   | { type: 'service'; id: 'backend.priority' };
+
+/** Conjunto histórico v1; añadir roles lectores no amplía los productores. */
+export type RolProductorAuditoria = Extract<
+  profile_role,
+  | 'civic'
+  | 'admin'
+  | 'administrative'
+  | 'department'
+  | 'team'
+  | 'technician'
+  | 'analyst'
+>;
+
+export function esRolProductorAuditoria(
+  rol: profile_role,
+): rol is RolProductorAuditoria {
+  return [
+    'civic',
+    'admin',
+    'administrative',
+    'department',
+    'team',
+    'technician',
+    'analyst',
+  ].includes(rol);
+}
 
 type Cambio<T> = { before: T; after: T };
 type Asignacion = {

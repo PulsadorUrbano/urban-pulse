@@ -13,6 +13,7 @@ import {
   AlmacenamientoFotosS3Service,
   S3_CLIENT,
 } from './services/almacenamiento-fotos-s3.service.js';
+import { ContextoUrbanoService } from './services/contexto-urbano.service.js';
 import { FotosIncidenciaService } from './services/fotos-incidencia.service.js';
 import { GeocodificacionInversaService } from './services/geocodificacion-inversa.service.js';
 import { MapaIncidenciasService } from './services/mapa-incidencias.service.js';
@@ -30,6 +31,7 @@ import { MapaIncidenciasService } from './services/mapa-incidencias.service.js';
     IncidentsService,
     GeocodificacionInversaService,
     AccesoIncidenciasGuard,
+    ContextoUrbanoService,
     FotosIncidenciaService,
     AlmacenamientoFotosS3Service,
     {

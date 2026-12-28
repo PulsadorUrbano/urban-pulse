@@ -1,0 +1,73 @@
+{
+  "type": "FeatureCollection",
+  "totalFeatures": 3,
+  "features": [
+    {
+      "type": "Feature",
+      "id": "da_cortesTrafico.fid-79224",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-4.39951767, 36.72377581, 4065143.42821068]
+      },
+      "properties": {
+        "ID": 79224,
+        "NOMBRE": "AFECTACION_0000576_313322",
+        "DESCRIPCION": "  Ocupacion de calzada por trabajos de canalizacion  ",
+        "DIRECCION": "PASEO DE SALVADOR RUEDA, 13 ",
+        "HORARIOS": null,
+        "DESDE": "29/10/2025 9:30",
+        "HASTA": "29/03/2027 18:00",
+        "TIPOCORTE": "Obras",
+        "TIPOAFECTACION": "Ocupacion de calzada"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "da_cortesTrafico.fid-80115",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-4.421412, 36.721274, 12.5],
+          [-4.420105, 36.721891, 13.1]
+        ]
+      },
+      "properties": {
+        "ID": 80115,
+        "NOMBRE": "AFECTACION_0000812_401200",
+        "DESCRIPCION": "Corte total por asfaltado",
+        "DIRECCION": "ALAMEDA PRINCIPAL, 22",
+        "HORARIOS": " 08:00 a 20:30 ",
+        "DESDE": "15/07/2026 8:00",
+        "HASTA": "20/07/2026 20:30",
+        "TIPOCORTE": "Obras",
+        "TIPOAFECTACION": "Corte total"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "da_cortesTrafico.fid-80290",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-4.415, 36.718, 0.0],
+            [-4.414, 36.718, 0.0],
+            [-4.414, 36.719, 0.0],
+            [-4.415, 36.718, 0.0]
+          ]
+        ]
+      },
+      "properties": {
+        "ID": 80290,
+        "NOMBRE": "AFECTACION_EVENTO_01",
+        "DESCRIPCION": "",
+        "DIRECCION": "PLAZA DE LA MERCED",
+        "HORARIOS": "   ",
+        "DESDE": "10/01/2026 10:00",
+        "HASTA": null,
+        "TIPOCORTE": "Evento",
+        "TIPOAFECTACION": "Restriccion peatonal y trafico"
+      }
+    }
+  ]
+}

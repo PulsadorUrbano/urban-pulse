@@ -1,0 +1,52 @@
+[
+  {
+    "origen": {
+      "productor": "Agencia Estatal de Meteorología - AEMET. Gobierno de España",
+      "web": "https://www.aemet.es",
+      "language": "es",
+      "copyright": "© AEMET. Autorizado el uso de la información y su reproducción citando a AEMET como autora de la misma."
+    },
+    "elaborado": "2026-12-06T08:15:00",
+    "nombre": "Málaga",
+    "provincia": "Málaga",
+    "prediccion": {
+      "dia": [
+        {
+          "fecha": "2026-12-06T00:00:00",
+          "estadoCielo": [
+            { "value": "12", "periodo": "09", "descripcion": "Poco nuboso" },
+            { "value": "14", "periodo": "10", "descripcion": "Nuboso" }
+          ],
+          "precipitacion": [
+            { "value": "0", "periodo": "09" },
+            { "value": "Ip", "periodo": "10" }
+          ],
+          "probPrecipitacion": [
+            { "value": "15", "periodo": "0814" },
+            { "value": "45", "periodo": "10" }
+          ],
+          "temperatura": [
+            { "value": "15", "periodo": "09" },
+            { "value": "17", "periodo": "10" }
+          ],
+          "sensTermica": [
+            { "value": "14", "periodo": "09" },
+            { "value": "17", "periodo": "10" }
+          ],
+          "humedadRelativa": [
+            { "value": "68", "periodo": "09" },
+            { "value": "61", "periodo": "10" }
+          ],
+          "vientoAndRachaMax": [
+            { "direccion": ["SE"], "velocidad": ["14"], "periodo": "09" },
+            { "value": "24", "periodo": "09" },
+            { "direccion": ["E"], "velocidad": ["18"], "periodo": "10" },
+            { "value": "29", "periodo": "10" }
+          ]
+        }
+      ]
+    },
+    "id": "29067",
+    "version": 1.0
+  }
+]

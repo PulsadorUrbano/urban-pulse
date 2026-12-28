@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>2.49.0.0.724.0.1.20261206080000.612903</identifier>
+  <sender>aemet@aemet.es</sender>
+  <sent>2026-12-06T08:00:00+01:00</sent>
+  <status>Actual</status>
+  <msgType>Alert</msgType>
+  <scope>Public</scope>
+  <info>
+    <language>es-ES</language>
+    <category>Met</category>
+    <event>Lluvias</event>
+    <urgency>Expected</urgency>
+    <severity>Moderate</severity>
+    <certainty>Likely</certainty>
+    <effective>2026-12-06T09:00:00+01:00</effective>
+    <onset>2026-12-06T10:00:00+01:00</onset>
+    <expires>2026-12-06T20:00:00+01:00</expires>
+    <headline>Aviso amarillo por lluvias en Sol y Guadalhorce</headline>
+    <description>Precipitación acumulada en una hora: 15 mm en Málaga y valle del Guadalhorce.</description>
+    <parameter>
+      <valueName>AEMET-Meteoalerta nivel</valueName>
+      <value>amarillo</value>
+    </parameter>
+    <area>
+      <areaDesc>Sol y Guadalhorce</areaDesc>
+      <polygon>36.70,-4.55 36.70,-4.30 36.80,-4.30 36.80,-4.55 36.70,-4.55</polygon>
+      <geocode>
+        <valueName>AEMET-Meteoalerta zona</valueName>
+        <value>612903</value>
+      </geocode>
+    </area>
+  </info>
+  <info>
+    <language>en-GB</language>
+    <category>Met</category>
+    <event>Rain</event>
+    <urgency>Expected</urgency>
+    <severity>Moderate</severity>
+    <certainty>Likely</certainty>
+    <expires>2026-12-06T20:00:00+01:00</expires>
+    <headline>Yellow rain warning in Sol y Guadalhorce</headline>
+    <area>
+      <areaDesc>Sol y Guadalhorce</areaDesc>
+      <geocode>
+        <valueName>AEMET-Meteoalerta zona</valueName>
+        <value>612903</value>
+      </geocode>
+    </area>
+  </info>
+</alert>

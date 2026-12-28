@@ -10,7 +10,7 @@ const validarEntorno = (entorno: Record<string, string | undefined>) =>
 
 describe('Configuración del entorno', () => {
   it('utiliza los valores locales cuando no se especifican', () => {
-    expect(validarEntorno({})).toEqual({ puerto: 3001, modo: 'development', databaseUrl });
+    expect(validarEntorno({})).toEqual({ puerto: 3001, modo: 'development', databaseUrl, consumo: { habilitado: false, url: '' } });
   });
 
   it.each(['development', 'test', 'production'])(
@@ -20,6 +20,7 @@ describe('Configuración del entorno', () => {
         puerto: 4500,
         modo,
         databaseUrl,
+        consumo: { habilitado: false, url: '' },
       });
     },
   );

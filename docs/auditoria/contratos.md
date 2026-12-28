@@ -1,10 +1,10 @@
 # Contratos de auditoría
 
 - Responsable: Artina (`artina09`), con asistencia de Codex.
-- Fecha de revisión: 2026-12-09.
-- Estado: contrato definido en #247; productor transaccional implementado en #251 y publicador verificado en #257. Consumidor y consultas pendientes de implementar. Ninguna ruta de auditoría de este documento está disponible todavía.
+- Fecha de revisión: 2026-12-13.
+- Estado: contrato definido en #247; productor transaccional implementado en #251, publicador en #257 y consumidor en #262, con verificación real completada por Artina según sus planes. Consultas implementadas en #267; verificación real de consultas y regresión del consumidor completadas por Artina según su plan. Su activación y credenciales son explícitas.
 - Referencias: [issue #246](https://github.com/PulsadorUrbano/urban-pulse/issues/246), [spec](../spec/features/08-12-26-infraestructura-auditoria/spec.md), [plan](../spec/features/08-12-26-infraestructura-auditoria/plan.md), [diseño](../disenyo/disenyo.md) y [ADR 0011](../adr/0011-microservicio-auditoria.md).
-- Base revisada: `dev` en `9fbbc59`.
+- Base revisada para #262: `dev` en `e13ded05`; se conservan los contratos del productor/publicador ya integrados.
 
 ## Alcance e inventario de operaciones
 
@@ -31,6 +31,8 @@ No generan eventos de esta versión: consultas, login, errores, transacciones re
 
 Formato JSON UTF-8, sin propiedades desconocidas, claves duplicadas ni conversiones implícitas. Tamaño máximo del cuerpo: 64 KiB. Los límites de texto se cuentan en puntos de código Unicode. Los UUID se representan con guiones y letras minúsculas; productores generan UUID v4 para eventos y correlación. Los identificadores de entidades conservan su UUID original.
 
+Precisiones aprobadas para #262: el consumidor exige UUID v4 en `eventId` y `correlationId`, y UUID de versiones 1–8 con variante válida en entidades; comprueba claves duplicadas tras decodificar escapes, antes de construir el objeto. Solo admite cadenas Unicode bien formadas y sin U+0000, representables en texto/JSONB de PostgreSQL, y fechas de años 0001–9999. No transforma ni repara cuerpos inválidos: se conservan sus bytes originales en fallidos. Los números deben representar enteros seguros exactos, sin aceptar fracciones que el redondeo de JavaScript convierta en enteros.
+
 | Campo | Tipo | Obligatorio y reglas |
 | --- | --- | --- |
 | `schemaVersion` | entero | Obligatorio, exactamente `1`; identifica este formato |
@@ -46,6 +48,8 @@ Formato JSON UTF-8, sin propiedades desconocidas, claves duplicadas ni conversio
 
 No se envía `receivedAt`: auditoría lo asignará al insertar por primera vez, con el mismo formato UTC y precisión de milisegundos. Una entrega repetida no actualiza la fecha de recepción. No se exige que `receivedAt >= occurredAt`, porque los relojes de servicios diferentes pueden estar desajustados; no usar su diferencia como prueba de causalidad.
 
+La recepción/almacenamiento de #263 se representa con esa primera inserción y su `receivedAt` asignado por SQL; no existe otra fecha `storedAt` ni se mide el instante físico del commit.
+
 ### Actor e identidad
 
 | Variante | Forma exacta | Origen |
@@ -55,7 +59,7 @@ No se envía `receivedAt`: auditoría lo asignará al insertar por primera vez, 
 
 `role` para esta versión admite `civic`, `admin`, `administrative`, `department`, `team`, `technician` y `analyst`, aunque los permisos de negocio limitan quién produce cada acción. `incident.created` e `incident.images_added` usan actor ciudadano; estado y asignación usan usuario autorizado; prioridad admite usuario autorizado o `backend.priority`. El consumidor valida estas combinaciones, pero no consulta membresías actuales ni reautoriza una operación histórica.
 
-No incluir nombre, email ni teléfono. El UUID permite identificar históricamente al actor aunque su cuenta cambie o deje de estar activa. No hay claves foráneas hacia usuarios o incidencias de la base principal. El rol histórico del actor no concede permisos al lector del dashboard. El futuro rol lector `auditor` no está todavía en el enum actual del backend.
+No incluir nombre, email ni teléfono. El UUID permite identificar históricamente al actor aunque su cuenta cambie o deje de estar activa. No hay claves foráneas hacia usuarios o incidencias de la base principal. El rol histórico del actor no concede permisos al lector del dashboard. El rol lector `auditor` se incorpora en #268 al enum del backend, sin ampliar actores históricos v1.
 
 La excepción local `DEV_MODE` no prueba una identidad autenticada. Las pruebas reales de identidad y permisos deberán realizarse sin ese bypass; no sustituir un actor desconocido por el propietario de la incidencia.
 
@@ -94,6 +98,8 @@ Null significa ausencia del valor, no campo omitido ni cadena vacía. La única 
 ### Motivo y datos excluidos
 
 `reason` es null para alta e imágenes. Estado y prioridad requieren objeto con texto no vacío; asignación permite null. Aplicar trim al motivo que ya acepta el dominio, conservar como máximo 1000 puntos de código y marcar `truncated=true` si se ha recortado; si no, `false`. Este recorte se aplica a la copia de auditoría y no modifica ni rechaza el motivo de negocio. El texto se trata como texto plano, nunca como HTML.
+
+El consumidor comprueba el motivo ya normalizado: sin blancos iniciales, máximo 1000 puntos de código y longitud exactamente 1000 si `truncated=true`. Si no está truncado, tampoco admite blancos finales. Si está truncado, el corte puede terminar en un blanco: el productor aplica trim antes de truncar, por lo que se conserva ese final sin volver a recortarlo. No puede comprobar el texto anterior al recorte. Estas precisiones y las de representabilidad se documentan en el [spec de #262](../spec/features/26-12-13-consumidor-auditoria/spec.md), aprobado el 2026-12-13; la precisión del blanco final se contrastó con el productor al verificar #266.
 
 Los motivos y comentarios son texto libre y pueden contener información personal introducida por el usuario: el límite no anonimiza su contenido. Su conservación es intencionada para explicar la operación y queda restringida a lectores autorizados. No deben registrarse en logs ni etiquetas de métricas.
 
@@ -151,7 +157,11 @@ El publicador de #257 conserva el JSON original de la outbox. Usa exchange durab
 
 Publica JSON UTF-8 con `mandatory=true`, `persistent=true`, `messageId=eventId`, correlación original y `type=action`. Solo marca publicado tras publisher confirm positivo sin `basic.return`. Un ack del broker no acredita consumo ni persistencia en audit-db. El retorno por falta de destino, nack, cierre o timeout conserva el pendiente; los reintentos mantienen UUID, versión y fecha. Puede haber entregas repetidas o fuera de orden.
 
-La conexión es opcional, activada mediante `AUDIT_PUBLISHER_ENABLED=true` y `AUDIT_RABBITMQ_URL`. La caída del broker no bloquea el arranque HTTP ni las escrituras transaccionales. El consumidor de producción y sus confirmaciones pertenecen a #262.
+La conexión del productor es opcional, activada mediante `AUDIT_PUBLISHER_ENABLED=true` y `AUDIT_RABBITMQ_URL`. La caída del broker no bloquea el arranque HTTP ni las escrituras transaccionales.
+
+El consumidor de #262 se activa independientemente con `AUDIT_CONSUMER_ENABLED=true` y la URL AMQP en audit-service. Confirma tras commit o conciliación idéntica. Los transitorios usan la cola durable classic `urbanpulse.audit.retry` (binding `incident.retry`) hasta tres veces con esperas 1/5/30 segundos; inválidos, conflictos y agotados se conservan en `urbanpulse.audit.failed` (binding `incident.failed`). Ambas comparten el exchange existente, sin TTL, DLX ni descarte por capacidad. El cuerpo sigue siendo el original sin sobre JSON; las cabeceras reservadas x-audit-* contienen contador, no-antes, huella de fallo, código seguro y reenvíos, sin datos personales añadidos. Los traslados requieren publisher confirm positivo sin basic.return antes de retirar el original; no se presume que un dead-lettering predeterminado conserve el mensaje. Un resultado incierto puede duplicar entregas, no debe descartarlas.
+
+El [README de auditoría](../../audit-service/README.md#consumidor-y-recuperación) concreta configuración, prefetch, cierre, límites y CLI de inspección/reenvío por huella (una entrega, lote máximo 100 y un ciclo manual por cadena). No se cambian UUID, versión, cuerpo ni occurredAt. Las consultas HTTP protegidas se implementan en #267; el frontend del dashboard corresponde a #273.
 
 Estado de #257 y verificaciones: [plan del publicador](../spec/features/26-12-09-publicador-outbox-auditoria/plan.md).
 
@@ -229,3 +239,11 @@ Cuerpo común: `{ "statusCode": 400, "code": "AUDIT_INVALID_QUERY", "message": "
 - Las issues de mensajería comprobarán reentregas idénticas, conflictos, huecos, versiones fuera de orden y conservación de mensajes inválidos.
 - #267 y sus subissues implementarán permisos, autenticación interna, consultas, agregados y OpenAPI; comprobar cursor, días UTC, límites, huecos temporales, vacío y errores con datos conocidos.
 - La cobertura y los retrasos conocidos se conectarán al dashboard al implementar su issue. No presentar disponibilidad del proceso como prueba de cobertura completa del historial.
+
+## Decisiones de consulta aprobadas en #267
+
+Spec y plan aprobados por Artina el 2026-12-13: [consultas](../spec/features/26-12-13-consultas-auditoria/spec.md). Se mantienen formas públicas v1. Comunicación interna: tres rutas GET /internal/audit/events, /internal/audit/events/:eventId y /internal/audit/statistics, todas con Bearer AUDIT_INTERNAL_TOKEN (32 bytes aleatorios base64url). Activación AUDIT_QUERY_ENABLED en ambos procesos; desactivado no se registran consultas internas y el backend autorizado responde 503. Salud mantiene acceso. HTTP solo local con aceptación explícita; HTTPS fuera de ese entorno.
+
+Cursores AES-256-GCM con clave independiente AUDIT_CURSOR_SECRET y filtros canónicos; rotar clave obliga a reiniciar paginación. Cobertura desconocida permanece null, sin deducir activación. Mensajes estables: 401 «Autenticación de auditoría requerida.», 403 «Acceso a auditoría no permitido.», 404 «Evento de auditoría no encontrado.», 503 «Auditoría no disponible temporalmente.». Consultas/errores usan Cache-Control: no-store. El rol lector auditor no se añade a actores históricos productores v1.
+
+Privacidad de telemetría: /audit y sus subrutas se excluyen de la captura HTTP automática de Observe para no registrar URLs con filtros o cursores. Se conserva el logger HTTP de plantilla de ruta, estado y duración; no se verificó un colector externo.

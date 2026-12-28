@@ -1,5 +1,9 @@
 import type { IncidentModel as PrismaIncident } from '../generated/prisma/models.js';
 import type { AddressDistrict } from '../generated/prisma/enums.js';
+import type {
+  ContextoExternoIncidencia,
+  ResumenContextoUrbano,
+} from './types/contexto-urbano.js';
 
 export interface IncidentAddress {
   street: string;
@@ -51,6 +55,8 @@ export interface Incident {
   status: PrismaIncident['status'];
   priority: PrismaIncident['priority'];
   createdAt: string;
+  urbanContext?: ResumenContextoUrbano | null;
+  externalContext?: ContextoExternoIncidencia | null;
 }
 
 export type CambioAsignacionIncidencia = Partial<

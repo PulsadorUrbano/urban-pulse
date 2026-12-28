@@ -6,7 +6,7 @@
 - Desarrollador responsable: pendiente de asignación.
 - Asistente de IA: Codex. Coordinación de la implementación con GPT-6.2 Sol.
 - Rama: `feature/servicio-incidencias`.
-- Estado: arranque dedicado implementado y verificado mediante compilación, lint y pruebas unitarias.
+- Estado: arranque dedicado implementado; adaptación a dev revisada, validación de la última integración pendiente de CI.
 - Especificación: [Contrato y criterios](spec.md).
 
 ## Preparación
@@ -63,3 +63,11 @@ El README documenta cómo ejecutar el servicio y el arranque habitual.
 - La prueba de composición incluye ahora `GET /incidents/map` en ambos arranques.
 - Los resultados de 389 pruebas, build y lint anteriores corresponden a la implementación inicial. La adaptación a dev se ha revisado estáticamente; repetir las comprobaciones en CI. La copia de validación no dispone de las dependencias añadidas por dev (`amqplib`) y el entorno bloquea su descarga.
 - El checkout original conserva sus cambios locales y la modificación ajena del ADR, que queda fuera de esta PR.
+
+## Resolución de conflictos sobre dev (2026-12-28)
+
+- Base incorporada: `0c5ead17ad1c7b3bc9de54d4c6f7d814c7705438`.
+- Se conserva el proveedor de contexto urbano en ambos arranques y el filtro de privacidad de telemetría en el módulo compartido.
+- El arranque habitual mantiene autenticación, consultas de auditoría, dispositivos push y consulta interna de destinatarios; el módulo JWT se reexporta desde autenticación para conservar su contrato.
+- La prueba de composición comprueba las rutas de contexto, auditoría y dispositivos y la presencia del controlador interno solo en el arranque habitual.
+- No se cambia Compose, el esquema ni las migraciones. No se ejecutan servicios reales.

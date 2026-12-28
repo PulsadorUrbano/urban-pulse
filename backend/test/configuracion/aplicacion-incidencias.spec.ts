@@ -3,6 +3,8 @@ import { Test } from '@nestjs/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { AplicacionIncidenciasModule } from '../../src/aplicacion-incidencias.module.js';
+import { ContextoUrbanoService } from '../../src/incidents/services/contexto-urbano.service.js';
+import { DestinatariosController } from '../../src/notificaciones/controllers/destinatarios.controller.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 
 vi.mock('@nestjs/observe', () => ({
@@ -25,6 +27,10 @@ describe('Composición HTTP de incidencias', () => {
   }) => {
     vi.stubEnv('JWT_SECRET', 'secreto-prueba');
     vi.stubEnv('JWT_EXPIRES_IN', '1h');
+    vi.stubEnv('DEV_MODE', 'false');
+    vi.stubEnv('AUDIT_QUERY_ENABLED', 'false');
+    vi.stubEnv('AUDIT_PUBLISHER_ENABLED', 'false');
+    vi.stubEnv('NOTIFICATIONS_INTERNAL_TOKEN', '');
 
     const pruebas = await Test.createTestingModule({ imports: [modulo] })
       .overrideProvider(PrismaService)
@@ -44,6 +50,8 @@ describe('Composición HTTP de incidencias', () => {
       expect(documento.paths['/incidents']?.post).toBeDefined();
       expect(documento.paths['/incidents/assignment-options']?.get).toBeDefined();
       expect(documento.paths['/incidents/{id}']?.get).toBeDefined();
+      expect(documento.paths['/incidents/{id}/context']?.get).toBeDefined();
+      expect(pruebas.get(ContextoUrbanoService)).toBeInstanceOf(ContextoUrbanoService);
       expect(documento.paths['/incidents/{id}/assignments']?.get).toBeDefined();
       expect(documento.paths['/incidents/{id}/assignment']?.patch).toBeDefined();
       expect(documento.paths['/incidents/{id}/priority']?.patch).toBeDefined();
@@ -58,6 +66,18 @@ describe('Composición HTTP de incidencias', () => {
       expect(rutasAuth).toEqual(
         publicaAutenticacion ? ['/auth/login', '/auth/me', '/auth/register'] : [],
       );
+      if (publicaAutenticacion) {
+        expect(documento.paths['/audit/events']?.get).toBeDefined();
+        expect(documento.paths['/audit/events/{eventId}']?.get).toBeDefined();
+        expect(documento.paths['/audit/statistics']?.get).toBeDefined();
+        expect(documento.paths['/devices/push-token']?.put).toBeDefined();
+        expect(documento.paths['/devices/push-token']?.delete).toBeDefined();
+        expect(pruebas.get(DestinatariosController)).toBeInstanceOf(DestinatariosController);
+      } else {
+        expect(Object.keys(documento.paths).some((ruta) => ruta.startsWith('/audit/'))).toBe(false);
+        expect(documento.paths['/devices/push-token']).toBeUndefined();
+        expect(() => pruebas.get(DestinatariosController)).toThrow();
+      }
     } finally {
       await app.close();
     }

@@ -1,0 +1,35 @@
+services:
+  audit-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: audit_check
+      POSTGRES_USER: audit_check
+      POSTGRES_PASSWORD: audit_check_password
+    ports:
+      - "127.0.0.1::5432"
+    volumes:
+      - audit_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U audit_check -d audit_check"]
+      interval: 2s
+      timeout: 2s
+      retries: 45
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: audit-consumer-check
+    environment:
+      RABBITMQ_DEFAULT_USER: audit_check
+      RABBITMQ_DEFAULT_PASS: broker_check_password
+      RABBITMQ_DEFAULT_VHOST: audit
+    ports:
+      - "127.0.0.1::5672"
+    volumes:
+      - rabbit_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 45
+volumes:
+  audit_data:
+  rabbit_data:

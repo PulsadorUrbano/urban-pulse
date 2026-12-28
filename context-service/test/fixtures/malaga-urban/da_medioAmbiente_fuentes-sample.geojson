@@ -1,0 +1,32 @@
+{
+  "type": "FeatureCollection",
+  "totalFeatures": 2,
+  "features": [
+    {
+      "type": "Feature",
+      "id": "da_medioAmbiente_fuentes.fid-401",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-4.41621, 36.71864, 5.0]
+      },
+      "properties": {
+        "ID": 401,
+        "NOMBRE": "Fuente Parque de Malaga",
+        "DIRECCION": "Paseo del Parque, s/n ",
+        "DESCRIPCION": "Fuente publica accesible"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "da_medioAmbiente_fuentes.fid-402",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-4.40915, 36.72042]
+      },
+      "properties": {
+        "NOMBRE": "Fuente Paseo Maritimo",
+        "DESCRIPCION": "Junto al paseo maritimo Ciudad de Melilla"
+      }
+    }
+  ]
+}

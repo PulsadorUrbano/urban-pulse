@@ -4,12 +4,12 @@
 - Asistente de IA: Codex.
 - Modelo de IA: GPT-6.2 Sol para la coordinación de la implementación.
 - Rama: `feature/servicio-incidencias`.
-- Última actualización: 2026-12-14.
+- Última actualización: 2026-12-28.
 - Plan: [Plan de implementación](plan.md).
 
 ## Objetivo y alcance
 
-El backend ofrece un arranque independiente para incidencias desde el mismo artefacto compilado. Este proceso registra las rutas de incidencias, categorías y salud, y publica su documentación Swagger. El arranque habitual conserva su función de compatibilidad para los consumidores que también usan autenticación.
+El backend ofrece un arranque independiente para incidencias desde el mismo artefacto compilado. Este proceso registra las rutas de incidencias, categorías y salud, y publica su documentación Swagger. El arranque habitual conserva su función de compatibilidad, incluidas autenticación, consultas de auditoría, registro de dispositivos push y consulta interna de destinatarios de notificaciones.
 
 El servicio de incidencias conserva la base PostgreSQL/PostGIS actual, incluido el esquema Prisma, sus migraciones existentes y los datos. Cada microservicio futuro tendrá su propia base. Implementar esos servicios, hacer el corte de tráfico o cambiar la topología de despliegue queda fuera del alcance.
 
@@ -24,6 +24,7 @@ Cada ruta mantiene requisitos de entrada, campos y códigos de respuesta, cabece
 | GET /incidents | [Listado](../../endpoint/get-incidents/README.md) |
 | POST /incidents | [Alta](../../endpoint/post-incidents/README.md) |
 | GET /incidents/assignment-options | [Opciones de asignación](../../endpoint/get-incidents-assignment-options/README.md) |
+| GET /incidents/:id/context | Contexto urbano externo y resumen persistido. |
 | GET /incidents/:id | [Detalle](../../endpoint/get-incidents-id/README.md) |
 | GET /incidents/:id/assignments | [Historial de asignación](../../endpoint/get-incidents-id-assignments/README.md) |
 | PATCH /incidents/:id/status | [Estado](../../endpoint/patch-incidents-id-status/README.md) |
@@ -45,7 +46,7 @@ El servicio arranca sin proxy ni APIs de identidad nuevas. Esta fase separa qué
 ## Arranque y criterios de aceptación
 
 1. Desde `backend/`, ejecutar `pnpm run build` para generar los dos puntos de entrada. `pnpm run start:incidencias` usa `dist/main-incidencias.js`. El arranque habitual conserva `dist/main.js`.
-2. El proceso de incidencias publica las once rutas del catálogo, salud y Swagger. Las rutas de autenticación se registran solo en el arranque habitual. Los contratos de la API habitual se conservan.
+2. El proceso de incidencias publica las doce rutas del catálogo, salud y Swagger. Las rutas de autenticación, consultas de auditoría, dispositivos y destinatarios se registran solo en el arranque habitual. El módulo de incidencias conserva el contexto urbano y la outbox. Los contratos de la API habitual se conservan.
 3. Incidencias utiliza el mismo esquema, conexión, datos y binarios. Esta fase no altera el historial de migraciones ni requiere copiar datos.
 4. Los dos arranques son alternativas de despliegue sobre la base actual. Para evaluar ambos en paralelo, usar bases de prueba y puertos distintos. `DB_SYNC` puede modificar el esquema y `NODE_ENV=development` activa las semillas.
 5. Registrar la compilación, lint y unitarias en el plan. El despliegue y las pruebas con bases o servicios reales quedan fuera de esta implementación.

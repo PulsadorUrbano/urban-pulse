@@ -7,6 +7,6 @@ import { AuthService } from './auth.service.js';
   imports: [AutenticacionJwtModule],
   controllers: [AuthController],
   providers: [AuthService],
-  exports: [AuthService],
+  exports: [AuthService, AutenticacionJwtModule],
 })
 export class AuthModule {}

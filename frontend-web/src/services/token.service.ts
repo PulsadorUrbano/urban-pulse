@@ -12,6 +12,7 @@ const USER_ROLES: readonly UserRole[] = [
   'civic',
   'admin',
   'analyst',
+  'auditor',
 ];
 
 export function isUserRole(value: unknown): value is UserRole {
