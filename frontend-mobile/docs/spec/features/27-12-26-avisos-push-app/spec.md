@@ -5,7 +5,7 @@
 - Modelo de IA que creó la especificación: Claude Opus 5.6 (`claude-opus-5-6`).
 - Rama: `feature/326-push-app-movil`, creada desde `dev`.
 - Última actualización: 2026-12-27.
-- Estado: código implementado; prueba en un móvil Android pendiente.
+- Estado: código implementado; aviso probado en un móvil Android; falta comprobar el cierre de sesión.
 - Plan: [Plan de implementación](./plan.md).
 - Referencias: [issue #326](https://github.com/PulsadorUrbano/urban-pulse/issues/326), dentro de [#317](https://github.com/PulsadorUrbano/urban-pulse/issues/317), y [canales de envío](../../../../../docs/notificaciones/canales.md).
 
