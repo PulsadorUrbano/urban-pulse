@@ -8,6 +8,7 @@ const ciudadano = {
   email: 'ciudadano@example.com',
   isActive: true,
 };
+const MOVIL = 'ExponentPushToken[movil]';
 const tecnico = { id: 'tecnico', email: 'tecnico@example.com', isActive: true };
 
 describe('Destinatarios de notificaciones', () => {
@@ -21,7 +22,7 @@ describe('Destinatarios de notificaciones', () => {
   function incidencia(cambios: object = {}) {
     findUnique.mockResolvedValue({
       title: 'Farola rota',
-      civic: { user: ciudadano },
+      civic: { user: ciudadano, dispositivosPush: [{ token: MOVIL }] },
       technician: { user: tecnico },
       ...cambios,
     });
@@ -39,7 +40,9 @@ describe('Destinatarios de notificaciones', () => {
       servicio.consultar('incidencia', { notice: 'created' }),
     ).resolves.toEqual({
       title: 'Farola rota',
-      recipients: [{ userId: 'tecnico', email: 'tecnico@example.com' }],
+      recipients: [
+        { userId: 'tecnico', email: 'tecnico@example.com', pushTokens: [] },
+      ],
     });
     expect(findMany.mock.calls[0][0].where).toEqual({
       role: {
@@ -54,9 +57,31 @@ describe('Destinatarios de notificaciones', () => {
       servicio.consultar('incidencia', { notice: 'resolved' }),
     ).resolves.toEqual({
       title: 'Farola rota',
-      recipients: [{ userId: 'ciudadano', email: 'ciudadano@example.com' }],
+      recipients: [
+        {
+          userId: 'ciudadano',
+          email: 'ciudadano@example.com',
+          pushTokens: [MOVIL],
+        },
+      ],
     });
     expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['ninguno', []],
+    ['varios', [MOVIL, 'ExponentPushToken[otro]']],
+  ])('devuelve los móviles del ciudadano: %s', async (_, tokens) => {
+    incidencia({
+      civic: {
+        user: ciudadano,
+        dispositivosPush: tokens.map((token) => ({ token })),
+      },
+    });
+    const { recipients } = await servicio.consultar('incidencia', {
+      notice: 'resolved',
+    });
+    expect(recipients[0].pushTokens).toEqual(tokens);
   });
 
   it('avisa de la asignación al técnico vigente', async () => {
@@ -65,7 +90,7 @@ describe('Destinatarios de notificaciones', () => {
       technicianId: 'tecnico',
     });
     expect(recipients).toEqual([
-      { userId: 'tecnico', email: 'tecnico@example.com' },
+      { userId: 'tecnico', email: 'tecnico@example.com', pushTokens: [] },
     ]);
   });
 
@@ -87,7 +112,12 @@ describe('Destinatarios de notificaciones', () => {
   });
 
   it('no avisa a un ciudadano con la cuenta inactiva', async () => {
-    incidencia({ civic: { user: { ...ciudadano, isActive: false } } });
+    incidencia({
+      civic: {
+        user: { ...ciudadano, isActive: false },
+        dispositivosPush: [{ token: MOVIL }],
+      },
+    });
     const { recipients } = await servicio.consultar('incidencia', {
       notice: 'resolved',
     });
