@@ -20,6 +20,7 @@ interface Usuario {
   id: string;
   email: string;
   isActive: boolean;
+  pushTokens?: string[];
 }
 
 @Injectable()
@@ -34,7 +35,12 @@ export class DestinatariosService {
       where: { id: incidenciaId },
       select: {
         title: true,
-        civic: { select: { user: { select: CAMPOS_USUARIO } } },
+        civic: {
+          select: {
+            user: { select: CAMPOS_USUARIO },
+            dispositivosPush: { select: { token: true } },
+          },
+        },
         technician: { select: { user: { select: CAMPOS_USUARIO } } },
       },
     });
@@ -46,7 +52,11 @@ export class DestinatariosService {
       const tecnico = incidencia.technician?.user;
       usuarios = tecnico?.id === consulta.technicianId ? [tecnico] : [];
     } else if (consulta.notice === 'resolved') {
-      usuarios = [incidencia.civic.user];
+      const { user, dispositivosPush } = incidencia.civic;
+      // Solo la ciudadanía recibe push, y solo cuando se resuelve su incidencia.
+      usuarios = [
+        { ...user, pushTokens: dispositivosPush.map(({ token }) => token) },
+      ];
     } else {
       usuarios = await this.prisma.user.findMany({
         where: { role: { in: ROLES_PERSONAL }, isActive: true },
@@ -58,7 +68,11 @@ export class DestinatariosService {
       title: incidencia.title,
       recipients: usuarios
         .filter(({ isActive }) => isActive)
-        .map(({ id, email }) => ({ userId: id, email })),
+        .map(({ id, email, pushTokens = [] }) => ({
+          userId: id,
+          email,
+          pushTokens,
+        })),
     };
   }
 }

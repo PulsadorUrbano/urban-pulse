@@ -5,6 +5,8 @@ export type ConsultaDestinatarios =
 export interface Destinatario {
   userId: string;
   email: string;
+  /** Móviles a los que enviar el push; vacía si solo recibe correo. */
+  pushTokens: string[];
 }
 
 export interface RespuestaDestinatarios {

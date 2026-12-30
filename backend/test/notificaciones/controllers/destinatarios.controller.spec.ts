@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DestinatariosController } from '../../../src/notificaciones/controllers/destinatarios.controller.js';
@@ -18,7 +19,12 @@ class PrismaPruebaModule {}
 
 function compilar() {
   return Test.createTestingModule({
-    imports: [PrismaPruebaModule, NotificacionesModule],
+    imports: [
+      PrismaPruebaModule,
+      // En la aplicación lo aporta AuthModule de forma global.
+      JwtModule.register({ global: true, secret: 'secreto-de-prueba' }),
+      NotificacionesModule,
+    ],
   }).compile();
 }
 
@@ -31,6 +37,7 @@ describe('Módulo de notificaciones', () => {
       title: 'Farola rota',
       civic: {
         user: { id: 'ciudadano', email: 'a@example.com', isActive: true },
+        dispositivosPush: [{ token: 'ExponentPushToken[movil]' }],
       },
       technician: null,
     });
@@ -41,7 +48,13 @@ describe('Módulo de notificaciones', () => {
         .consultar('incidencia', { notice: 'resolved' }),
     ).resolves.toEqual({
       title: 'Farola rota',
-      recipients: [{ userId: 'ciudadano', email: 'a@example.com' }],
+      recipients: [
+        {
+          userId: 'ciudadano',
+          email: 'a@example.com',
+          pushTokens: ['ExponentPushToken[movil]'],
+        },
+      ],
     });
     await modulo.close();
   });

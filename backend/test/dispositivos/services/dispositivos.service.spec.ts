@@ -21,8 +21,9 @@ function crear() {
       },
     ),
     deleteMany: vi.fn(
-      async ({ where }: { where: { token: string; ciudadanoId: string } }) => {
-        if (moviles.get(where.token) === where.ciudadanoId) {
+      async ({ where }: { where: { token: string; ciudadanoId?: string } }) => {
+        const propietario = where.ciudadanoId ?? moviles.get(where.token);
+        if (moviles.get(where.token) === propietario) {
           moviles.delete(where.token);
         }
       },
@@ -80,5 +81,14 @@ describe('DispositivosService', () => {
     await servicio.registrar(LUIS, TOKEN);
     await servicio.eliminar(ANA, TOKEN);
     expect([...moviles]).toEqual([[TOKEN, LUIS]]);
+  });
+
+  it('elimina un móvil inválido sin tocar los demás y admite repetirlo', async () => {
+    const { moviles, servicio } = crear();
+    await servicio.registrar(ANA, TOKEN);
+    await servicio.registrar(ANA, 'ExpoPushToken[otro]');
+    await servicio.eliminarInvalido(TOKEN);
+    await expect(servicio.eliminarInvalido(TOKEN)).resolves.toBeUndefined();
+    expect([...moviles]).toEqual([['ExpoPushToken[otro]', ANA]]);
   });
 });

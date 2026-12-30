@@ -86,3 +86,4 @@ Las operaciones de incidencias requieren JWT y usan PostgreSQL mediante Prisma. 
 ## Notificaciones
 
 - [GET /internal/incidents/:id/recipients](get-internal-incidents-id-recipients/README.md): título y destinatarios de un aviso, solo entre servicios con token propio.
+- [DELETE /internal/push-tokens](delete-internal-push-tokens/README.md): elimina un token push que ya no es válido, solo entre servicios con token propio.
