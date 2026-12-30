@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { ProcesadorEventosService } from '../dist/consumo/procesador-eventos.service.js';
 import { RegistroEventosService } from '../dist/consumo/registro-eventos.service.js';
 import { PrismaService } from '../dist/persistencia/prisma.service.js';
 
@@ -58,6 +59,14 @@ try {
   assert.equal(await registro.registrar(normal, avisos), false);
   assert.deepEqual(await contar(normal), [1, 2]);
   console.log('Correcto: una entrega repetida no crea avisos');
+
+  const procesador = new ProcesadorEventosService(registro);
+  await procesador.procesar(normal);
+  assert.deepEqual(await contar(normal), [1, 2]);
+  const nuevo = evento();
+  await assert.rejects(procesador.procesar(nuevo), /#313/);
+  assert.deepEqual(await contar(nuevo), [0, 0]);
+  console.log('Correcto: el procesador acepta un evento repetido y rechaza uno nuevo sin registrarlo');
 
   for (let i = 0; i < 20; i++) {
     const simultaneo = evento();

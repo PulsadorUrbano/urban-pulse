@@ -1,13 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { Evento } from './evento.js';
+import { RegistroEventosService } from './registro-eventos.service.js';
 
 @Injectable()
 export class ProcesadorEventosService {
-  /**
-   * El consumidor confirma el mensaje cuando esta promesa se resuelve.
-   * Hasta #312 no hay dónde guardar el evento: fallar evita darlo por procesado y perderlo.
-   */
-  async procesar(_evento: Evento): Promise<void> {
-    throw new Error('El guardado de eventos está pendiente de #312.');
+  constructor(@Inject(RegistroEventosService) private readonly registro: RegistroEventosService) {}
+
+  /** El consumidor confirma el mensaje cuando esta promesa se resuelve y lo reintenta si falla. */
+  async procesar({ eventId }: Evento): Promise<void> {
+    if (await this.registro.estaRegistrado(eventId)) return;
+    // Registrarlo sin avisos lo daría por procesado: fallar lo conserva en la cola de fallidos.
+    throw new Error('La generación de avisos está pendiente de #313.');
   }
 }

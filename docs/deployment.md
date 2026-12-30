@@ -177,7 +177,7 @@ docker compose --profile notifications up -d --build --wait notification-service
 docker compose --profile notifications ps
 ```
 
-Inicia solo `notifications-db` y `notification-service`, que espera a que la base acepte conexiones. El servicio recibe únicamente su puerto y la configuración de su base y de RabbitMQ.
+Inicia `notifications-db`, aplica las migraciones con `notification-migrate` y arranca `notification-service` solo si terminan bien. El servicio recibe únicamente su puerto y la configuración de su base y de RabbitMQ.
 
 | Acceso | Dirección |
 | --- | --- |
@@ -194,7 +194,7 @@ RabbitMQ también pertenece a este perfil, compartido con `audit`, pero no se in
 docker compose --profile notifications up -d --build --wait notification-service rabbitmq
 ```
 
-No actives el consumidor en un entorno con datos hasta #312: todavía no guarda los eventos y acabarían en la cola de fallidos.
+No actives el consumidor en un entorno con datos hasta #313: todavía no genera los avisos y los eventos nuevos acabarían en la cola de fallidos.
 
 ## Parada y persistencia
 

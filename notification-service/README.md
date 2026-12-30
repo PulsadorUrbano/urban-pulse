@@ -4,11 +4,11 @@ Microservicio de Urban Pulse que avisará de los cambios relevantes en las incid
 
 ## Estado
 
-Disponible: arranque, configuración, conexión con la base, rutas de salud, Docker Compose, CI y consumidor de RabbitMQ con cola propia, reintentos y cola de fallidos.
+Disponible: arranque, configuración, conexión con la base, rutas de salud, Docker Compose, CI, consumidor de RabbitMQ con cola propia, reintentos y cola de fallidos, y tablas para no procesar dos veces el mismo evento.
 
-El consumidor está apagado por defecto y **no debe activarse hasta #312**: todavía no guarda los eventos, así que acabarían en la cola de fallidos.
+El consumidor está apagado por defecto y **no debe activarse hasta #313**: todavía no genera los avisos, así que los eventos nuevos acabarían en la cola de fallidos. Los repetidos se confirman sin hacer nada.
 
-Pendiente: tablas y consumidor idempotente (#312), generación de avisos (#313) y envío por push y correo (#314).
+Pendiente: generación de avisos (#313) y envío por push y correo (#314).
 
 ## Con Docker Compose
 
@@ -19,7 +19,7 @@ docker compose --profile notifications up -d --build --wait notification-service
 curl http://127.0.0.1:3003/health/ready
 ```
 
-Inicia el servicio y su base, sin el resto de la aplicación. Más detalles en la [guía de despliegue](../docs/deployment.md#notificaciones-opcional).
+Inicia la base, aplica las migraciones y arranca el servicio, sin el resto de la aplicación. Más detalles en la [guía de despliegue](../docs/deployment.md#notificaciones-opcional).
 
 ## Sin Docker
 
@@ -41,12 +41,16 @@ pnpm start:dev
 | `NOTIFICATIONS_CONSUMER_ENABLED` | Activa el consumidor con `true`; `false` por defecto. |
 | `NOTIFICATIONS_RABBITMQ_URL` | URL de RabbitMQ, con el mismo vhost que el backend. Obligatoria con el consumidor activo. |
 
-El servicio arranca aunque la base no esté disponible. Para iniciar solo la base, desde la raíz: `docker compose --profile notifications up -d notifications-db`.
+El servicio arranca aunque la base no esté disponible. Para iniciar solo la base, desde la raíz: `docker compose --profile notifications up -d notifications-db`. Después, crea o actualiza sus tablas desde esta carpeta con `pnpm migrate:deploy`; se puede repetir sin riesgo.
 
 | Ruta | Respuesta |
 | --- | --- |
 | `GET /health` | 200 si el proceso responde. |
 | `GET /health/ready` | 200 si la base responde; 503 en caso contrario. |
+
+## Eventos repetidos
+
+RabbitMQ puede entregar un evento más de una vez. `processed_events` guarda los ya procesados y `notifications`, un aviso por persona y canal. Ambos se guardan en la misma transacción y la clave única de PostgreSQL impide los duplicados, aunque lleguen dos entregas a la vez. No se guardan correos, tokens push ni títulos. Más detalles en la [especificación](../docs/spec/features/26-12-30-consumidor-idempotente/spec.md).
 
 ## Correo
 
@@ -69,9 +73,10 @@ pnpm build
 pnpm typecheck
 pnpm lint
 pnpm test
+pnpm verify:registro
 pnpm verify:consumidor
 ```
 
-`verify:consumidor` requiere Docker: inicia un RabbitMQ temporal, prueba el consumidor y lo retira al terminar. No usa los datos ni los contenedores del proyecto.
+`verify:registro` y `verify:consumidor` requieren Docker: inician un PostgreSQL y un RabbitMQ temporales, respectivamente, y los retiran al terminar. No usan los datos ni los contenedores del proyecto.
 
 El funcionamiento de las colas se explica en la [especificación](../docs/spec/features/26-12-27-cola-notificaciones/spec.md).
