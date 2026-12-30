@@ -3,7 +3,7 @@ import type { DynamicModule } from '@nestjs/common';
 import { BackendModule } from './backend/backend.module.js';
 import type { ConfiguracionEntorno } from './configuracion/entorno.js';
 import { ConsumoModule } from './consumo/consumo.module.js';
-import { CorreoModule } from './correo/correo.module.js';
+import { EnviosModule } from './envios/envios.module.js';
 import type { CanalAviso } from './generated/prisma/client.js';
 import { PersistenciaModule } from './persistencia/persistencia.module.js';
 import { SaludModule } from './salud/salud.module.js';
@@ -26,7 +26,7 @@ export class AppModule {
       imports: [
         PersistenciaModule.configurar(databaseUrl),
         BackendModule.configurar(backend),
-        CorreoModule.configurar(correo),
+        EnviosModule.configurar(correo, canales),
         ConsumoModule.configurar(consumo, canales),
         SaludModule,
       ],

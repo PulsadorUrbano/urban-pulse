@@ -1,7 +1,9 @@
-/** Mismos nombres que el tipo de aviso de la base de notificaciones (#312). */
-export type TipoAviso = 'creada' | 'asignada' | 'resuelta';
+import type { TipoAviso } from '../generated/prisma/client.js';
 
-export interface TextoCorreo {
+export interface TextoAviso {
+  /** Asunto y mensaje sueltos, para el push. */
+  readonly tema: string;
+  readonly mensaje: string;
   readonly asunto: string;
   readonly texto: string;
   readonly html: string;
@@ -31,9 +33,11 @@ const PLANTILLAS: Record<TipoAviso, Plantilla> = {
   },
 };
 
-export function prepararTexto(tipo: TipoAviso, titulo: string): TextoCorreo {
+export function prepararTexto(tipo: TipoAviso, titulo: string): TextoAviso {
   const { asunto, mensaje, cierre } = PLANTILLAS[tipo];
   return {
+    tema: asunto,
+    mensaje: mensaje(titulo),
     asunto: `${asunto}: «${titulo}»`,
     texto: `${mensaje(titulo)}\n\n${cierre}\n\nUrban Pulse`,
     // Los programas de correo ignoran a menudo las hojas de estilo: se usan estilos en línea.
