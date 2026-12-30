@@ -17,6 +17,8 @@
     "start:prod": "node dist/main.js",
     "prisma:generate": "prisma generate --config prisma7.config.ts",
     "prisma:validate": "prisma validate --config prisma7.config.ts",
+    "migrate:deploy": "prisma migrate deploy --config prisma7.config.ts",
+    "verify:registro": "pnpm build && node scripts/verificar-registro.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",

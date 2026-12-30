@@ -249,6 +249,22 @@ services:
     networks:
       - urbanpulse_net
 
+  notification-migrate:
+    profiles: [notifications]
+    image: urban-pulse-notification-migrate:local
+    pull_policy: build
+    build:
+      context: ./notification-service
+      target: migrator
+    restart: "no"
+    environment:
+      NOTIFICATIONS_DATABASE_URL: ${NOTIFICATIONS_DATABASE_URL:-}
+    depends_on:
+      notifications-db:
+        condition: service_healthy
+    networks:
+      - urbanpulse_net
+
   notification-service:
     profiles: [notifications]
     image: urban-pulse-notification-service:local
@@ -263,8 +279,8 @@ services:
     ports:
       - "127.0.0.1:${NOTIFICATIONS_PORT:-3003}:3003"
     depends_on:
-      notifications-db:
-        condition: service_healthy
+      notification-migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health/ready', {signal: AbortSignal.timeout(3000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
