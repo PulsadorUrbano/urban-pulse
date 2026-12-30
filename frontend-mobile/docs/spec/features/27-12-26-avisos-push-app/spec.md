@@ -4,7 +4,7 @@
 - Asistente de IA: Claude Code.
 - Modelo de IA que creó la especificación: Claude Opus 5.6 (`claude-opus-5-6`).
 - Rama: `feature/326-push-app-movil`, creada desde `dev`.
-- Última actualización: 2026-12-27.
+- Última actualización: 2026-12-30.
 - Estado: código implementado; aviso y cierre de sesión probados en un móvil Android.
 - Plan: [Plan de implementación](./plan.md).
 - Referencias: [issue #326](https://github.com/PulsadorUrbano/urban-pulse/issues/326), dentro de [#317](https://github.com/PulsadorUrbano/urban-pulse/issues/317), y [canales de envío](../../../../../docs/notificaciones/canales.md).
@@ -52,6 +52,7 @@ Si la sesión ha caducado, se abre el acceso y, al entrar, la incidencia.
 - `services/push-notifications.service.ts`: permiso, canal de Android, registro, baja y toque del aviso.
 - `hooks/use-push-notifications.ts`: conecta el servicio con la sesión y la navegación. Se usa en el layout de las pestañas, que solo existe con la sesión iniciada.
 - `hooks/use-session.ts`: pide la baja al cerrar sesión.
+- `utils/map/native-map-support.ts`: decide si se puede montar el mapa, según `extra.hasAndroidMapsKey` de `app.json`.
 - `app.json`: identificador `com.pulsadorurbano.urbanpulse` y plugin de `expo-notifications`, sin permisos de push en iOS porque requieren una cuenta de pago.
 
 ## Criterios de aceptación
@@ -63,9 +64,10 @@ Si la sesión ha caducado, se abre el acceso y, al entrar, la incidencia.
 5. Tocar el aviso abre su incidencia una sola vez.
 6. En los entornos sin push no se pide permiso ni se llama al backend.
 7. El token push no se escribe en la consola.
+8. En una compilación de Android sin clave de Google Maps, la pestaña Mapa muestra un aviso y no monta el mapa. En los demás entornos no cambia.
 
 ## Limitaciones
 
-- La compilación propia no tiene clave de Google Maps, así que el mapa no funcionará en ella y abrir esa pestaña puede cerrar la app. En Expo Go no cambia nada.
+- La compilación propia no tiene clave de Google Maps, así que su pestaña Mapa muestra un aviso en lugar del mapa. Para activarlo hay que añadir la clave, volver a compilar y poner `hasAndroidMapsKey` a `true`.
 - Si se cierra sesión sin conexión, el móvil sigue registrado hasta que alguien inicie sesión en él. Hasta entonces podría recibir avisos de la cuenta anterior.
 - Si falla el registro, se reintenta al volver a abrir la app o iniciar sesión.

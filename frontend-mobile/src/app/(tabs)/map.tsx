@@ -16,6 +16,7 @@ import { InlineNotice } from '@/components/inline-notice';
 import { LOCATE_ME_BUTTON_SIZE, LocateMeButton } from '@/components/locate-me-button';
 import { PrimaryButton } from '@/components/primary-button';
 import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
 import { ZenFilterBar } from '@/components/zen-filter-bar';
 import { ZEN_FILTER_TRIGGER_SIZE, ZenFilterTrigger } from '@/components/zen-filter-trigger';
 import { ZenFilterWheel } from '@/components/zen-filter-wheel';
@@ -36,6 +37,7 @@ import {
   type ZenWheelOption,
   type ZenWheelState,
 } from '@/types/zen-mode';
+import { isNativeMapSupported } from '@/utils/map/native-map-support';
 import {
   ALL_CATEGORIES_BAR_ITEM_ID,
   buildAgeBarItems,
@@ -180,6 +182,20 @@ export default function MapScreen() {
   // Mismo guard de sesión que HomeScreen y MyIncidentsScreen.
   if (!isRestoringSession && !user) {
     return <Redirect href="/login" />;
+  }
+
+  // Sin la clave de Google Maps, montar el mapa cerraría la app.
+  if (!isNativeMapSupported()) {
+    return (
+      <ThemedView className="flex-1 items-center justify-center gap-2 p-6" testID="map-unavailable">
+        <ThemedText className="text-center">
+          El mapa todavía no está disponible en esta versión de la app
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" className="text-center">
+          Puedes consultar tus incidencias en la pestaña «Mis incidencias»
+        </ThemedText>
+      </ThemedView>
+    );
   }
 
   const isMapEmpty = !isLoading && !errorMessage && filteredIncidents.length === 0;

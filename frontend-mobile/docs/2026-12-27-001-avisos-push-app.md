@@ -9,3 +9,5 @@ Rama: `feature/326-push-app-movil` (desde `dev`). Issue [#326](https://github.co
 - [x] Compilar la app en Expo.
 - [x] Aviso real recibido y abierto en un móvil Android.
 - [x] Comprobar en el móvil el cierre de sesión.
+- [x] Proteger la pestaña Mapa cuando falta la clave de Google Maps.
+- [ ] Comprobar en el móvil que la pestaña Mapa no cierra la app.

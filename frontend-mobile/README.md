@@ -97,7 +97,7 @@ Para probarlos:
 2. Instálala en el móvil desde el enlace que muestra Expo. Solo hay que repetirlo si cambia algo nativo.
 3. Arranca el backend y `pnpm run start:dev-client`, y abre el proyecto desde la app instalada, en la misma Wi-Fi.
 
-En esta compilación la pestaña Mapa no está disponible todavía: Google Maps necesita una clave propia fuera de Expo Go.
+En esta compilación la pestaña Mapa muestra un aviso en lugar del mapa: Google Maps necesita una clave propia fuera de Expo Go y, sin ella, cerraría la app. Cuando se añada la clave y se vuelva a compilar, cambia `extra.hasAndroidMapsKey` a `true` en `app.json`; antes no, porque el mapa se montaría sin clave.
 
 Para Android, configura Android Studio, SDK y un emulador iniciado. Para el simulador iOS se necesita macOS y Xcode. Los scripts `android` e `ios` inician Expo y abren la plataforma; no compilan una aplicación nativa propia.
 

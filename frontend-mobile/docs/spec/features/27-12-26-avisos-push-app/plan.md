@@ -21,12 +21,14 @@
 - [x] Compilar la app en Expo.
 - [x] Probar en un móvil Android el registro, un aviso real y el toque.
 - [x] Probar en un móvil Android que cerrar sesión elimina el registro.
+- [x] Mostrar un aviso en lugar del mapa si falta la clave de Google Maps, tras la revisión de la PR. Criterio 8.
+- [ ] Probar en la compilación propia que entrar en Mapa, salir y volver no cierra la app.
 
 ## Comprobaciones
 
 | Comprobación | Resultado real |
 | --- | --- |
-| `pnpm test --ci` | 107 suites y 1404 pruebas correctas |
+| `pnpm test --ci` | 108 suites y 1415 pruebas correctas |
 | `pnpm tsc --noEmit` y `pnpm expo lint` | Correctos, sin avisos |
 | Empaquetado para Android con `expo export` | Correcto |
 | `expo prebuild` para Android, en una copia temporal | Correcto: identificador, Firebase, canal y permiso |
@@ -44,6 +46,7 @@ En el mismo móvil se comprobó después que cerrar sesión elimina el registro 
 - Se guarda si ya se pidió el permiso, porque Android 13 o superior responde «denegado» también cuando nunca se ha preguntado.
 - Las altas y bajas se ejecutan en orden, para que una baja lenta no borre el alta siguiente.
 - La librería se carga solo donde se usa: importarla en Expo Go ya muestra avisos de error.
+- Expo elimina la clave de Google Maps de la configuración que lee la app, así que no se puede comprobar desde el código: se indica con `extra.hasAndroidMapsKey`, desactivado por defecto.
 - `google-services.json` se versiona: solo contiene identificadores públicos, según la [guía de Expo](https://docs.expo.dev/push-notifications/fcm-credentials/). La clave privada está solo en Expo.
 - `pnpm start` usa `--go`: con `expo-dev-client` instalado, Expo dejaría de abrir Expo Go por defecto.
 - No se actualizan las demás librerías de Expo: queda fuera de esta tarea.
