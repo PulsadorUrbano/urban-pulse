@@ -24,7 +24,8 @@
     "verify:correo": "pnpm build && node scripts/verificar-correo.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify:consumidor": "pnpm build && node scripts/verificar-consumidor.mjs"
+    "verify:consumidor": "pnpm build && node scripts/verificar-consumidor.mjs",
+    "verify:flujo": "pnpm --dir ../backend build && pnpm build && node scripts/verificar-flujo.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
