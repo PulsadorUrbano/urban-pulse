@@ -1,7 +1,7 @@
 # GET /internal/incidents/:id/recipients
 
-- Estado: implementado en #310; sin consumidores todavía.
-- Revisión: 2026-12-25.
+- Estado: implementado en #310 y ampliado con `pushTokens` en #327; sin consumidores todavía.
+- Revisión: 2026-12-28.
 - Finalidad: indicar a `notification-service` el título de una incidencia y a quién avisar.
 - Acceso: solo entre servicios, con `Authorization: Bearer <NOTIFICATIONS_INTERNAL_TOKEN>`. No admite el JWT de usuario. Sin token configurado, siempre responde 401.
 
@@ -23,7 +23,11 @@ Se rechazan los parámetros desconocidos y los repetidos.
 {
   "title": "Farola rota",
   "recipients": [
-    { "userId": "33333333-3333-4333-8333-333333333333", "email": "persona@example.com" }
+    {
+      "userId": "33333333-3333-4333-8333-333333333333",
+      "email": "persona@example.com",
+      "pushTokens": ["ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]"]
+    }
   ]
 }
 ```
@@ -36,6 +40,8 @@ Se rechazan los parámetros desconocidos y los repetidos.
 
 Si no hay a quien avisar, `recipients` es una lista vacía. No se devuelven nombres.
 
+`pushTokens` contiene los móviles del ciudadano y solo se rellena con `resolved`. En los demás avisos, o si no tiene ninguno registrado, es una lista vacía.
+
 Errores: 400 por datos inválidos, 401 sin el token correcto y 404 si la incidencia no existe.
 
 ## Limitaciones
@@ -47,4 +53,5 @@ Errores: 400 por datos inválidos, 401 sin el token correcto y 404 si la inciden
 ## Referencias
 
 - [Spec](../../features/26-12-25-destinatarios-notificaciones/spec.md) y [plan](../../features/26-12-25-destinatarios-notificaciones/plan.md).
+- [Spec de los tokens push](../../features/26-12-28-tokens-push-notificaciones/spec.md).
 - [Controlador](../../../../src/notificaciones/controllers/destinatarios.controller.ts), [pipe](../../../../src/notificaciones/pipes/destinatarios.pipe.ts) y [servicio](../../../../src/notificaciones/services/destinatarios.service.ts).

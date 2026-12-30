@@ -25,6 +25,7 @@ import { useSession, type SessionContextValue } from '@/hooks/use-session';
 import type { MapIncident, MapIncidentDetailState } from '@/types/incident-map';
 import type { AuthToken } from '@/types/token';
 import type { SessionUser } from '@/types/user';
+import { isNativeMapSupported } from '@/utils/map/native-map-support';
 
 // ---------------------------------------------------------------------------
 // Test de INTEGRACIÓN de la pantalla "Mapa" (tab map).
@@ -217,6 +218,11 @@ jest.mock('@/hooks/use-incident-group-thumbnails', () => ({
   useIncidentGroupThumbnails: jest.fn(() => ({ thumbnailUrlById: {}, isLoading: false })),
 }));
 
+jest.mock('@/utils/map/native-map-support', () => ({
+  isNativeMapSupported: jest.fn(() => true),
+}));
+
+const mockedIsNativeMapSupported = jest.mocked(isNativeMapSupported);
 const mockedUseSession = jest.mocked(useSession);
 const mockedUseMapIncidents = jest.mocked(useMapIncidents);
 const mockedUseCategories = jest.mocked(useCategories);
@@ -340,6 +346,7 @@ async function pressByName(name: string) {
 
 describe('MapScreen (tab Mapa)', () => {
   beforeEach(() => {
+    mockedIsNativeMapSupported.mockReturnValue(true);
     mockedUseSession.mockReturnValue(buildSessionValue());
     mockedUseCategories.mockReturnValue(buildCategoriesResult());
     mockedUseIncidentMapDetail.mockReturnValue(buildIdleIncidentMapDetail());
@@ -350,6 +357,18 @@ describe('MapScreen (tab Mapa)', () => {
   afterEach(() => {
     cleanup();
     jest.clearAllMocks();
+  });
+
+  it('sin mapa nativo muestra un aviso y no monta el mapa ni sus controles', async () => {
+    mockedIsNativeMapSupported.mockReturnValue(false);
+    givenMapIncidents({ incidents: [recentIncident] });
+    await renderMapScreen();
+
+    expect(
+      screen.getByText('El mapa todavía no está disponible en esta versión de la app'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('incident-map')).toBeNull();
+    expect(screen.queryByTestId('map-floating-controls')).toBeNull();
   });
 
   it('sin sesión y ya resuelta redirige a /login', async () => {

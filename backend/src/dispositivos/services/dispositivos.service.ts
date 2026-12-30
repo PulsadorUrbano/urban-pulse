@@ -20,4 +20,9 @@ export class DispositivosService {
       where: { token, ciudadanoId },
     });
   }
+
+  /** Elimina un móvil que Expo ya no reconoce, sea de quien sea. */
+  async eliminarInvalido(token: string): Promise<void> {
+    await this.prisma.dispositivoPush.deleteMany({ where: { token } });
+  }
 }

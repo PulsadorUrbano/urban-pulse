@@ -6,14 +6,13 @@ import { validarEntorno } from './configuracion/entorno.js';
 export async function arrancar(
   entorno: Readonly<Record<string, string | undefined>>,
 ): Promise<void> {
-  const { puerto, databaseUrl } = validarEntorno(entorno);
-  const aplicacion = await NestFactory.create(
-    AppModule.configurar(databaseUrl),
-    { abortOnError: false },
-  );
+  const configuracion = validarEntorno(entorno);
+  const aplicacion = await NestFactory.create(AppModule.configurar(configuracion), {
+    abortOnError: false,
+  });
   aplicacion.enableShutdownHooks();
   try {
-    await aplicacion.listen(puerto, '0.0.0.0');
+    await aplicacion.listen(configuracion.puerto, '0.0.0.0');
   } catch (error) {
     await aplicacion.close();
     throw error;

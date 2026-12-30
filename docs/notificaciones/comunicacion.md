@@ -59,7 +59,7 @@ sequenceDiagram
 
 - **Transactional outbox, en el backend:** el cambio de la incidencia y su evento se guardan en la misma transacción. Un publicador envía después los eventos pendientes y los reintenta si RabbitMQ no está disponible. Ya está implementado para auditoría y se reutiliza sin cambiar el contrato de los eventos.
 - **Consumidor idempotente, en notificaciones:** RabbitMQ puede entregar un mensaje más de una vez. El servicio guarda en su propia base PostgreSQL el `eventId`, con restricción única, junto con los avisos que genera, en una sola transacción. Si el evento ya existe, lo confirma sin crear avisos nuevos.
-- **Reintentos:** un fallo temporal se reintenta un número limitado de veces. Los mensajes que no se puedan procesar pasan a una cola de fallidos para revisarlos.
+- **Reintentos:** un fallo temporal se reintenta un número limitado de veces. Los mensajes que no se puedan procesar pasan a una cola de fallidos para revisarlos. El detalle está en la [especificación de la cola](../spec/features/26-12-27-cola-notificaciones/spec.md).
 
 ## Cómo se obtienen los destinatarios
 

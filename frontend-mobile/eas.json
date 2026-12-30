@@ -1,0 +1,9 @@
+{
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "pnpm": "10.34.8"
+    }
+  }
+}

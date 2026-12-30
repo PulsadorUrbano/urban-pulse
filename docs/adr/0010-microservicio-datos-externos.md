@@ -1,8 +1,8 @@
 # ADR 0010: Microservicio independiente para los datos externos de contexto
 
-- Estado: Implementado (Fase 1 y Fase 2 en revisión).
+- Estado: Implementado (Fase 1 y Fase 2 integradas en `dev`).
 - Fecha de registro: 2026-11-28.
-- Fecha de actualización: 2026-12-06.
+- Fecha de actualización: 2026-12-27.
 - Relacionados: [Diseño del microservicio de datos externos](../disenyo/disenyo.md#datos-externos), [arquitectura del proyecto](../architecture.md), [documentación de context-service](../../context-service/README.md).
 
 ## Contexto

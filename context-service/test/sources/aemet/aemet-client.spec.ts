@@ -77,6 +77,26 @@ describe('AemetClientService y decodeAemetBuffer', () => {
         '{"ciudad":"Málaga"}',
       );
     });
+
+    it('repara secuencias UTF-8 embebidas dentro de un JSON ISO-8859-15 mixto de AEMET', () => {
+      const origenLatin = Buffer.from(
+        '{"origen":{"productor":"Agencia Estatal de Meteorolog\xeda - AEMET. Gobierno de Espa\xf1a","copyright":"\xa9 AEMET. Autorizado el uso de la informaci\xf3n y su reproducci\xf3n"},"nombre":"',
+        'latin1',
+      );
+      const nombreUtf8 = Buffer.from('Málaga', 'utf8');
+      const cierre = Buffer.from('","estacion":"M\xc1LAGA/AEROPUERTO"}', 'latin1');
+      const mixedBuffer = Buffer.concat([origenLatin, nombreUtf8, cierre]);
+
+      const decoded = decodeAemetBuffer(
+        mixedBuffer,
+        'text/plain;charset=ISO-8859-15',
+      );
+      expect(decoded).toContain('Agencia Estatal de Meteorología');
+      expect(decoded).toContain('Gobierno de España');
+      expect(decoded).toContain('© AEMET');
+      expect(decoded).toContain('"nombre":"Málaga"');
+      expect(decoded).toContain('"estacion":"MÁLAGA/AEROPUERTO"');
+    });
   });
 
   describe('fetchDataset', () => {

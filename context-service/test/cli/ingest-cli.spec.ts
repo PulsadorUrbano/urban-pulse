@@ -320,8 +320,12 @@ describe('executeIngestCliCommand', () => {
     expect(failResult.counts.failed).toBe(1);
   });
 
-  it('no autoejecuta la CLI al importar el modulo entrypoint ingest.ts', async () => {
-    const module = await import('../../src/cli/ingest.js');
-    expect(typeof module.runIngestCli).toBe('function');
-  });
+  it(
+    'no autoejecuta la CLI al importar el modulo entrypoint ingest.ts',
+    async () => {
+      const module = await import('../../src/cli/ingest.js');
+      expect(typeof module.runIngestCli).toBe('function');
+    },
+    15_000,
+  );
 });

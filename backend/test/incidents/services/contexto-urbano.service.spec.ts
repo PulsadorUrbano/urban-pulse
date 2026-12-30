@@ -367,6 +367,48 @@ describe('ContextoUrbanoService', () => {
   });
 
   describe('construirResumenUrbanContext', () => {
+    it('excluye los boletines de nivel verde (sin riesgo) del recuento de avisos activos', () => {
+      const { prisma } = crearPrismaMock();
+      const servicio = new ContextoUrbanoService(crearConfigMock({}), prisma);
+      const base = crearContextoExternoEjemplo();
+      const avisoVerde = {
+        ...base.weather.data.warnings[0],
+        capIdentifier: 'cap-verde-1',
+        level: 'verde',
+        severity: 'Minor',
+      };
+
+      const soloVerde = servicio.construirResumenUrbanContext(
+        crearContextoExternoEjemplo({
+          weather: {
+            ...base.weather,
+            data: {
+              ...base.weather.data,
+              warnings: [avisoVerde],
+            },
+          },
+        }),
+      );
+      expect(soloVerde.weather).toBe(
+        '23.4 C, Intervalos nubosos, precipitacion 1.2 mm',
+      );
+
+      const mixto = servicio.construirResumenUrbanContext(
+        crearContextoExternoEjemplo({
+          weather: {
+            ...base.weather,
+            data: {
+              ...base.weather.data,
+              warnings: [avisoVerde, base.weather.data.warnings[0]],
+            },
+          },
+        }),
+      );
+      expect(mixto.weather).toBe(
+        '23.4 C, Intervalos nubosos, precipitacion 1.2 mm, 1 aviso meteorologico activo',
+      );
+    });
+
     it('cubre los casos limite de trafico vacio, bloques obsoletos y ausencia de datos', () => {
       const { prisma } = crearPrismaMock();
       const servicio = new ContextoUrbanoService(crearConfigMock({}), prisma);
