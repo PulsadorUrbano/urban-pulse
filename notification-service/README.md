@@ -4,9 +4,11 @@ Microservicio de Urban Pulse que avisará de los cambios relevantes en las incid
 
 ## Estado
 
-Disponible: arranque, configuración, conexión con la base, rutas de salud, Docker Compose y CI.
+Disponible: arranque, configuración, conexión con la base, rutas de salud, Docker Compose, CI y consumidor de RabbitMQ con cola propia, reintentos y cola de fallidos.
 
-Pendiente: consumo de RabbitMQ (#311), tablas y consumidor idempotente (#312), generación de avisos (#313) y envío por push y correo (#314).
+El consumidor está apagado por defecto y **no debe activarse hasta #312**: todavía no guarda los eventos, así que acabarían en la cola de fallidos.
+
+Pendiente: tablas y consumidor idempotente (#312), generación de avisos (#313) y envío por push y correo (#314).
 
 ## Con Docker Compose
 
@@ -36,6 +38,8 @@ pnpm start:dev
 | `NOTIFICATIONS_SMTP_URL` | Servidor de correo, `smtp://` o `smtps://`. Obligatoria con el correo activo. |
 | `NOTIFICATIONS_EMAIL_FROM` | Remitente: una dirección o `Nombre <dirección>`. Obligatoria con el correo activo. |
 | `NOTIFICATIONS_DATABASE_URL` | Conexión a la base propia. Obligatoria. |
+| `NOTIFICATIONS_CONSUMER_ENABLED` | Activa el consumidor con `true`; `false` por defecto. |
+| `NOTIFICATIONS_RABBITMQ_URL` | URL de RabbitMQ, con el mismo vhost que el backend. Obligatoria con el consumidor activo. |
 
 El servicio arranca aunque la base no esté disponible. Para iniciar solo la base, desde la raíz: `docker compose --profile notifications up -d notifications-db`.
 
@@ -65,4 +69,9 @@ pnpm build
 pnpm typecheck
 pnpm lint
 pnpm test
+pnpm verify:consumidor
 ```
+
+`verify:consumidor` requiere Docker: inicia un RabbitMQ temporal, prueba el consumidor y lo retira al terminar. No usa los datos ni los contenedores del proyecto.
+
+El funcionamiento de las colas se explica en la [especificación](../docs/spec/features/26-12-27-cola-notificaciones/spec.md).

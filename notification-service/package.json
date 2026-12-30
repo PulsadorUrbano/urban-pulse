@@ -21,7 +21,8 @@
     "lint": "oxlint --type-aware src/ test/",
     "verify:correo": "pnpm build && node scripts/verificar-correo.mjs",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "verify:consumidor": "pnpm build && node scripts/verificar-consumidor.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
