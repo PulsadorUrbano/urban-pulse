@@ -1,15 +1,15 @@
 import { createTransport } from 'nodemailer';
 import type { ConfiguracionCorreo } from '../configuracion/entorno.js';
+import { ErrorConCodigo } from '../error-con-codigo.js';
+import type { TipoAviso } from '../generated/prisma/client.js';
 import { prepararTexto } from './textos.js';
-import type { TipoAviso } from './textos.js';
 
 const TIEMPO_CONEXION_MS = 10_000;
 const TIEMPO_INACTIVIDAD_MS = 30_000;
 
-/** Solo contiene el código del fallo: el error original puede incluir direcciones. */
-export class ErrorEnvioCorreo extends Error {
-  constructor(readonly codigo: string) {
-    super(`No se pudo enviar el correo (${codigo}).`);
+export class ErrorEnvioCorreo extends ErrorConCodigo {
+  constructor(codigo: string) {
+    super('No se pudo enviar el correo', codigo);
   }
 }
 

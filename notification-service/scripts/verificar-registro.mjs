@@ -60,13 +60,16 @@ try {
   assert.deepEqual(await contar(normal), [1, 2]);
   console.log('Correcto: una entrega repetida no crea avisos');
 
-  const procesador = new ProcesadorEventosService(registro);
-  await procesador.procesar(normal);
+  const backend = {
+    consultarDestinatarios: async () => ({ title: 'Prueba', recipients: [{ userId, pushTokens: [] }] }),
+  };
+  const procesador = new ProcesadorEventosService(registro, backend, ['correo', 'push']);
+  await procesador.procesar({ ...normal, action: 'incident.created' });
   assert.deepEqual(await contar(normal), [1, 2]);
   const nuevo = evento();
-  await assert.rejects(procesador.procesar(nuevo), /#313/);
-  assert.deepEqual(await contar(nuevo), [0, 0]);
-  console.log('Correcto: el procesador acepta un evento repetido y rechaza uno nuevo sin registrarlo');
+  await procesador.procesar({ ...nuevo, action: 'incident.created' });
+  assert.deepEqual(await contar(nuevo), [1, 1]);
+  console.log('Correcto: el procesador ignora un evento repetido y guarda los avisos de uno nuevo');
 
   for (let i = 0; i < 20; i++) {
     const simultaneo = evento();
