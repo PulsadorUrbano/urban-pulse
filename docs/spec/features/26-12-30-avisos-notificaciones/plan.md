@@ -1,0 +1,56 @@
+# 2026-12-30 — Plan de implementación: generación y envío de avisos
+
+- Desarrolladora responsable: Sofía Si Villalba Jiménez.
+- Asistente de IA: Claude Code.
+- Modelo de IA: Claude Opus 5.6 (`claude-opus-5-6`).
+- Especificación: [Comportamiento y criterios](spec.md).
+- Rama: `feature/302-notificaciones-completas`, creada desde `feature/312-consumidor-idempotente` en `b9da063b`.
+- Estado: implementado y verificado en local; pendiente de probar en un móvil real.
+
+## Mapa de archivos
+
+Rutas relativas a `notification-service/`, salvo las tres últimas filas.
+
+| Acción | Archivo | Responsabilidad |
+| --- | --- | --- |
+| Crear | `src/backend/` | Pedir los destinatarios y eliminar móviles |
+| Modificar | `src/consumo/procesador-eventos.service.ts` | Decidir los avisos de cada evento |
+| Crear | `src/push/push.service.ts` | Enviar a Expo y consultar recibos |
+| Crear | `src/envios/` | Enviar los pendientes, reintentar y revisar recibos |
+| Modificar | `prisma/` | Intentos, fechas, errores y envíos por móvil |
+| Modificar | `src/configuracion/entorno.ts` y `src/app.module.ts` | Canales y conexión con el backend |
+| Crear | `test/backend/`, `test/push/` y `test/envios/` | Pruebas unitarias |
+| Crear | `scripts/verificar-flujo.mjs` | Prueba de principio a fin |
+| Modificar | `docker-compose.yml`, los `.env.example` y el workflow | Variables y logs de la migración |
+| Modificar | `docs/` y los README | Activación, fallos y arquitectura |
+| Modificar | `backend/docs/spec/endpoint/` | Las rutas internas ya tienen consumidor |
+
+## Tareas
+
+- [x] Generar los avisos. Criterios 1 y 2.
+- [x] Enviarlos con reintentos. Criterios 4 y 6.
+- [x] Enviar push y revisar los recibos. Criterio 7.
+- [x] Probar el recorrido completo. Criterios 1 a 8.
+- [x] Documentar la activación, los fallos y la arquitectura.
+- [ ] Recibir en un móvil Android real un push enviado por el servicio.
+
+## Comprobaciones
+
+| Comprobación | Comando | Resultado real |
+| --- | --- | --- |
+| Unitarias | `pnpm test` | 152 correctas |
+| Compilación, tipos, lint y Prisma | `pnpm build`, `pnpm typecheck`, `pnpm lint` y `pnpm prisma:validate` | Correctos |
+| Registro, consumidor y correo | `pnpm verify:registro`, `pnpm verify:consumidor` y `pnpm verify:correo` | Correctas |
+| Recorrido completo | `pnpm verify:flujo` | Correcta |
+| Compose con el backend y los canales activos | `docker compose --profile notifications up` en un proyecto aislado | Servicios en marcha, consumidor conectado y token interno aceptado |
+
+`verify:flujo` arranca el backend y notificaciones compilados y usa la API del backend para crear, asignar y resolver incidencias. Además de los tres avisos, comprobó un evento repetido, notificaciones detenido, RabbitMQ caído, el servidor de correo caído y un recibo de Expo con el móvil dado de baja. Adelanta en la base las esperas de un minuto (reintento) y de 15 minutos (recibo).
+
+Sin comprobar: Expo se sustituyó por un servidor local, así que falta un push automático en un móvil real. El envío manual a un Android ya se probó en #326. Tampoco se ha usado un proveedor SMTP real.
+
+## Decisiones
+
+- Antes de enviar un aviso se anota el intento y la fecha del siguiente. Así dos instancias no lo envían a la vez y, si el servicio se detiene a mitad, se recupera solo. A cambio, puede repetirse si se detiene justo entre enviarlo y anotarlo.
+- Los envíos se buscan en la base cada 5 segundos, sin otra cola: basta para este volumen y sobrevive a los reinicios.
+- Un 404 del backend se trata como fallo, no como «sin destinatarios»: las incidencias no se borran, así que indica una dirección mal configurada.
+- Se envía una petición a Expo por móvil. Es más sencillo que agruparlas y un móvil con error no afecta a los demás.

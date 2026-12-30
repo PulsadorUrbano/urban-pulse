@@ -1,6 +1,6 @@
 # Canales de envío de las notificaciones
 
-- Estado: decisión propuesta. Disponible el envío de correos por SMTP, aún sin conectar con los eventos ([#318](https://github.com/PulsadorUrbano/urban-pulse/issues/318)); pendiente el resto.
+- Estado: implementado, con los dos canales apagados por defecto. Falta probar el envío automático en un móvil real.
 - Fecha: 2026-12-24.
 - Issue: [#309](https://github.com/PulsadorUrbano/urban-pulse/issues/309), dentro de [#302](https://github.com/PulsadorUrbano/urban-pulse/issues/302).
 - Relacionados: [comunicación entre incidencias y notificaciones](comunicacion.md), [ADR 0002 - Dos frontends separados](../adr/0002-two-frontend.md) y [RF14](https://github.com/PulsadorUrbano/urban-pulse/issues/14).
@@ -51,7 +51,7 @@ Esto demuestra que el aviso **se envió y el proveedor lo aceptó**, no que la p
 
 ## Requisitos previos del push
 
-- La app debe pedir permiso y obtener un token por dispositivo. El backend lo guardará asociado al usuario y lo entregará en la consulta interna de destinatarios. Se eliminará al cerrar sesión o cuando Expo indique que ya no es válido.
+- La app debe pedir permiso y obtener un token por dispositivo. El backend lo guarda asociado al usuario y lo entrega en la consulta interna de destinatarios. Se elimina al cerrar sesión o cuando Expo indique que ya no es válido.
 - Hacen falta una compilación de desarrollo de la app y credenciales de Firebase para Android, cuyo servicio de mensajería es gratuito. Se empezará por Android. Para iOS se necesita además una [cuenta de pago de Apple Developer](https://docs.expo.dev/push-notifications/push-notifications-setup/).
 
 Si el ciudadano no tiene ningún token, por ejemplo porque no ha dado permiso, recibe solo el correo.

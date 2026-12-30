@@ -1,6 +1,6 @@
 # GET /internal/incidents/:id/recipients
 
-- Estado: implementado en #310 y ampliado con `pushTokens` en #327; sin consumidores todavía.
+- Estado: implementado en #310 y ampliado con `pushTokens` en #327; lo utiliza `notification-service`.
 - Revisión: 2026-12-28.
 - Finalidad: indicar a `notification-service` el título de una incidencia y a quién avisar.
 - Acceso: solo entre servicios, con `Authorization: Bearer <NOTIFICATIONS_INTERNAL_TOKEN>`. No admite el JWT de usuario. Sin token configurado, siempre responde 401.
