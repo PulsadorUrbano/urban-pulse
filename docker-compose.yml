@@ -259,6 +259,9 @@ services:
     restart: unless-stopped
     environment:
       PORT: 3003
+      NOTIFICATIONS_EMAIL_ENABLED: ${NOTIFICATIONS_EMAIL_ENABLED:-false}
+      NOTIFICATIONS_SMTP_URL: ${NOTIFICATIONS_SMTP_URL:-}
+      NOTIFICATIONS_EMAIL_FROM: ${NOTIFICATIONS_EMAIL_FROM:-}
       NOTIFICATIONS_DATABASE_URL: ${NOTIFICATIONS_DATABASE_URL:-}
     ports:
       - "127.0.0.1:${NOTIFICATIONS_PORT:-3003}:3003"
@@ -271,6 +274,19 @@ services:
       timeout: 4s
       retries: 5
       start_period: 10s
+    networks:
+      - urbanpulse_net
+
+  # Buzón de desarrollo: captura los correos sin enviarlos y los pierde al recrearse.
+  mailpit:
+    profiles: [notifications]
+    image: axllent/mailpit:v1.35
+    restart: unless-stopped
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+    ports:
+      - "127.0.0.1:${NOTIFICATIONS_MAILPIT_PORT:-8025}:8025"
+      - "127.0.0.1:${NOTIFICATIONS_MAILPIT_SMTP_PORT:-1025}:1025"
     networks:
       - urbanpulse_net
 

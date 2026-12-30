@@ -1,6 +1,6 @@
 # Canales de envío de las notificaciones
 
-- Estado: decisión propuesta, pendiente de implementar.
+- Estado: decisión propuesta. Disponible el envío de correos por SMTP, aún sin conectar con los eventos ([#318](https://github.com/PulsadorUrbano/urban-pulse/issues/318)); pendiente el resto.
 - Fecha: 2026-12-24.
 - Issue: [#309](https://github.com/PulsadorUrbano/urban-pulse/issues/309), dentro de [#302](https://github.com/PulsadorUrbano/urban-pulse/issues/302).
 - Relacionados: [comunicación entre incidencias y notificaciones](comunicacion.md), [ADR 0002 - Dos frontends separados](../adr/0002-two-frontend.md) y [RF14](https://github.com/PulsadorUrbano/urban-pulse/issues/14).
@@ -16,7 +16,7 @@ RabbitMQ comunica los servicios entre sí. Los canales son el último tramo: có
 | Se resuelve una incidencia | Ciudadano que la creó | Sí | Sí |
 
 - **Push móvil:** avisa al momento, solo al ciudadano. El técnico no lo recibe porque el ADR 0002 reserva la app móvil a la ciudadanía y a él le asigna el panel web. Se enviará con el servicio de Expo, porque la app ya está hecha con Expo.
-- **Correo:** deja constancia escrita del aviso y llega a todos los perfiles, porque todas las cuentas tienen un email. Se enviará por SMTP para no depender de un proveedor concreto. En desarrollo se usará Mailpit, que captura los correos sin enviarlos.
+- **Correo:** deja constancia escrita del aviso y llega a todos los perfiles, porque todas las cuentas tienen un email. Se enviará por SMTP para no depender de un proveedor concreto. En desarrollo se usa Mailpit, que captura los correos sin enviarlos.
 
 Cada canal se podrá activar o desactivar por configuración. Las preferencias por usuario quedan para más adelante.
 
