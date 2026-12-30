@@ -32,6 +32,9 @@ pnpm start:dev
 | Variable | Uso |
 | --- | --- |
 | `PORT` | Puerto HTTP; 3003 por defecto. |
+| `NOTIFICATIONS_EMAIL_ENABLED` | Activa el correo con `true`; `false` por defecto. |
+| `NOTIFICATIONS_SMTP_URL` | Servidor de correo, `smtp://` o `smtps://`. Obligatoria con el correo activo. |
+| `NOTIFICATIONS_EMAIL_FROM` | Remitente: una dirección o `Nombre <dirección>`. Obligatoria con el correo activo. |
 | `NOTIFICATIONS_DATABASE_URL` | Conexión a la base propia. Obligatoria. |
 
 El servicio arranca aunque la base no esté disponible. Para iniciar solo la base, desde la raíz: `docker compose --profile notifications up -d notifications-db`.
@@ -40,6 +43,20 @@ El servicio arranca aunque la base no esté disponible. Para iniciar solo la bas
 | --- | --- |
 | `GET /health` | 200 si el proceso responde. |
 | `GET /health/ready` | 200 si la base responde; 503 en caso contrario. |
+
+## Correo
+
+`CorreoService.enviar(tipo, titulo, email)` prepara el texto del aviso, lo envía a una sola persona y devuelve el identificador del envío, o `null` si el canal está apagado. Todavía no lo usa ninguna parte del servicio: falta decidir los destinatarios (#313) y guardar y reintentar los envíos (#314 y #318).
+
+En desarrollo se usa [Mailpit](https://mailpit.axllent.org), que captura los correos sin enviarlos y los muestra en `http://127.0.0.1:8025`. Desde la raíz:
+
+```bash
+docker compose --profile notifications up -d --wait mailpit
+```
+
+Con un proveedor real, las credenciales van en la URL de tu `.env` local, con los caracteres reservados codificados. Si hay credenciales, el servicio exige una conexión cifrada.
+
+`pnpm verify:correo` requiere Docker: inicia un Mailpit temporal, envía los tres correos con datos inventados, los comprueba y lo retira.
 
 ## Comprobaciones
 

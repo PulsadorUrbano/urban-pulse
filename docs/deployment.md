@@ -184,6 +184,9 @@ Inicia solo `notifications-db` y `notification-service`, que espera a que la bas
 | Salud del proceso | `http://127.0.0.1:3003/health` |
 | Conexión con la base | `http://127.0.0.1:3003/health/ready` |
 | PostgreSQL de notificaciones local | `127.0.0.1:5435` |
+| Mailpit: web y SMTP | `http://127.0.0.1:8025` y `127.0.0.1:1025` |
+
+Mailpit captura los correos de desarrollo sin enviarlos y no los conserva al recrear el contenedor. No se inicia con el comando anterior: añade `mailpit` al final. El correo está apagado por defecto; para activarlo, define `NOTIFICATIONS_EMAIL_ENABLED=true`, `NOTIFICATIONS_SMTP_URL` y `NOTIFICATIONS_EMAIL_FROM` en tu `.env`. Aún no se envía ningún aviso de forma automática.
 
 Todavía no consume eventos de RabbitMQ (#311) ni tiene migraciones (#312).
 
