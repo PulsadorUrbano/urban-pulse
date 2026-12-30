@@ -2,7 +2,7 @@
 
 - Desarrolladora responsable: Artina (`artina09`).
 - Asistente de IA: Codex; modelo GPT-6, variante exacta no expuesta.
-- Estado: #280 confirmada en 21cc3ab; #281 confirmada en 62c9167; #282 confirmada en d755e2b; #283 verificada el 2026-12-30, pendiente de commit de Artina.
+- Estado: #280–#283 verificadas y confirmadas en 21cc3ab, 62c9167, d755e2b y a739565. Resolución local con dev verificada el 2026-12-30, pendiente de commit de merge y push de Artina; detalle en el plan.
 - Rama: `feature/validacion-operacion-auditoria`, desde `origin/dev` en `286ae6ad46e7acc0eaf42485da083643d2f108bd`.
 - Issue: [#279](https://github.com/PulsadorUrbano/urban-pulse/issues/279); subissues [#280](https://github.com/PulsadorUrbano/urban-pulse/issues/280), [#281](https://github.com/PulsadorUrbano/urban-pulse/issues/281), [#282](https://github.com/PulsadorUrbano/urban-pulse/issues/282) y [#283](https://github.com/PulsadorUrbano/urban-pulse/issues/283).
 - Referencias: [plan](plan.md), [diseño final](../../../disenyo/disenyo.md), [ADR 0011](../../../adr/0011-microservicio-auditoria.md), [contratos](../../../auditoria/contratos.md).

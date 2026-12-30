@@ -5,7 +5,7 @@
 - Especificación: [spec.md](spec.md).
 - Issue/PR prevista: [#279](https://github.com/PulsadorUrbano/urban-pulse/issues/279), hacia `dev`.
 - Rama creada: `feature/validacion-operacion-auditoria`, base `286ae6ad46e7acc0eaf42485da083643d2f108bd`.
-- Estado: #280 confirmada en 21cc3ab; #281 confirmada en 62c9167; #282 confirmada en d755e2b; #283 verificada el 2026-12-30, pendiente de commit de Artina.
+- Estado: commits #280–#283 confirmados (21cc3ab, 62c9167, d755e2b, a739565). Resolución local de conflictos con dev verificada el 2026-12-30; commit de merge y push pendientes de Artina.
 
 ## Preparación y base
 
@@ -141,7 +141,7 @@ Tras cada subissue, sustituir pendientes por resultado real con fecha, responsab
 - [x] #281 terminada, verificada y commit confirmado: 62c9167.
 - [x] #282 terminada, resultados reales revisados y commit confirmado: d755e2b.
 - [x] #283 terminada, restauración/documentación verificadas; comando de commit entregado.
-- [ ] Commit de #283 confirmado por Artina.
+- [x] Commit de #283 confirmado: a739565, también presente en origin/feature/validacion-operacion-auditoria.
 - [x] Revisión final de todos los criterios, limitaciones, diff y referencias de GitHub consultadas.
 - [x] Comandos de push y título/descripción detallada de PR entregados sin ejecutarlos.
 
@@ -272,3 +272,13 @@ Checks independientes de #283: build/lint backend y 728 pruebas/51 suites correc
 Reconsulta final de #280/#281/#282 y comentarios el 2026-12-30: mismo alcance, abiertas y sin comentarios nuevos; #279/#283 ya consultadas en este cierre. Nueva ejecución de tipos globales confirma exactamente TS2352 de geocodificación y TS7016 de perf previamente registrados, sin errores nuevos de la restauración. Se aclara en README que apagar el consumidor no apaga el muestreo AMQP independiente de métricas.
 
 Entrega para último commit: `docs: documentar y verificar la operación de auditoría (#283)`. Instrucciones de push y PR hacia dev entregadas con cierres #279–#283, sin ejecutar commit, push, publicación, cierre ni merge. Pendiente únicamente la acción manual de commit/push/PR de Artina y los límites externos declarados.
+
+### Resolución de conflictos con dev - 2026-12-30
+
+Artina confirma fetch y autoriza explícitamente incorporar dev y resolver los conflictos, dejando commit/push para ella. Árbol limpio inicialmente en a739565, cuatro commits de auditoría conservados y subidos. Referencia origin/dev comprobada: 897e4ffcf44e8985e19786f86db86f83751e5015, con el nuevo arranque de incidencias. Aplicado git merge --no-commit --no-ff origin/dev, sin crear commit.
+
+Cinco conflictos resueltos: .env.example y backend/.env.example conservan bloques de auditoría/notificaciones/contexto, sin claves duplicadas; privacidad.ts adopta la exclusión de todas las rutas /audit e /internal, que también cubre métricas; sus pruebas conservan ambos grupos de casos. AppModule mantiene la composición nueva de dev. ObservabilidadModule.configurar se incorpora al módulo compartido AplicacionIncidenciasModule para conservar métricas en ambos arranques, sin registrar dos veces el módulo ni retirar autenticación/notificaciones/dispositivos del arranque habitual.
+
+La prueba de composición comprueba ObservabilidadService en ambos arranques. Primer recorrido completo: 818 correctas y una fallida porque el fixture de AppModule intentaba construir el pool dedicado de identidad sin DATABASE_URL. Corregido únicamente el fixture con un doble de IdentidadAuditoriaService, igual que Prisma; no se modifica ni relaja autorización real. Regresión focalizada correcta: 41 pruebas/4 suites. Segundo recorrido completo backend correcto: 819 pruebas/62 suites. Build correcto, lint correcto con los dos avisos previos. Tipos globales conservan exactamente TS2352 de geocodificación y TS7016 de perf, sin errores nuevos. Compose config --quiet correcto con ejemplos y perfiles audit/notifications, sin arrancar servicios.
+
+Índice sin archivos sin resolver, marcadores de conflicto retirados y diff comprobado. No se repiten Docker/carga/restauración: los cambios propios de resolución se limitan a composición, privacidad, ejemplos y fixture; los informes anteriores conservan sus revisiones y límites, sin presentarlos como ejecuciones nuevas. Los cambios de otros componentes provienen de dev y se conservan. Merge listo para revisión/commit/push manuales; el asistente no publica ni integra la PR en GitHub.

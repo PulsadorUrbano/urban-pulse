@@ -128,6 +128,12 @@ services:
     depends_on:
       context-db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || '3002') + '/health', {signal: AbortSignal.timeout(3000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 15s
     networks:
       - urbanpulse_net
 
@@ -154,7 +160,7 @@ services:
       - urbanpulse_net
 
   rabbitmq:
-    profiles: [audit]
+    profiles: [audit, notifications]
     image: rabbitmq:4-management-alpine
     hostname: urbanpulse-rabbitmq
     restart: unless-stopped
@@ -231,6 +237,71 @@ services:
     networks:
       - urbanpulse_net
 
+  # Notificaciones se activa explícitamente con el perfil notifications.
+  notifications-db:
+    profiles: [notifications]
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${NOTIFICATIONS_DB_NAME:-urbanpulse_notifications}
+      POSTGRES_USER: ${NOTIFICATIONS_DB_USER:-notifications}
+      POSTGRES_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${NOTIFICATIONS_DB_PORT:-5435}:5432"
+    volumes:
+      - notifications_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      - urbanpulse_net
+
+  notification-service:
+    profiles: [notifications]
+    image: urban-pulse-notification-service:local
+    pull_policy: build
+    build:
+      context: ./notification-service
+      target: runtime
+    restart: unless-stopped
+    environment:
+      PORT: 3003
+      NOTIFICATIONS_EMAIL_ENABLED: ${NOTIFICATIONS_EMAIL_ENABLED:-false}
+      NOTIFICATIONS_SMTP_URL: ${NOTIFICATIONS_SMTP_URL:-}
+      NOTIFICATIONS_EMAIL_FROM: ${NOTIFICATIONS_EMAIL_FROM:-}
+      NOTIFICATIONS_DATABASE_URL: ${NOTIFICATIONS_DATABASE_URL:-}
+      NOTIFICATIONS_CONSUMER_ENABLED: ${NOTIFICATIONS_CONSUMER_ENABLED:-false}
+      NOTIFICATIONS_RABBITMQ_URL: ${NOTIFICATIONS_RABBITMQ_URL:-}
+    ports:
+      - "127.0.0.1:${NOTIFICATIONS_PORT:-3003}:3003"
+    depends_on:
+      notifications-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health/ready', {signal: AbortSignal.timeout(3000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+    networks:
+      - urbanpulse_net
+
+  # Buzón de desarrollo: captura los correos sin enviarlos y los pierde al recrearse.
+  mailpit:
+    profiles: [notifications]
+    image: axllent/mailpit:v1.35
+    restart: unless-stopped
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+    ports:
+      - "127.0.0.1:${NOTIFICATIONS_MAILPIT_PORT:-8025}:8025"
+      - "127.0.0.1:${NOTIFICATIONS_MAILPIT_SMTP_PORT:-1025}:1025"
+    networks:
+      - urbanpulse_net
+
 # -------------------------------------------------------------
 # Volúmenes y Redes
 # -------------------------------------------------------------
@@ -239,6 +310,7 @@ volumes:
   context_pgdata:
   audit_pgdata:
   rabbitmq_data:
+  notifications_pgdata:
 
 networks:
   urbanpulse_net:

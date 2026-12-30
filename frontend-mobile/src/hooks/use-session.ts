@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { validateBackendSession } from '@/services/auth.service';
+import { unregisterPushDevice } from '@/services/push-notifications.service';
 import { clearSessionUser, loadSessionUser, saveSessionUser } from '@/services/session-user-storage.service';
 import { clearToken, loadToken, saveToken } from '@/services/token-storage.service';
 import type { AuthToken } from '@/types/token';
@@ -116,6 +117,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    if (token != null) {
+      // Sin await: cerrar sesión no debe esperar a la red. El servicio nunca lanza.
+      void unregisterPushDevice(token);
+    }
+
     setUser(null);
     setToken(null);
 
@@ -130,7 +136,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Un fallo al limpiar el almacenamiento no debe impedir cerrar sesión.
     }
-  }, []);
+  }, [token]);
 
   const value = useMemo<SessionContextValue>(
     () => ({ user, token, isRestoringSession, signIn, signOut }),

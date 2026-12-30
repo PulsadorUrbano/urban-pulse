@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1014206586508",
+    "project_id": "urbanpulse-b048e",
+    "storage_bucket": "urbanpulse-b048e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1014206586508:android:3b9e4ce0bbceea720ea5a9",
+        "android_client_info": {
+          "package_name": "com.pulsadorurbano.urbanpulse"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyByIZnlaXCdnHqAaoezRh4rj36GjjQjDzY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

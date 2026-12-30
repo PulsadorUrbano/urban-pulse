@@ -166,6 +166,36 @@ Para ejecutar auditoría fuera de Docker, inicia `audit-db` y `rabbitmq` con el 
 
 La [verificación de infraestructura](development.md#comprobaciones) construye y comprueba estos servicios en un proyecto separado. Las evidencias ejecutadas y pendientes se registran en el [plan](spec/features/08-12-26-infraestructura-auditoria/plan.md).
 
+## Notificaciones opcional
+
+El arranque habitual no activa notificaciones ni requiere sus variables. Para habilitarlo, incorpora a tu `.env` local las variables `NOTIFICATIONS_DB_*`, `NOTIFICATIONS_DATABASE_URL` y `NOTIFICATIONS_PORT` de `.env.example`, y sustituye la contraseña de ejemplo por una propia. La contraseña de la URL debe coincidir, con sus caracteres reservados codificados.
+
+Desde la raíz:
+
+```bash
+docker compose --profile notifications up -d --build --wait notification-service
+docker compose --profile notifications ps
+```
+
+Inicia solo `notifications-db` y `notification-service`, que espera a que la base acepte conexiones. El servicio recibe únicamente su puerto y la configuración de su base y de RabbitMQ.
+
+| Acceso | Dirección |
+| --- | --- |
+| Salud del proceso | `http://127.0.0.1:3003/health` |
+| Conexión con la base | `http://127.0.0.1:3003/health/ready` |
+| PostgreSQL de notificaciones local | `127.0.0.1:5435` |
+| Mailpit: web y SMTP | `http://127.0.0.1:8025` y `127.0.0.1:1025` |
+
+Mailpit captura los correos de desarrollo sin enviarlos y no los conserva al recrear el contenedor. No se inicia con el comando anterior: añade `mailpit` al final. El correo está apagado por defecto; para activarlo, define `NOTIFICATIONS_EMAIL_ENABLED=true`, `NOTIFICATIONS_SMTP_URL` y `NOTIFICATIONS_EMAIL_FROM` en tu `.env`. Aún no se envía ningún aviso de forma automática.
+
+RabbitMQ también pertenece a este perfil, compartido con `audit`, pero no se inicia con el comando anterior porque el consumidor está apagado. Para probarlo, define `NOTIFICATIONS_CONSUMER_ENABLED=true`, `NOTIFICATIONS_RABBITMQ_URL` y las variables `RABBITMQ_*` en tu `.env`, y añade `rabbitmq` al comando:
+
+```bash
+docker compose --profile notifications up -d --build --wait notification-service rabbitmq
+```
+
+No actives el consumidor en un entorno con datos hasta #312: todavía no guarda los eventos y acabarían en la cola de fallidos.
+
 ## Parada y persistencia
 
 ```bash

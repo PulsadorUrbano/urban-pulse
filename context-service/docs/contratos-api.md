@@ -302,7 +302,9 @@ Todas las fuentes se inicializan en la tabla `data_source` mediante las migracio
 | `malaga_drinking_fountains` | `malaga_open_data` | Semanal (`604800` s) | Reemplazo atómico acotado por `source_key` en transacción (omisión por SHA-256). | `urban_feature` | Ayuntamiento de Málaga - Portal de Datos Abiertos (CC BY 4.0) |
 | `aemet_observation` | `aemet` | Horaria (`3600` s) | Histórico idempotente (*upsert* por `station_id, observed_at`) con purga por `WEATHER_RETENTION_DAYS` (90 días por defecto). | `weather_observation` | Agencia Estatal de Meteorología (AEMET) - AEMET OpenData (Nota legal AEMET OpenData) |
 | `aemet_forecast` | `aemet` | Cada 6 horas (`21600` s) | Histórico idempotente (*upsert* por `municipality_code, issued_at, valid_from`) con purga por `WEATHER_RETENTION_DAYS` (90 días por defecto). | `weather_forecast` | Agencia Estatal de Meteorología (AEMET) - AEMET OpenData (Nota legal AEMET OpenData) |
-| `aemet_warning` | `aemet` | Cada 30 minutos (`1800` s) | Histórico idempotente (*upsert* por `cap_identifier, area_code`, `404` tratado como ausencia de avisos) con purga por `WEATHER_RETENTION_DAYS` (90 días por defecto). | `weather_warning` | Agencia Estatal de Meteorología (AEMET) - AEMET OpenData (Nota legal AEMET OpenData) |
+| `aemet_warning` | `aemet` | Cada 30 minutos (`1800` s) | Histórico idempotente (*upsert* por `cap_identifier, area_code`; admite `.tar.gz`, `.tar` sin comprimir y XML; `404` tratado como ausencia de avisos) con purga por `WEATHER_RETENTION_DAYS` (90 días por defecto). | `weather_warning` | Agencia Estatal de Meteorología (AEMET) - AEMET OpenData (Nota legal AEMET OpenData) |
+
+> Nota operativa sobre fuentes externas de Málaga: las 8 URLs coinciden con el catálogo CKAN oficial de `datosabiertos.malaga.eu`. Cuando el GeoServer municipal presenta incidencias en origen (`ServiceExceptionReport` en `da_rsu`, `da_envases` o `da_papelCarton`, o 0 entidades en `da_medioAmbiente_fuentes`), el motor de ingesta descarta esas respuestas sin sobrescribir datos previos y mantiene el bloque `urbanFeatures` marcado como `stale: true` mientras sigue sirviendo las capas operativas (`RQ-1`).
 
 ---
 

@@ -28,6 +28,19 @@ Copy-Item .env.example .env
 
 No versiones los archivos `.env` ni credenciales reales. La configuración de contenedores se explica en [despliegue](../docs/deployment.md) y la de fotos en la [guía S3](../docs/conexion-s3-fotos.md).
 
+### Arranque exclusivo de incidencias
+
+Desde `backend/`, ejecutar `pnpm run build` y luego `pnpm run start:incidencias`.
+Este proceso publica incidencias, categorías, salud y Swagger. Las rutas de
+autenticación se sirven en el arranque habitual con `pnpm run start:prod`.
+
+El arranque de incidencias usa la base de datos actual mediante `DATABASE_URL`
+y verifica los JWT con la configuración existente. Conserva las consultas
+locales de identidad y organización. Ambos arranques son alternativas de
+despliegue sobre esa base. Compose mantiene el arranque habitual.
+
+[Especificación del servicio de incidencias](docs/spec/features/26-12-14-extraer-microservicio-incidencias/spec.md)
+
 ### Arranque local
 
 Desde la raíz:

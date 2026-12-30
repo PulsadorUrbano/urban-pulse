@@ -55,6 +55,7 @@ Al añadir, modificar o retirar un endpoint, actualizar su carpeta en el mismo c
 
 - [Registrar incidencias](post-incidents/README.md): POST /incidents.
 - [Consultar una incidencia](get-incidents-id/README.md): GET /incidents/:id.
+- [Consultar el contexto urbano de una incidencia](get-incidents-id-context/README.md): GET /incidents/:id/context, resumen persistido y contexto en vivo desde `context-service`.
 - [Adjuntar fotos de una incidencia](post-incidents-id-images/README.md): POST /incidents/:id/images, para su propietario autenticado.
 - [Consultar el historial de asignaciones](get-incidents-id-assignments/README.md): GET /incidents/:id/assignments, con acceso por ámbito.
 - [Consultar categorías](get-categories/README.md): GET /categories.
@@ -76,3 +77,13 @@ Las operaciones de incidencias requieren JWT y usan PostgreSQL mediante Prisma. 
 - [GET /audit/events](get-audit-events/README.md): historial resumido con cursor autenticado.
 - [GET /audit/events/:eventId](get-audit-events-eventid/README.md): evento original y receivedAt.
 - [GET /audit/statistics](get-audit-statistics/README.md): total, distribución por acción y serie UTC consistente.
+
+## Dispositivos
+
+- [Registrar un móvil](put-devices-push-token/README.md): PUT /devices/push-token, solo ciudadanía.
+- [Eliminar un móvil](delete-devices-push-token/README.md): DELETE /devices/push-token, solo ciudadanía.
+
+## Notificaciones
+
+- [GET /internal/incidents/:id/recipients](get-internal-incidents-id-recipients/README.md): título y destinatarios de un aviso, solo entre servicios con token propio.
+- [DELETE /internal/push-tokens](delete-internal-push-tokens/README.md): elimina un token push que ya no es válido, solo entre servicios con token propio.
