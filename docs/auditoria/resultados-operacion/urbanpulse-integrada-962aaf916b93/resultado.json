@@ -1,0 +1,33 @@
+{
+  "fecha": "2026-12-30T17:33:40.519Z",
+  "origen": "urbanpulse-integrada-962aaf916b93",
+  "destino": "urbanpulse-integrada-bcd3cd865318",
+  "restauracionSql": false,
+  "restricciones": false,
+  "consultas": false,
+  "recuperacionPendiente": false,
+  "duplicado": false,
+  "desactivacion": false,
+  "copiaFisicaBroker": "NO_ENSAYADA",
+  "cierreOrigen": true,
+  "cierreDestino": true,
+  "dictamen": "INCOMPLETO",
+  "revision": "d755e2b044060ec6a3b5d5acf3f6e01d84e5b9b7",
+  "fuentes": {
+    "scripts/verificar-auditoria-operacion.mjs": "63bd314c072a0d5a99393f01ebc5e75cdfc507bb3b0dc7b602267e7847520083",
+    "scripts/auditoria/entorno-integrado.mjs": "9e82ff6caf62d77b5fbc785fef385f1dfd3e261d703ef43f09994c0ed78b99cb"
+  },
+  "copias": [
+    {
+      "nombre": "principal",
+      "bytes": 71602,
+      "sha256": "4797e535fb6c35259b2ca55ea7e4e3bfca217ab11399b46ebaa0b11d9899e406"
+    },
+    {
+      "nombre": "auditoria",
+      "bytes": 9213,
+      "sha256": "2674e70d56a8229efdea9793ca52deb0fe4bc6e2f71846838b821e8ad966ce85"
+    }
+  ],
+  "error": "Restauración conserva negocio, outbox, UUID/versiones/receivedAt, restricciones e índices"
+}

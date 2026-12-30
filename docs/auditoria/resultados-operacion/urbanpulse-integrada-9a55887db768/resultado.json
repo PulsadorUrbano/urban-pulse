@@ -1,0 +1,102 @@
+{
+  "fecha": "2026-12-30T17:57:39.889Z",
+  "origen": "urbanpulse-integrada-9a55887db768",
+  "destino": "urbanpulse-integrada-6f984b1ad9fb",
+  "restauracionSql": false,
+  "restricciones": false,
+  "consultas": false,
+  "recuperacionPendiente": false,
+  "duplicado": false,
+  "desactivacion": false,
+  "copiaFisicaBroker": "NO_ENSAYADA",
+  "cierreOrigen": true,
+  "cierreDestino": true,
+  "dictamen": "INCOMPLETO",
+  "revision": "d755e2b044060ec6a3b5d5acf3f6e01d84e5b9b7",
+  "fuentes": {
+    "scripts/verificar-auditoria-operacion.mjs": "136f24f92bbe2c5242f4d37296124f52884871e098c9affbf20f0a988093b5b3",
+    "scripts/auditoria/entorno-integrado.mjs": "9e82ff6caf62d77b5fbc785fef385f1dfd3e261d703ef43f09994c0ed78b99cb"
+  },
+  "copias": [
+    {
+      "nombre": "principal",
+      "bytes": 71610,
+      "sha256": "e712fcb8203858b222f47028a2bbdd70f447de59fbefa093fe490a11fbe68ccf"
+    },
+    {
+      "nombre": "auditoria",
+      "bytes": 9216,
+      "sha256": "3eac9a5044d85e9e2062c374e001bca96d0eaa0d92539c58ac6e2c781ed2a58e"
+    }
+  ],
+  "diagnosticoRestauracion": {
+    "rutasDiferentes": [
+      "restricciones[0].definicion"
+    ],
+    "esquema": {
+      "restricciones": {
+        "origen": [
+          {
+            "conname": "audit_events_actor_check",
+            "definicion": "CHECK ((((actor_type = 'user'::\"TipoActor\") AND ((actor_id)::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text) AND (actor_role IS NOT NULL) AND ((actor_role)::text = ANY ((ARRAY['civic'::character varying, 'admin'::character varying, 'administrative'::character varying, 'department'::character varying, 'team'::character varying, 'technician'::character varying, 'analyst'::character varying])::text[]))) OR ((actor_type = 'service'::\"TipoActor\") AND ((actor_id)::text = 'backend.priority'::text) AND (actor_role IS NULL) AND (action = 'incident.priority_changed'::\"AccionAuditoria\"))))"
+          },
+          {
+            "conname": "audit_events_changes_check",
+            "definicion": "CHECK ((jsonb_typeof(changes) = 'object'::text))"
+          },
+          {
+            "conname": "audit_events_incident_version_check",
+            "definicion": "CHECK (((incident_version >= 1) AND (incident_version <= '9007199254740991'::bigint)))"
+          },
+          {
+            "conname": "audit_events_pkey",
+            "definicion": "PRIMARY KEY (event_id)"
+          },
+          {
+            "conname": "audit_events_reason_action_check",
+            "definicion": "CHECK ((((action = ANY (ARRAY['incident.created'::\"AccionAuditoria\", 'incident.images_added'::\"AccionAuditoria\"])) AND (reason_text IS NULL)) OR ((action = ANY (ARRAY['incident.status_changed'::\"AccionAuditoria\", 'incident.priority_changed'::\"AccionAuditoria\"])) AND (reason_text IS NOT NULL)) OR (action = 'incident.assignment_changed'::\"AccionAuditoria\")))"
+          },
+          {
+            "conname": "audit_events_reason_check",
+            "definicion": "CHECK ((((reason_text IS NULL) AND (NOT reason_truncated)) OR ((reason_text IS NOT NULL) AND (length(btrim((reason_text)::text)) > 0))))"
+          },
+          {
+            "conname": "audit_events_schema_version_check",
+            "definicion": "CHECK ((schema_version = 1))"
+          }
+        ],
+        "destino": [
+          {
+            "conname": "audit_events_actor_check",
+            "definicion": "CHECK ((((actor_type = 'user'::\"TipoActor\") AND ((actor_id)::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text) AND (actor_role IS NOT NULL) AND ((actor_role)::text = ANY (ARRAY[('civic'::character varying)::text, ('admin'::character varying)::text, ('administrative'::character varying)::text, ('department'::character varying)::text, ('team'::character varying)::text, ('technician'::character varying)::text, ('analyst'::character varying)::text]))) OR ((actor_type = 'service'::\"TipoActor\") AND ((actor_id)::text = 'backend.priority'::text) AND (actor_role IS NULL) AND (action = 'incident.priority_changed'::\"AccionAuditoria\"))))"
+          },
+          {
+            "conname": "audit_events_changes_check",
+            "definicion": "CHECK ((jsonb_typeof(changes) = 'object'::text))"
+          },
+          {
+            "conname": "audit_events_incident_version_check",
+            "definicion": "CHECK (((incident_version >= 1) AND (incident_version <= '9007199254740991'::bigint)))"
+          },
+          {
+            "conname": "audit_events_pkey",
+            "definicion": "PRIMARY KEY (event_id)"
+          },
+          {
+            "conname": "audit_events_reason_action_check",
+            "definicion": "CHECK ((((action = ANY (ARRAY['incident.created'::\"AccionAuditoria\", 'incident.images_added'::\"AccionAuditoria\"])) AND (reason_text IS NULL)) OR ((action = ANY (ARRAY['incident.status_changed'::\"AccionAuditoria\", 'incident.priority_changed'::\"AccionAuditoria\"])) AND (reason_text IS NOT NULL)) OR (action = 'incident.assignment_changed'::\"AccionAuditoria\")))"
+          },
+          {
+            "conname": "audit_events_reason_check",
+            "definicion": "CHECK ((((reason_text IS NULL) AND (NOT reason_truncated)) OR ((reason_text IS NOT NULL) AND (length(btrim((reason_text)::text)) > 0))))"
+          },
+          {
+            "conname": "audit_events_schema_version_check",
+            "definicion": "CHECK ((schema_version = 1))"
+          }
+        ]
+      }
+    }
+  },
+  "error": "Restauración conserva negocio, outbox, UUID/versiones/receivedAt, restricciones e índices"
+}

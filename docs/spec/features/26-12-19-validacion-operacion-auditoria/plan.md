@@ -5,7 +5,7 @@
 - Especificación: [spec.md](spec.md).
 - Issue/PR prevista: [#279](https://github.com/PulsadorUrbano/urban-pulse/issues/279), hacia `dev`.
 - Rama creada: `feature/validacion-operacion-auditoria`, base `286ae6ad46e7acc0eaf42485da083643d2f108bd`.
-- Estado: #280 confirmada en 21cc3ab; #281 confirmada en 62c9167; #282 verificada el 2026-12-20, pendiente de commit de Artina. #283 sin iniciar.
+- Estado: #280 confirmada en 21cc3ab; #281 confirmada en 62c9167; #282 confirmada en d755e2b; #283 verificada el 2026-12-30, pendiente de commit de Artina.
 
 ## Preparación y base
 
@@ -94,14 +94,14 @@ Manifiesto real antes/después, preparación sintética, escenario completo e in
 
 **Criterios:** CA6, CA7, CA8. **Commit propuesto:** `docs: documentar y verificar la operación de auditoría (#283)`.
 
-- [ ] Redactar activación por etapas, cobertura conocida/desconocida, diagnóstico y límites de salud/métricas, con comandos aplicables al Compose actual.
-- [ ] Documentar recuperación y CLI limitada de fallidos, diferenciando publicador, consumidor, consultas y captura transaccional siempre activa.
-- [ ] Documentar copias coordinadas de bases/outbox y persistencia de RabbitMQ; explicar que sus definiciones no contienen mensajes y que las copias activas de volumen no son respaldo consistente.
-- [ ] Preparar ensayo aislado de dump/restauración a recursos nuevos, comprobación de filas/UUID/versiones/receivedAt, restricciones/solo adición, pendientes, reentrega y consultas tras recuperar.
-- [ ] Ejecutar el ensayo y registrar exactamente qué se restauró; no probar procedimientos destructivos sobre volúmenes habituales. Integrarlo como modo independiente `npm run verify:auditoria-operacion` desde backend para no repetir carga.
-- [ ] Actualizar arquitectura/despliegue/README/ADR 0011 con resultados reales. Mantener pendiente la aprobación del cliente y retención definitiva cuando corresponda.
-- [ ] Revisar rutas, comandos y enlaces y `git diff --check`; ejecutar código/pruebas pertinentes si el ensayo incorpora scripts nuevos.
-- [ ] Entregar cierre por criterio, comprobaciones/limitaciones, comandos de push y PR Markdown con cierres #279–#283. Dar último comando de commit; no ejecutarlo.
+- [x] Redactar activación por etapas, cobertura conocida/desconocida, diagnóstico y límites de salud/métricas, con comandos aplicables al Compose actual.
+- [x] Documentar recuperación y CLI limitada de fallidos, diferenciando publicador, consumidor, consultas y captura transaccional siempre activa.
+- [x] Documentar copias coordinadas de bases/outbox y persistencia de RabbitMQ; explicar que sus definiciones no contienen mensajes y que las copias activas de volumen no son respaldo consistente.
+- [x] Preparar ensayo aislado de dump/restauración a recursos nuevos, comprobación de filas/UUID/versiones/receivedAt, restricciones/solo adición, pendientes, reentrega y consultas tras recuperar.
+- [x] Ejecutar el ensayo y registrar exactamente qué se restauró; no probar procedimientos destructivos sobre volúmenes habituales. Integrado como modo independiente `npm run verify:auditoria-operacion` desde backend, sin repetir carga.
+- [x] Actualizar arquitectura/despliegue/README/ADR 0011 con implementación y resultados reales. Mantener pendiente la aprobación del cliente y retención definitiva.
+- [x] Revisar rutas, comandos y enlaces y `git diff --check`; ejecutar código/pruebas pertinentes del ensayo.
+- [x] Entregar cierre por criterio, comprobaciones/limitaciones, comandos de push y PR Markdown con cierres #279-#283. Dar último comando de commit; no ejecutarlo.
 
 ## Matriz de verificación prevista
 
@@ -109,18 +109,18 @@ Ejecutar después del visto bueno y de los cambios correspondientes. No repetir 
 
 | Comprobación | Carpeta / comando | Estado nuevo de #279 |
 | --- | --- | --- |
-| Build, lint y unitarias backend | `backend/`: `npm run build`, `npm run lint`, `npm test` | Correctos: 713 pruebas/50 suites; dos avisos previos de lint |
+| Build, lint y unitarias backend | `backend/`: `npm run build`, `npm run lint`, `npm test` | Correctos: última suite completa 728 pruebas/51 suites; 8 nuevas focalizadas de restauración correctas; dos avisos previos de lint |
 | Tipos backend | `backend/`: `node node_modules/typescript/bin/tsc --noEmit` | Fallan por TS2352 de geocodificación y TS7016 de perf, ambos presentes en baseline |
 | Build, lint, tipos y unitarias servicio | `audit-service/`: `npm run build`, `npm run lint`, `npm run typecheck`, `npm test` | Correctos: 277 pruebas/19 suites |
 | Compose y sintaxis | Raíz: config --quiet con ejemplos; node --check sobre scripts nuevos | Correctos, con/sin perfil audit y sintaxis del verificador |
 | Observabilidad | Unitarias y scrape aislado preparado en #280 | Correcto: unitarias/HTTP local y tercer recorrido completo de Artina con SQL, AMQP, Prometheus y recuperación |
-| Recorrido completo | `backend/`: `npm run verify:auditoria` (nuevo) | Pendiente; Docker actualmente inaccesible |
-| Carga | `backend/`: `npm run verify:auditoria-carga` (nuevo) | Pendiente; k6 no está en PATH |
-| Restauración | `backend/`: `npm run verify:auditoria-operacion` (nuevo) | Pendiente |
+| Recorrido completo | `backend/`: `npm run verify:auditoria` (nuevo) | Correcto, Artina 2026-12-20: 12 originales y recuperación/permisos, cierre verificado |
+| Carga | `backend/`: `npm run verify:auditoria-carga` (nuevo) | CUMPLIDO, Artina 2026-12-20: 600/600 antes de 5 s; p95 18–34 ms; k6 en Docker |
+| Restauración | `backend/`: `npm run verify:auditoria-operacion` (nuevo) | COMPLETADO, Artina 2026-12-30: ambas bases, pendiente, duplicado, desactivación/reactivación y dos cierres |
 | Consumidor, si cambia consumo/cierre | `audit-service/`: `npm run verify:consumidor` | Regresión condicionada a cambios reales |
 | Publicador/outbox/consultas, según cambios | `backend/`: verificadores específicos ya existentes | Regresión condicionada a cambios reales |
 | Web | Suite/verificador existente solo si cambia su código o contrato | Sin cambio previsto; evidencia histórica conservada |
-| Documentos/diff | Enlaces, coherencia, git diff --check y espacios de archivos nuevos | Correctos para #280; sin cambios después de verificación salvo documentación |
+| Documentos/diff | Enlaces, coherencia, git diff --check y espacios de archivos nuevos | Correctos tras #283; desde el recorrido completo solo cambia documentación |
 
 ## Registro de ejecución y confirmación
 
@@ -131,18 +131,19 @@ Tras cada subissue, sustituir pendientes por resultado real con fecha, responsab
 | Criterio | Estado actual | Evidencia nueva |
 | --- | --- | --- |
 | CA1–CA2 | Cumplidos en #280 | Unitarias, HTTP local y recorrido completo de Artina; colector común pendiente explícito |
-| CA3–CA4 | Pendientes | Ninguna; propuesta #281 |
-| CA5 | Pendiente | Sin resultados ni recursos de medición inventados |
-| CA6–CA7 | Pendientes | Procedimientos/ensayo de #283 sin implementar |
-| CA8 | Cumplido para #280; pendiente en las siguientes fases | Proyecto aislado y cierre verificado en los tres recorridos de Artina, volúmenes conservados |
+| CA3-CA4 | Verificados en #281 | 12 originales, permisos, rollback, caídas, CLI y reentrega; cierre completo |
+| CA5 | Cumplido para el perfil local #282 | 600/600 antes de 5 s y p95 por ruta 18–34 ms; manifiesto real y cero errores |
+| CA6-CA7 | Verificados con límites en #283 | Dos bases restauradas, pendiente, duplicado, consultas y desactivación; guías/ADR actualizados; broker físico y permisos productivos no ensayados |
+| CA8 | Aislamiento y cierres verificados en las cuatro fases | Contenedores/red/temporales retirados, volúmenes conservados e intentos incompletos preservados; cancelación global por señal sin ensayo |
 
 - [x] Visto bueno inicial de Artina recibido el 2026-12-19.
 - [x] #280 terminada, verificada y commit confirmado: 21cc3ab.
-- [ ] #281 terminada, verificada y commit confirmado por Artina.
-- [ ] #282 terminada, resultados reales revisados y commit confirmado por Artina.
-- [ ] #283 terminada, restauración/documentación verificadas y commit confirmado por Artina.
-- [ ] Revisión final de todos los criterios, limitaciones, diff y referencias actuales de GitHub.
-- [ ] Comandos de push y título/descripción detallada de PR entregados sin ejecutarlos.
+- [x] #281 terminada, verificada y commit confirmado: 62c9167.
+- [x] #282 terminada, resultados reales revisados y commit confirmado: d755e2b.
+- [x] #283 terminada, restauración/documentación verificadas; comando de commit entregado.
+- [ ] Commit de #283 confirmado por Artina.
+- [x] Revisión final de todos los criterios, limitaciones, diff y referencias de GitHub consultadas.
+- [x] Comandos de push y título/descripción detallada de PR entregados sin ejecutarlos.
 
 ### Avance #280 — 2026-12-19
 
@@ -231,3 +232,43 @@ Avisos: k6 legacy deprecado pero fijado; espera Node negativa de aproximadamente
 Checks de esta subissue: suite backend completa de 727 pruebas/51 suites, ampliación posterior focalizada de 15 casos correcta, build/lint correctos con dos avisos previos; sintaxis, enlaces/UTF-8 y diff revisados. No se modifican dependencias ni producción. CA5 y aislamiento/cierre de CA8 de #282 verificados dentro de estos límites; colector común y #283 siguen pendientes.
 
 Entrega para commit: `test: medir carga y retraso del flujo de auditoría (#282)`. Sin commits, push ni cambios en GitHub ejecutados. Esperar confirmación del commit de Artina antes de comenzar #283.
+
+### Inicio #283 - 2026-12-30
+
+Commit d755e2b de #282 y árbol limpio confirmados; Artina autoriza retomar la última subissue. Reconsulta de #279/#283: abiertas, sin comentarios; #283 pide activación, cobertura, reenvío, copias, restauración, desactivación y actualización de arquitectura/despliegue/ADR. Instrucciones y contratos de alta/estado/prioridad/detalle revisados. APIs de pg_dump/pg_restore de PostgreSQL 16 y backup de RabbitMQ contrastadas con documentación oficial; Context7 no está disponible. Se conserva la base de rama existente, sin merge/rebase/push ni cambios en GitHub.
+
+Preparados docs/auditoria/operacion.md y verify:auditoria-operacion. Reutiliza el entorno integrado con opciones solo de prueba: arranque con publicador/consumidor desactivados, parada de backend y restauración previa a migraciones desde copias de otra instancia aislada detenida. Destinos y rutas se generan internamente; no acepta parámetros para apuntar a bases o archivos habituales. Los valores por defecto de los verificadores anteriores se conservan. Se comprueba base nueva antes de restore, sin --create/--clean, sin borrar datos ni volúmenes.
+
+Escenario preparado: origen con dos eventos consumidos y un tercero confirmado mientras el publicador está apagado; cierre de aplicaciones y colas vacías. Copias binarias custom de ambas bases por archivo de contenedor y compose cp, sin redirección de texto en PowerShell. Destino nuevo: restore completo, migrate deploy sin pendientes, comparación de negocio/ubicación/outbox/historial/receivedAt/esquema, pruebas de unicidad/check/solo adición, login y consultas reales. Reanudar publicador/consumidor recupera el pendiente; reentrega conserva fila/receivedAt e indicadores; desactivación/reactivación conserva datos. El broker de destino es nuevo: no acredita restauración física de mensajes ni roles/ACL SQL de producción. Cierre separado y verificado de ambos proyectos; seis volúmenes conservados. Ejecución real todavía pendiente.
+
+Actualizados README de ambos componentes, arquitectura, despliegue y ADR 0011: consultas/dashboard implementados, métricas y carga con resultados locales reales; guía operativa enlazada. El ADR permanece propuesto para revisión formal/cliente; cobertura global, colector común y retención definitiva no se presentan como resueltos. Los protocolos documentados de copia física de broker y restauración real de permisos no se atribuyen al ensayo SQL.
+
+Comprobaciones independientes: build y lint backend correctos (los mismos dos avisos previos), 728 pruebas/51 suites correctas. Sintaxis Node, UTF-8/enlaces locales y git diff --check correctos. No cambia producción ni dependencias; audit-service solo cambia documentación, sin repetir sus suites ni la carga #282. Intento del verificador bloqueado en docker info por Access is denied a dockerDesktopLinuxEngine; ambos cierres confirman que no se crearon recursos Docker. Solicitado a Artina `npm run verify:auditoria-operacion` desde backend, con salida completa hasta cierre de origen/destino. CA6 y la comprobación final de #279 quedan pendientes de esta evidencia; no se propone aún el commit como listo.
+
+Primer recorrido de Artina, leído completo del adjunto Texto pegado(7).txt y contrastado con el JSON local: origen urbanpulse-integrada-b228c1aaa49b/base integrada_61641c8bd0684987af367d1729800353; destino urbanpulse-integrada-fd8dae4894a5/base integrada_dbcdb21f677d482789d5521206651822. Build/migraciones/reaplicación y preparación del punto coordinado correctos. Copias de principal (71.605 bytes) y auditoría (9.211 bytes) creadas y sus hashes registrados. El restore principal aborta en CREATE SCHEMA tiger porque PostGIS ya inicializó ese esquema en su base de arranque. No acredita restauración ni los casos posteriores. Cierre de ambos proyectos correcto, temporales propios retirados y seis volúmenes conservados; informe original mantiene INCOMPLETO.
+
+Se corrige únicamente el destino del ensayo: Compose conserva una base de inicialización separada con sufijo _inicial; createdb crea las dos bases de restauración desde template0 antes de abrirlas desde host. Los nombres efectivos y las URLs mantienen el identificador único del proyecto; no hay DROP, --clean ni desactivación de restricciones. Protocolo/API contrastados con PostgreSQL 16 createdb/SQL dump y guía operativa actualizada. Sintaxis/diff correctos y chequeo local sin SQL/Docker confirma que la variable de Compose usa la base de arranque cuando corresponde y conserva el valor predeterminado en los demás verificadores. Repetición real pendiente; no se atribuye éxito al arreglo estático.
+
+Segundo recorrido de Artina, leído completo del adjunto Texto pegado(8).txt y contrastado con JSON: origen urbanpulse-integrada-962aaf916b93/base integrada_cc5ceda502b04d019aa5d6d83c6a66ec; destino urbanpulse-integrada-bcd3cd865318/base integrada_14d820cea0c243b7b7aee4db113147cb. Las dos restauraciones SQL desde template0 terminan sin error y migrate deploy del destino indica sin pendientes en ambas bases. Falla después la comparación exacta de la instantánea, antes de restricciones/consultas/recuperación: el mensaje inicial no identifica el apartado discrepante. Todavía no acredita equivalencia de datos/esquema ni los casos posteriores. Cierre de ambos proyectos correcto, temporales propios retirados y seis volúmenes conservados; informe mantiene INCOMPLETO.
+
+Se amplía solo diagnóstico, manteniendo la misma aserción exacta: registra rutas de campos distintos sin valores y, si difiere, las definiciones estáticas de restricciones/índices/triggers. No guarda cuerpos, motivos o secretos. Comprobación local con objeto/fecha discrepantes confirma detección sin valores privados; sintaxis/diff correctos. No se relaja ni normaliza el esquema sin conocer la discrepancia. Repetición solicitada para identificar la causa; CA6 continúa pendiente.
+
+Tercer recorrido de Artina, leído completo de Texto pegado(9).txt y contrastado con JSON: origen urbanpulse-integrada-9a55887db768/base integrada_f30d17b2b8314c14867d3561de07849e; destino urbanpulse-integrada-6f984b1ad9fb/base integrada_c0f1aadf31d84aa48f3c0536ad892559. Restauraciones y migraciones sin pendientes correctas; única diferencia diagnosticada en restricciones[0].definicion, audit_events_actor_check. Negocio, ubicación, outbox, eventos/UUID/versiones/receivedAt, índices, triggers y demás restricciones coinciden. El origen convierte ARRAY de varchar a text[] y el destino convierte cada elemento varchar a text: misma lista cerrada de siete roles y demás condiciones idénticas. No acredita todavía los casos posteriores. Cierre de ambos proyectos correcto, seis volúmenes conservados; informe original mantiene INCOMPLETO.
+
+Tras contrastar pg_get_constraintdef y subtransacciones PL/pgSQL con PostgreSQL 16, se añade normalizador limitado a esas dos representaciones exactas del array del CHECK de actor. No es un parser SQL general ni elimina casts/condiciones o roles distintos. Ocho nuevas pruebas unitarias correctas y lint focalizado correcto: equivalencia, roles añadidos/quitados/cambiados, otra columna/tipo/operador, restricciones ajenas e inmutabilidad. Comprobación adicional con el DDL completo del informe real confirma equivalencia de ese único cast sin cambiar las demás condiciones. Se añade matriz de 16 casos de aceptación/rechazo SQL de actores en origen y destino, con inserciones revertidas por subtransacción; no concede permisos HTTP ni relaja el consumidor. Fuente del normalizador incluida en hashes del nuevo informe. Sintaxis/diff correctos; ejecución real de la matriz y del resto del recorrido pendientes. No se modifican producción ni las migraciones, y los informes anteriores no se reescriben.
+
+### Cierre técnico de #283 y revisión de #279 - 2026-12-30
+
+Cuarto recorrido de Artina, leído completo de Texto pegado(10).txt y contrastado con JSON: origen urbanpulse-integrada-5c5fb24257da/base integrada_5cc4a1fcdd104498b09483181047fe26; destino urbanpulse-integrada-c9d4939f6542/base integrada_60ff42210df542b291eb66f921d3803c. Dictamen COMPLETADO, sin error; hashes de las tres fuentes coinciden con los archivos ejecutados. Desde este resultado solo se actualiza documentación; no se repiten integración, carga ni suites costosas sin nuevos cambios de código.
+
+Copias de principal 71.592 bytes y auditoría 9.211 bytes, restauradas en bases nuevas desde template0, sin borrar origen ni desactivar restricciones. Migraciones de destino sin pendientes. Datos de negocio/ubicación/outbox y dos eventos previos conservados exactamente, incluyendo versiones/UUID/receivedAt. Catálogo, índices y triggers coinciden, reconociendo solo la conversión equivalente observada del array de roles. Matrices SQL de 16 casos correctas en origen y destino; unicidad de evento/versiones, schemaVersion y bloqueo UPDATE/DELETE/TRUNCATE comprobados. Consultas por JWT real, detalle, cursor e indicadores correctos.
+
+Un pendiente recuperado automáticamente por publicador/consumidor reales del destino, sin reconstruir eventos: tres originales íntegros. Duplicado conciliado sin cambiar fila/receivedAt ni indicadores; desactivación/reactivación conserva datos. Ambos cierres confirman aplicaciones/pools/transporte cerrados, contenedores/red retirados, temporales propios eliminados y seis volúmenes conservados. Informes anteriores se mantienen INCOMPLETO con sus causas y cierres; el cuarto es la evidencia completa.
+
+Revisión final por criterio: CA1 logs seguros y CA2 métricas/scrape local verificados en #280, con colector común pendiente explícito; CA3-CA4 flujo/permisos/fallos verificados en #281; CA5 perfil y recursos locales cumplidos en #282 (600/600 antes de 5 s, p95 por ruta 18–34 ms); CA6 restauración SQL/pendiente/duplicado/desactivación comprobada y copias físicas del broker documentadas sin atribuirles ensayo; CA7 guías/ADR/README reflejan implementación y límites reales; CA8 aislamiento y cierre comprobados en las cuatro fases. Cancelación global por señal, broker físico, roles/ACL SQL de producción, AWS/Observe/cloud no se presentan como verificados. No se inventa cobertura global, retención acordada ni aceptación del cliente.
+
+Checks independientes de #283: build/lint backend y 728 pruebas/51 suites correctos; ocho nuevas unitarias focalizadas y lint focalizado correctos. Tipos globales backend mantienen los dos problemas previos registrados en #280. Audit-service no cambia código desde sus 277 pruebas verificadas. Revisión final de enlaces/UTF-8, informes sin secretos y git diff --check; sin cambios de dependencias, contratos ni producción en #283. No se repiten las suites históricas solo por documentos.
+
+Reconsulta final de #280/#281/#282 y comentarios el 2026-12-30: mismo alcance, abiertas y sin comentarios nuevos; #279/#283 ya consultadas en este cierre. Nueva ejecución de tipos globales confirma exactamente TS2352 de geocodificación y TS7016 de perf previamente registrados, sin errores nuevos de la restauración. Se aclara en README que apagar el consumidor no apaga el muestreo AMQP independiente de métricas.
+
+Entrega para último commit: `docs: documentar y verificar la operación de auditoría (#283)`. Instrucciones de push y PR hacia dev entregadas con cierres #279–#283, sin ejecutar commit, push, publicación, cierre ni merge. Pendiente únicamente la acción manual de commit/push/PR de Artina y los límites externos declarados.

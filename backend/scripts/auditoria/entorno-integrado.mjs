@@ -102,7 +102,7 @@ export class EntornoIntegrado {
         cwd,
         env: {
           ...process.env,
-          AUDIT_CHECK_DATABASE: this.base,
+          AUDIT_CHECK_DATABASE: this.baseInfra ?? this.base,
           DOTENV_CONFIG_PATH: this.archivoEnv ?? '',
           DOTENV_CONFIG_QUIET: 'true',
           ...entorno,
@@ -153,8 +153,11 @@ export class EntornoIntegrado {
     throw new Error('PLAZO_AGOTADO: ' + descripcion);
   }
 
-  async preparar() {
+  async preparar({ copiasDe, publicar = true, consumir = true } = {}) {
     assert.match(this.base, /^integrada_[0-9a-f]{32}$/);
+    // PostGIS inicializa tiger en su base de arranque. El restore usa otra base,
+    // creada desde template0, conservando intacta esa inicialización.
+    if (copiasDe) this.baseInfra = this.base + '_inicial';
     await this.ejecutar('docker', ['info', '--format', '{{.ServerVersion}}'], {
       capturar: true,
     });
@@ -190,6 +193,23 @@ export class EntornoIntegrado {
       throw error;
     }
     this.arrancado = true;
+    if (copiasDe) {
+      for (const [servicio, usuario] of [
+        ['postgres', 'principal_integrada'],
+        ['audit-db', 'audit_integrada'],
+      ])
+        await this.compose([
+          'exec',
+          '-T',
+          servicio,
+          'createdb',
+          '--username',
+          usuario,
+          '--maintenance-db=postgres',
+          '--template=template0',
+          this.base,
+        ]);
+    }
     const puerto = async (servicio, interno) => {
       const salida = await this.compose(['port', servicio, String(interno)], {
         capturar: true,
@@ -222,6 +242,65 @@ export class EntornoIntegrado {
         'SQL TCP real desde host',
         60000,
       );
+    if (copiasDe) {
+      assert.ok(copiasDe instanceof EntornoIntegrado);
+      assert.notEqual(copiasDe.proyecto, this.proyecto);
+      assert.notEqual(copiasDe.base, this.base);
+      assert.equal(
+        copiasDe.aplicaciones.size,
+        0,
+        'Origen detenido antes de restaurar',
+      );
+      assert.equal(dirname(resolve(copiasDe.temporal)), resolve(tmpdir()));
+      assert.ok(
+        resolve(copiasDe.temporal)
+          .split(/[\\/]/)
+          .at(-1)
+          .startsWith('urbanpulse-integrada-'),
+      );
+      for (const [servicio, nombre, usuario] of [
+        ['postgres', 'principal', 'principal_integrada'],
+        ['audit-db', 'auditoria', 'audit_integrada'],
+      ]) {
+        const vacia = await this.sql(
+          servicio,
+          `SELECT to_regclass('public.${nombre === 'principal' ? 'audit_outbox' : 'audit_events'}') IS NULL;`,
+        );
+        assert.match(
+          vacia,
+          /\bt\b/,
+          'Restaurar solo en base nueva sin tablas de auditoría',
+        );
+        await this.compose([
+          'cp',
+          join(copiasDe.temporal, nombre + '.dump'),
+          servicio + ':/tmp/urbanpulse-restaurar.dump',
+        ]);
+        await this.compose([
+          'exec',
+          '-T',
+          servicio,
+          'pg_restore',
+          '--username',
+          usuario,
+          '--dbname',
+          this.base,
+          '--no-owner',
+          '--no-privileges',
+          '--exit-on-error',
+          '--single-transaction',
+          '/tmp/urbanpulse-restaurar.dump',
+        ]);
+        await this.compose([
+          'exec',
+          '-T',
+          servicio,
+          'rm',
+          '--',
+          '/tmp/urbanpulse-restaurar.dump',
+        ]);
+      }
+    }
     for (const [carpeta, url, nombre] of [
       [carpetaBackend, this.urlPrincipal, 'backend'],
       [carpetaAudit, this.urlPersistencia, 'audit'],
@@ -281,8 +360,8 @@ export class EntornoIntegrado {
       await import('../../../audit-service/dist/consumo/configuracion/metadatos.js')
     ).huella;
     this.persistencia = new this.PrismaAudit(this.urlPersistencia);
-    await this.iniciarAudit(true);
-    await this.iniciarBackend();
+    await this.iniciarAudit(consumir);
+    await this.iniciarBackend({ publicar });
     await this.hasta(
       async () => (await this.inspeccionar('events')).length === 0,
       'AMQP real y topología listos',
@@ -293,13 +372,13 @@ export class EntornoIntegrado {
     );
   }
 
-  async iniciarAudit(consumir) {
+  async iniciarAudit(consumir, consultar = true) {
     const app = await this.fabricaAudit.create(
       this.ClaseAudit.configurar(
         this.urlPersistencia,
         { habilitado: consumir, url: this.urlRabbit },
         {
-          habilitado: true,
+          habilitado: consultar,
           token: this.secretos.interno,
           claveCursor: Buffer.from(this.secretos.cursor, 'base64url'),
         },
@@ -332,7 +411,15 @@ export class EntornoIntegrado {
     }
   }
 
-  async iniciarBackend() {
+  async pararBackend() {
+    if (this.appBackend) {
+      await this.appBackend.close();
+      this.aplicaciones.delete(this.appBackend);
+      this.appBackend = undefined;
+    }
+  }
+
+  async iniciarBackend({ publicar = true, consultar = true } = {}) {
     const config = {
       DATABASE_URL: this.urlPrincipal,
       JWT_SECRET: this.secretos.jwt,
@@ -341,11 +428,11 @@ export class EntornoIntegrado {
       NODE_ENV: 'test',
       DEV_MODE: 'false',
       CONTEXT_SERVICE_ENABLED: 'false',
-      AUDIT_QUERY_ENABLED: 'true',
+      AUDIT_QUERY_ENABLED: String(consultar),
       AUDIT_INTERNAL_TOKEN: this.secretos.interno,
       AUDIT_SERVICE_URL: this.urlAudit,
       AUDIT_INTERNAL_ALLOW_HTTP: 'true',
-      AUDIT_PUBLISHER_ENABLED: 'true',
+      AUDIT_PUBLISHER_ENABLED: String(publicar),
       AUDIT_RABBITMQ_URL: this.urlRabbit,
     };
     class IntegradaModule {}

@@ -1,0 +1,33 @@
+{
+  "fecha": "2026-12-30T17:28:30.726Z",
+  "origen": "urbanpulse-integrada-b228c1aaa49b",
+  "destino": "urbanpulse-integrada-fd8dae4894a5",
+  "restauracionSql": false,
+  "restricciones": false,
+  "consultas": false,
+  "recuperacionPendiente": false,
+  "duplicado": false,
+  "desactivacion": false,
+  "copiaFisicaBroker": "NO_ENSAYADA",
+  "cierreOrigen": true,
+  "cierreDestino": true,
+  "dictamen": "INCOMPLETO",
+  "revision": "d755e2b044060ec6a3b5d5acf3f6e01d84e5b9b7",
+  "fuentes": {
+    "scripts/verificar-auditoria-operacion.mjs": "63bd314c072a0d5a99393f01ebc5e75cdfc507bb3b0dc7b602267e7847520083",
+    "scripts/auditoria/entorno-integrado.mjs": "c27f324cd039be5669f9c13cadf4d8532457a3b095e1070958af51b3f6433fd5"
+  },
+  "copias": [
+    {
+      "nombre": "principal",
+      "bytes": 71605,
+      "sha256": "a3d8a0971c957aa722dbbdd476d54ef2d915ab1d7f864185d3bbe4e4150829a0"
+    },
+    {
+      "nombre": "auditoria",
+      "bytes": 9211,
+      "sha256": "50182a4adcebc6c5ad9f56e78f54fadfa337d953a5879008b86462aeaa7cae6a"
+    }
+  ],
+  "error": "COMANDO_INCOMPLETO"
+}

@@ -37,7 +37,8 @@
     "verify:consultas-auditoria": "npm run build && node scripts/verificar-consultas-auditoria.mjs",
     "verify:observabilidad": "npm run build && node scripts/verificar-observabilidad.mjs",
     "verify:auditoria": "npm run build && node scripts/verificar-auditoria.mjs",
-    "verify:auditoria-carga": "npm run build && node scripts/verificar-auditoria-carga.mjs"
+    "verify:auditoria-carga": "npm run build && node scripts/verificar-auditoria-carga.mjs",
+    "verify:auditoria-operacion": "npm run build && node scripts/verificar-auditoria-operacion.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1169.0",

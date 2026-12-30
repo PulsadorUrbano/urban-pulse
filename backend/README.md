@@ -200,3 +200,7 @@ Desde esta carpeta, `npm run verify:auditoria` comprueba operaciones HTTP/JWT �
 ## Mediciones locales de auditoría (#282)
 
 Desde esta carpeta, `npm run verify:auditoria-carga -- --humo` comprueba el lanzador; `npm run verify:auditoria-carga` ejecuta la carga completa. Usa k6 en Docker y recursos aislados, conserva volúmenes y guarda evidencias bajo `docs/auditoria/resultados-carga/`. Perfil, recursos, límites y criterios de dictamen en la [guía de carga](../docs/auditoria/carga.md). Preparar el script o superar el humo no acredita los objetivos de 5 s/500 ms.
+
+## Operación de auditoría (#283)
+
+Activación, cobertura, diagnóstico, copias/restauración y desactivación en la [guía de operación](../docs/auditoria/operacion.md). Desde esta carpeta, `npm run verify:auditoria-operacion` ensaya dos bases restauradas en un proyecto nuevo, consultas, pendiente, duplicado y desactivación/reactivación; requiere Docker y conserva los volúmenes de ambos proyectos. No restaura físicamente mensajes RabbitMQ ni configura permisos SQL de producción. El productor transaccional permanece activo aunque se desactive el publicador.
