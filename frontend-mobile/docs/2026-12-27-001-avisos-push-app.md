@@ -8,4 +8,4 @@ Rama: `feature/326-push-app-movil` (desde `dev`). Issue [#326](https://github.co
 - [x] Proyecto de Expo, Firebase y configuración de la compilación.
 - [x] Compilar la app en Expo.
 - [x] Aviso real recibido y abierto en un móvil Android.
-- [ ] Comprobar en el móvil el cierre de sesión.
+- [x] Comprobar en el móvil el cierre de sesión.

@@ -5,7 +5,7 @@
 - Modelo de IA: Claude Opus 5.6 (`claude-opus-5-6`).
 - Especificación: [Contrato y criterios](./spec.md).
 - Rama: `feature/326-push-app-movil`, creada desde `dev` en `0c5ead17`.
-- Estado: código y compilación terminados; aviso probado en un Android; falta comprobar el cierre de sesión.
+- Estado: código y compilación terminados; aviso y cierre de sesión probados en un Android.
 
 ## Tareas
 
@@ -20,7 +20,7 @@
 - [x] Preparar la compilación de desarrollo (`expo-dev-client`, `eas.json` y `google-services.json`).
 - [x] Compilar la app en Expo.
 - [x] Probar en un móvil Android el registro, un aviso real y el toque.
-- [ ] Probar en un móvil Android que cerrar sesión elimina el registro.
+- [x] Probar en un móvil Android que cerrar sesión elimina el registro.
 
 ## Comprobaciones
 
@@ -37,7 +37,7 @@ La compilación de desarrollo en Expo terminó correctamente el 2026-12-27.
 
 El 2026-12-28 se envió un aviso real a un móvil Android con el servicio push de Expo. Firebase lo aceptó, llegó al móvil y, al tocarlo, se abrió la incidencia.
 
-Pendiente: comprobar en el móvil que cerrar sesión elimina el registro. Está cubierto por pruebas unitarias.
+En el mismo móvil se comprobó después que cerrar sesión elimina el registro de la tabla `push_devices`.
 
 ## Decisiones
 
