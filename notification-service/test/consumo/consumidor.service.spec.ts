@@ -36,6 +36,9 @@ class CanalFalso extends EventEmitter {
   bindQueue = vi.fn(async (..._argumentos: unknown[]) => undefined);
   prefetch = vi.fn(async () => undefined);
   ack = vi.fn();
+  close = vi.fn(async () => {
+    this.emit('close');
+  });
   consume = vi.fn(async (_cola: string, entregar: Entregar) => {
     this.entregar = entregar;
   });
@@ -108,6 +111,11 @@ describe('Consumidor de eventos', () => {
     ]);
     expect(canal.assertQueue).toHaveBeenCalledWith(REINTENTOS, {
       durable: true,
+      arguments: {
+        'x-queue-type': 'quorum',
+        'x-dead-letter-strategy': 'at-least-once',
+        'x-overflow': 'reject-publish',
+      },
       messageTtl: 60_000,
       deadLetterExchange: '',
       deadLetterRoutingKey: EVENTOS,
@@ -233,7 +241,8 @@ describe('Consumidor de eventos', () => {
     terminar();
     await cierre;
     expect(canal.ack).toHaveBeenCalledOnce();
-    expect(conexion.close).toHaveBeenCalled();
+    expect(canal.ack).toHaveBeenCalledBefore(canal.close);
+    expect(canal.close).toHaveBeenCalledBefore(conexion.close);
     await avanzar(120_000);
     expect(conectar).toHaveBeenCalledOnce();
   });

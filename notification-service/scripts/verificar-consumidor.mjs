@@ -16,6 +16,7 @@ const [EVENTOS, REINTENTOS, FALLIDOS] = ['events', 'retry', 'failed'].map(
 );
 const AUDITORIA = 'urbanpulse.audit.events';
 const ESPERA_REINTENTO_MS = 300;
+const REPETIR_TRASLADO = '-rabbit dead_letter_worker_publisher_confirm_timeout 2000';
 
 async function hasta(descripcion, condicion, limiteMs = 30_000) {
   const limite = Date.now() + limiteMs;
@@ -39,6 +40,8 @@ try {
   await docker(
     ...['run', '--detach', '--rm', '--name', contenedor, '--publish', '127.0.0.1::5672'],
     ...['--env', 'RABBITMQ_DEFAULT_USER=prueba', '--env', 'RABBITMQ_DEFAULT_PASS=prueba'],
+    // Acorta los 3 minutos que RabbitMQ espera antes de repetir un traslado sin confirmar.
+    ...['--env', `RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=${REPETIR_TRASLADO}`],
     ...['--env', 'RABBITMQ_DEFAULT_VHOST=audit', 'rabbitmq:4-management-alpine'],
   );
   const puerto = (await docker('port', contenedor, '5672')).split(':').pop();
@@ -47,14 +50,20 @@ try {
   // El consumidor arranca antes que RabbitMQ: también se comprueba la primera reconexión.
   const procesados = [];
   let fallar = () => false;
+  let alProcesar = () => undefined;
   const procesador = {
     async procesar({ eventId }) {
       procesados.push(eventId);
+      await esperar(0);
+      alProcesar(eventId);
       if (fallar(eventId)) throw new Error('Fallo temporal');
     },
   };
-  consumidor = new ConsumidorService(procesador, { habilitado: true, url }, ESPERA_REINTENTO_MS);
-  consumidor.onApplicationBootstrap();
+  const iniciarConsumidor = () => {
+    consumidor = new ConsumidorService(procesador, { habilitado: true, url }, ESPERA_REINTENTO_MS);
+    consumidor.onApplicationBootstrap();
+  };
+  iniciarConsumidor();
 
   let canal;
   const abrir = async () => {
@@ -123,7 +132,44 @@ try {
   await publicar(posterior);
   await hasta('procesa eventos tras reconectar', async () => veces(posterior.eventId) === 1);
 
-  await consumidor.onModuleDestroy();
+  // Sin la cola de eventos al vencer la espera, el reintento debe conservarse.
+  const retenido = evento();
+  fallar = (id) => id === retenido.eventId;
+  // Se detiene mientras procesa: el evento pasa a reintentos y no vuelve a consumirse.
+  let parada;
+  alProcesar = (id) => {
+    if (id === retenido.eventId) parada ??= consumidor.onModuleDestroy();
+  };
+  await publicar(retenido);
+  await hasta('el evento pasa a reintentos', async () => parada !== undefined);
+  await parada;
+  const { messageCount } = await canal.deleteQueue(EVENTOS);
+  assert.equal(messageCount, 0, 'el evento sigue en reintentos al eliminar la cola');
+  assert.equal(veces(retenido.eventId), 1);
+  await esperar(ESPERA_REINTENTO_MS * 5);
+  // Se restaura sin consumidor para comparar el mensaje recuperado.
+  await canal.assertQueue(EVENTOS, { durable: true });
+  await canal.bindQueue(EVENTOS, 'urbanpulse.audit', 'incident.event');
+  await hasta('el reintento vuelve al restaurar la cola', async () => (await contar(EVENTOS)) === 1);
+  const recuperado = await canal.get(EVENTOS);
+  assert.deepEqual(JSON.parse(recuperado.content.toString()), retenido);
+  assert.equal(recuperado.properties.messageId, retenido.eventId);
+  assert.equal(recuperado.properties.headers['x-notifications-intento'], 1);
+  canal.nack(recuperado);
+  fallar = () => false;
+  iniciarConsumidor();
+  await hasta('procesa el reintento recuperado', async () => veces(retenido.eventId) === 2);
+
+  // La parada espera al evento en curso y a que RabbitMQ aplique su confirmación.
+  const enCurso = evento();
+  parada = undefined;
+  alProcesar = (id) => {
+    if (id === enCurso.eventId) parada ??= consumidor.onModuleDestroy();
+  };
+  await publicar(enCurso);
+  await hasta('se detiene con un evento en curso', async () => parada !== undefined);
+  await parada;
+  assert.equal(await contar(EVENTOS), 0, 'el evento procesado no se entrega de nuevo');
   const pendiente = evento();
   await publicar(pendiente);
   await hasta('con el servicio parado, el evento espera', async () => (await contar(EVENTOS)) === 1);

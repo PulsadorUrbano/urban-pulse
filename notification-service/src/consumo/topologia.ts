@@ -21,8 +21,15 @@ export async function declararTopologia(
 
   // Al vencer la espera, RabbitMQ devuelve el mensaje directamente a la cola propia.
   // Ni reintentos ni fallidos se enlazan al exchange: auditoría no debe recibirlos.
+  // Conserva cada mensaje hasta que la cola de eventos confirma que lo ha guardado:
+  // 'at-least-once' solo funciona con una cola quorum y 'reject-publish'.
   await canal.assertQueue(COLA_REINTENTOS, {
     durable: true,
+    arguments: {
+      'x-queue-type': 'quorum',
+      'x-dead-letter-strategy': 'at-least-once',
+      'x-overflow': 'reject-publish',
+    },
     messageTtl: esperaReintentoMs,
     deadLetterExchange: '',
     deadLetterRoutingKey: COLA_EVENTOS,

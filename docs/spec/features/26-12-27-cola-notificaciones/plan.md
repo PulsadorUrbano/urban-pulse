@@ -29,10 +29,11 @@ Rutas relativas a `notification-service/`, salvo las indicadas como de la raíz 
 
 - [x] Validar la configuración sin mostrar la URL.
 - [x] Declarar las colas propias. Criterio 1.
-- [x] Consumir, reintentar y apartar eventos. Criterios 2, 3 y 4.
-- [x] Reconectar y cerrar de forma ordenada. Criterio 5.
+- [x] Consumir, reintentar y apartar eventos. Criterios 2, 3 y 5.
+- [x] Reconectar y cerrar de forma ordenada. Criterio 6.
 - [x] Añadir pruebas unitarias y verificación real.
 - [x] Añadir RabbitMQ al perfil `notifications` de Compose, tras integrar #307.
+- [x] Garantizar la vuelta de reintentos a eventos, tras la revisión de la PR. Criterio 4.
 - [x] Actualizar el README del servicio y la guía de despliegue.
 
 ## Comprobaciones
@@ -46,7 +47,7 @@ Rutas relativas a `notification-service/`, salvo las indicadas como de la raíz 
 | Compose, consumidor apagado | `up --wait notification-service` | Saludable, sin iniciar RabbitMQ |
 | Compose, consumidor encendido | `up --wait notification-service rabbitmq` | Saludable y conectado a su cola |
 
-La verificación real inicia un RabbitMQ temporal en Docker y acorta la espera de reintento a 300 ms. Comprobó la copia de auditoría, la recuperación al tercer intento, el paso a fallidos tras un intento y cinco reintentos, el evento inválido, la reconexión tras reiniciar RabbitMQ y que los eventos esperan con el servicio parado. No usa el backend: publica eventos de prueba.
+La verificación real inicia un RabbitMQ temporal en Docker y acorta la espera de reintento a 300 ms. Comprobó la copia de auditoría, la recuperación al tercer intento, el paso a fallidos tras un intento y cinco reintentos, el evento inválido, la reconexión tras reiniciar RabbitMQ y que los eventos esperan con el servicio parado. También elimina la cola de eventos mientras un reintento espera y comprueba que, al restaurarla, vuelve con el mismo cuerpo e identificador; para no esperar 3 minutos, acorta a 2 segundos la repetición del traslado. Con la cola de reintentos anterior, esa prueba falla porque el evento se pierde. No usa el backend: publica eventos de prueba.
 
 Compose se probó en un proyecto separado con los valores de `.env.example`: un evento válido pasó a reintentos y uno inválido a fallidos; al detener RabbitMQ el servicio siguió saludable y, al volver, se reconectó y las colas conservaron los mensajes. Los logs no mostraron contraseñas.
 
@@ -54,5 +55,7 @@ Compose se probó en un proyecto separado con los valores de `.env.example`: un 
 
 - Hasta #312, procesar un evento falla a propósito. Confirmarlo sin guardarlo lo perdería.
 - La espera de reintento la gestiona RabbitMQ, así que un evento fallido no bloquea a los demás.
+- La vuelta de reintentos a eventos la garantiza RabbitMQ con una cola quorum y entrega al menos una vez. Un traslado propio necesitaría otro consumidor y otro temporizador.
+- Al parar, se cierra el canal antes que la conexión. Si no, RabbitMQ no aplicaba la última confirmación y volvía a entregar un evento ya procesado.
 - `notification-service` no depende de RabbitMQ en Compose: el consumidor está apagado por defecto y se reconecta solo.
 - Se valida solo lo que utilizan los avisos, sin duplicar la validación estricta de auditoría.

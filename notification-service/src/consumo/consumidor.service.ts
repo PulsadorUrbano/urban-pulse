@@ -26,6 +26,7 @@ export class ConsumidorService implements OnApplicationBootstrap, OnModuleDestro
   private readonly parada = new AbortController();
   private ciclo?: Promise<void>;
   private conexion?: ChannelModel;
+  private canal?: ConfirmChannel;
   private entregaActual?: Promise<void>;
   private fallosSeguidos = 0;
 
@@ -44,6 +45,8 @@ export class ConsumidorService implements OnApplicationBootstrap, OnModuleDestro
     this.parada.abort();
     // Deja terminar el evento en curso. Si no llega a confirmarse, RabbitMQ lo reentrega.
     await Promise.race([this.entregaActual, esperar(TIEMPO_CIERRE_MS, undefined, { ref: false })]);
+    // Cerrar antes el canal asegura que RabbitMQ aplica la última confirmación.
+    if (this.canal) await cerrar(this.canal);
     if (this.conexion) await cerrar(this.conexion);
     await this.ciclo;
   }
@@ -78,6 +81,7 @@ export class ConsumidorService implements OnApplicationBootstrap, OnModuleDestro
 
   private async consumir(conexion: ChannelModel): Promise<void> {
     const canal = await conexion.createConfirmChannel();
+    this.canal = canal;
     canal.on('error', () => undefined);
     canal.on('close', () => void cerrar(conexion));
     await declararTopologia(canal, this.esperaReintentoMs);
@@ -118,9 +122,12 @@ export class ConsumidorService implements OnApplicationBootstrap, OnModuleDestro
   }
 }
 
-async function cerrar(conexion: ChannelModel): Promise<void> {
-  // Falla si ya estaba cerrada, que es el resultado buscado.
-  await conexion.close().catch(() => undefined);
+async function cerrar(recurso: ChannelModel | ConfirmChannel): Promise<void> {
+  try {
+    await recurso.close();
+  } catch {
+    // Falla si ya estaba cerrado, que es el resultado buscado.
+  }
 }
 
 function leerIntento(mensaje: ConsumeMessage): number {
