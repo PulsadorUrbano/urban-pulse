@@ -3,13 +3,23 @@ export interface ConfiguracionConsumo {
   readonly url: string;
 }
 
+export interface ConfiguracionCorreo {
+  readonly habilitado: boolean;
+  readonly url: string;
+  readonly remitente: string;
+}
+
 export interface ConfiguracionEntorno {
   readonly puerto: number;
+  readonly correo: ConfiguracionCorreo;
   readonly databaseUrl: string;
   readonly consumo: ConfiguracionConsumo;
 }
 
 export class ErrorConfiguracion extends Error {}
+
+const DIRECCION = String.raw`[^\s<>@,;"]+@[^\s<>@,;"]+`;
+const REMITENTE = new RegExp(String.raw`^(?:${DIRECCION}|[^<>@,;"\r\n]+ <${DIRECCION}>)$`);
 
 export function validarEntorno(
   entorno: Readonly<Record<string, string | undefined>>,
@@ -27,7 +37,48 @@ export function validarEntorno(
     );
   }
 
-  return { puerto, databaseUrl, consumo: validarConsumo(entorno) };
+  return {
+    puerto,
+    databaseUrl,
+    consumo: validarConsumo(entorno),
+    correo: validarCorreo(entorno),
+  };
+}
+
+function validarCorreo(
+  entorno: Readonly<Record<string, string | undefined>>,
+): ConfiguracionCorreo {
+  const habilitado = entorno.NOTIFICATIONS_EMAIL_ENABLED || 'false';
+  if (habilitado !== 'true' && habilitado !== 'false') {
+    throw new ErrorConfiguracion('NOTIFICATIONS_EMAIL_ENABLED debe ser true o false.');
+  }
+
+  const url = entorno.NOTIFICATIONS_SMTP_URL ?? '';
+  const remitente = entorno.NOTIFICATIONS_EMAIL_FROM ?? '';
+  if (habilitado === 'true') {
+    if (!esUrlSmtp(url)) {
+      throw new ErrorConfiguracion(
+        'NOTIFICATIONS_SMTP_URL debe ser una URL smtp o smtps con host y, si hay usuario, contraseña.',
+      );
+    }
+    if (!REMITENTE.test(remitente)) {
+      throw new ErrorConfiguracion(
+        'NOTIFICATIONS_EMAIL_FROM debe ser una dirección o «Nombre <dirección>».',
+      );
+    }
+  }
+
+  return { habilitado: habilitado === 'true', url, remitente };
+}
+
+function esUrlSmtp(valor: string): boolean {
+  if (!URL.canParse(valor)) return false;
+  const url = new URL(valor);
+  return (
+    ['smtp:', 'smtps:'].includes(url.protocol) &&
+    url.hostname !== '' &&
+    (url.username === '') === (url.password === '')
+  );
 }
 
 function validarConsumo(

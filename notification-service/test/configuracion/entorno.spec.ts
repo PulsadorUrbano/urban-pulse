@@ -9,6 +9,7 @@ describe('Configuración del entorno', () => {
       puerto: 3003,
       databaseUrl,
       consumo: { habilitado: false, url: '' },
+      correo: { habilitado: false, url: '', remitente: '' },
     });
   });
 
@@ -73,5 +74,65 @@ describe('Configuración del entorno', () => {
     expect(() =>
       validarEntorno({ NOTIFICATIONS_DATABASE_URL: 'mysql://usuario:secreto@localhost/base' }),
     ).toThrow(/^(?!.*secreto)/);
+  });
+});
+
+describe('Configuración del correo', () => {
+  const entornoCorreo = {
+    NOTIFICATIONS_DATABASE_URL: databaseUrl,
+    NOTIFICATIONS_EMAIL_ENABLED: 'true',
+    NOTIFICATIONS_SMTP_URL: 'smtp://localhost:1025',
+    NOTIFICATIONS_EMAIL_FROM: 'Urban Pulse <avisos@urbanpulse.example>',
+  };
+
+  it('acepta el canal activo con servidor y remitente', () => {
+    expect(validarEntorno(entornoCorreo).correo).toEqual({
+      habilitado: true,
+      url: 'smtp://localhost:1025',
+      remitente: 'Urban Pulse <avisos@urbanpulse.example>',
+    });
+  });
+
+  it('acepta credenciales y un remitente sin nombre', () => {
+    const entorno = {
+      ...entornoCorreo,
+      NOTIFICATIONS_SMTP_URL: 'smtps://usuario:prueba@localhost:465',
+      NOTIFICATIONS_EMAIL_FROM: 'avisos@urbanpulse.example',
+    };
+    expect(validarEntorno(entorno).correo.habilitado).toBe(true);
+  });
+
+  it('no exige servidor ni remitente con el canal apagado', () => {
+    const entorno = { NOTIFICATIONS_DATABASE_URL: databaseUrl, NOTIFICATIONS_EMAIL_ENABLED: 'false' };
+    expect(validarEntorno(entorno).correo.habilitado).toBe(false);
+  });
+
+  it('rechaza un interruptor que no sea true o false', () => {
+    expect(() => validarEntorno({ ...entornoCorreo, NOTIFICATIONS_EMAIL_ENABLED: 'si' })).toThrow(
+      'NOTIFICATIONS_EMAIL_ENABLED',
+    );
+  });
+
+  it.each([undefined, '', 'localhost:1025', 'http://localhost', 'smtp://', 'smtp://usuario@localhost'])(
+    'rechaza el servidor "%s"',
+    (url) => {
+      expect(() => validarEntorno({ ...entornoCorreo, NOTIFICATIONS_SMTP_URL: url })).toThrow(
+        'NOTIFICATIONS_SMTP_URL',
+      );
+    },
+  );
+
+  it.each([undefined, '', 'Urban Pulse', 'uno@urbanpulse.example, dos@urbanpulse.example', 'A\nB <a@b.example>'])(
+    'rechaza el remitente "%s"',
+    (remitente) => {
+      expect(() => validarEntorno({ ...entornoCorreo, NOTIFICATIONS_EMAIL_FROM: remitente })).toThrow(
+        'NOTIFICATIONS_EMAIL_FROM',
+      );
+    },
+  );
+
+  it('no muestra las credenciales en el error', () => {
+    const entorno = { ...entornoCorreo, NOTIFICATIONS_SMTP_URL: 'http://usuario:secreto@localhost' };
+    expect(() => validarEntorno(entorno)).toThrow(/^(?!.*secreto)/);
   });
 });

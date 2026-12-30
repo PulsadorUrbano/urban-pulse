@@ -33,8 +33,8 @@ El módulo `src/ingestion/` centraliza la descarga, planificación y ejecución 
 
 ### Conectores externos
 
-- **Portal de Datos Abiertos del Ayuntamiento de Málaga**: 8 fuentes en formatos GeoJSON (`EPSG:4326`) y CSV (cartografía de barrios, padrón agregado por barrios, cortes de tráfico, contenedores de RSU, envases, papel/cartón, vidrio y fuentes de agua potable).
-- **AEMET OpenData**: 3 fuentes (observación convencional `6155A`, predicción horaria `29067` y avisos CAP 1.2 en archivo `.tar.gz` del área `61`). El cliente (`AemetClientService`) implementa el flujo en dos pasos con cabecera `api_key`, decodificación `ISO-8859-15`/`UTF-8`, reintentos ante `estado: 429` e ingesta histórica idempotente con purga según `WEATHER_RETENTION_DAYS`. Si `AEMET_API_KEY` no está configurada, el servicio continúa operativo y las fuentes AEMET quedan degradadas como `stale: true`.
+- **Portal de Datos Abiertos del Ayuntamiento de Málaga**: 8 fuentes en formatos GeoJSON (`EPSG:4326`) y CSV (cartografía de barrios, padrón agregado por barrios, cortes de tráfico, contenedores de RSU, envases, papel/cartón, vidrio y fuentes de agua potable). Las URLs corresponden al catálogo CKAN oficial del Ayuntamiento; si el GeoServer municipal devuelve un `ServiceExceptionReport` (como se ha observado en las capas `da_rsu`, `da_envases` y `da_papelCarton`) o una colección vacía (`da_medioAmbiente_fuentes`), el servicio rechaza la descarga defectuosa sin interrumpir el resto de fuentes y marca únicamente esas fuentes como `stale: true` (`RQ-1`).
+- **AEMET OpenData**: 3 fuentes (observación convencional `6155A`, predicción horaria `29067` y avisos CAP 1.2 en archivo `.tar.gz` o `.tar` sin comprimir del área `61`). El cliente (`AemetClientService`) implementa el flujo en dos pasos con cabecera `api_key`, decodificación híbrida `ISO-8859-15`/`UTF-8`, reintentos ante `estado: 429` e ingesta histórica idempotente con purga según `WEATHER_RETENTION_DAYS`. Si `AEMET_API_KEY` no está configurada, el servicio continúa operativo y las fuentes AEMET quedan degradadas como `stale: true`.
 
 ## Desarrollo local y comandos
 
