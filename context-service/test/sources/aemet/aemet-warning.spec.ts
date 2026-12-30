@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import type { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -16,6 +17,7 @@ import {
   AemetClientService,
   AemetWarningHandler,
   extractTarGzFiles,
+  isTarBuffer,
   parseAemetCapXmlBatch,
   parseAemetWarningBatchFromBuffer,
   parseAemetWarningsFromBuffer,
@@ -363,6 +365,29 @@ describe('AemetTarUtils, AemetWarningNormalizer y AemetWarningHandler', () => {
         recordsWritten: 2,
         dataAsOf: new Date('2026-12-06T07:30:00.000Z'),
       });
+    });
+
+    it('extrae avisos CAP de Malaga cuando AEMET entrega un archivo TAR sin comprimir', () => {
+      const tarGzBuffer = readFileSync(
+        resolve('test/fixtures/aemet/warnings-area-61.tar.gz'),
+      );
+      const plainTarBuffer = gunzipSync(tarGzBuffer);
+
+      expect(isTarBuffer(plainTarBuffer)).toBe(true);
+      expect(isTarBuffer(tarGzBuffer)).toBe(false);
+
+      const batch = parseAemetWarningBatchFromBuffer(
+        plainTarBuffer,
+        'application/x-gtar;charset=ISO-8859-15',
+      );
+      expect(batch.warnings).toHaveLength(2);
+      expect(batch.warnings.map((w) => w.areaCode)).toEqual([
+        '612903',
+        '612904',
+      ]);
+      expect(batch.latestSentAt?.toISOString()).toBe(
+        '2026-12-06T07:30:00.000Z',
+      );
     });
 
     it('marca como sustituidos los avisos referenciados por un CAP Update manteniendo el historico', async () => {

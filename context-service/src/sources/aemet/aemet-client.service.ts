@@ -67,9 +67,88 @@ export interface AemetDownloadResult {
   readonly lastModified: Date | null;
 }
 
+function getUtf8SequenceLength(buffer: Buffer, offset: number): number {
+  const b0 = buffer[offset];
+  if (b0 >= 0xc2 && b0 <= 0xdf) {
+    if (offset + 1 < buffer.length && (buffer[offset + 1] & 0xc0) === 0x80) {
+      return 2;
+    }
+    return 0;
+  }
+  if (b0 >= 0xe0 && b0 <= 0xef) {
+    if (
+      offset + 2 < buffer.length &&
+      (buffer[offset + 1] & 0xc0) === 0x80 &&
+      (buffer[offset + 2] & 0xc0) === 0x80
+    ) {
+      return 3;
+    }
+    return 0;
+  }
+  if (b0 >= 0xf0 && b0 <= 0xf4) {
+    if (
+      offset + 3 < buffer.length &&
+      (buffer[offset + 1] & 0xc0) === 0x80 &&
+      (buffer[offset + 2] & 0xc0) === 0x80 &&
+      (buffer[offset + 3] & 0xc0) === 0x80
+    ) {
+      return 4;
+    }
+    return 0;
+  }
+  return 0;
+}
+
+/**
+ * Decodifica buffers de AEMET con codificacion ISO-8859-15 o mixta (por ejemplo,
+ * cabecera `origen` en ISO-8859-15 y nombres de municipio en UTF-8 dentro del mismo JSON).
+ */
+function decodeMixedLatinUtf8(buffer: Buffer): string {
+  const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+  const latinDecoder = new TextDecoder('iso-8859-15');
+  const parts: string[] = [];
+  let asciiStart = 0;
+  let i = 0;
+
+  while (i < buffer.length) {
+    const byte = buffer[i];
+    if (byte < 0x80) {
+      i += 1;
+      continue;
+    }
+
+    if (i > asciiStart) {
+      parts.push(buffer.subarray(asciiStart, i).toString('ascii'));
+    }
+
+    const utf8Len = getUtf8SequenceLength(buffer, i);
+    if (utf8Len > 0) {
+      try {
+        parts.push(utf8Decoder.decode(buffer.subarray(i, i + utf8Len)));
+        i += utf8Len;
+        asciiStart = i;
+        continue;
+      } catch {
+        // Secuencia invalida (overlong/surrogate): recaer en ISO-8859-15
+      }
+    }
+
+    parts.push(latinDecoder.decode(buffer.subarray(i, i + 1)));
+    i += 1;
+    asciiStart = i;
+  }
+
+  if (asciiStart < buffer.length) {
+    parts.push(buffer.subarray(asciiStart).toString('ascii'));
+  }
+
+  return parts.join('');
+}
+
 /**
  * Decodifica un buffer recibido desde AEMET OpenData respetando ISO-8859-15 cuando lo indica
- * la cabecera Content-Type o cuando la decodificacion estricta UTF-8 falla.
+ * la cabecera Content-Type o cuando la decodificacion estricta UTF-8 falla, reparando secuencias
+ * UTF-8 embebidas dentro de payloads mixtos de AEMET.
  */
 export function decodeAemetBuffer(
   buffer: Buffer,
@@ -77,12 +156,12 @@ export function decodeAemetBuffer(
 ): string {
   let decoded: string;
   if (contentType !== null && LATIN_CHARSET_REGEX.test(contentType)) {
-    decoded = new TextDecoder('iso-8859-15').decode(buffer);
+    decoded = decodeMixedLatinUtf8(buffer);
   } else {
     try {
       decoded = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
     } catch {
-      decoded = new TextDecoder('iso-8859-15').decode(buffer);
+      decoded = decodeMixedLatinUtf8(buffer);
     }
   }
 
