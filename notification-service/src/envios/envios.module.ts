@@ -29,7 +29,7 @@ export class EnviosModule {
             push: PushService,
           ) =>
             new PlanificadorService(
-              new EnviosService(prisma, backend, servicioCorreo, push, canales),
+              new EnviosService(prisma, backend, servicioCorreo, push),
               new RecibosService(prisma, backend, push),
               canales,
             ),

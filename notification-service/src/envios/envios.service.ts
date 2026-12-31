@@ -30,15 +30,14 @@ export class EnviosService {
     private readonly backend: BackendService,
     private readonly correo: CorreoService,
     private readonly push: PushService,
-    private readonly canales: readonly CanalAviso[],
   ) {}
 
-  /** Envía los avisos pendientes a los que ya les toca. Un fallo no detiene los demás. */
-  async enviarPendientes(parada?: AbortSignal): Promise<void> {
+  /** Envía los avisos pendientes de un canal a los que ya les toca. Un fallo no detiene los demás. */
+  async enviarPendientes(canal: CanalAviso, parada?: AbortSignal): Promise<void> {
     const avisos = await this.prisma.aviso.findMany({
       where: {
         status: 'pendiente',
-        channel: { in: [...this.canales] },
+        channel: canal,
         nextAttemptAt: { lte: new Date() },
       },
       orderBy: { nextAttemptAt: 'asc' },
@@ -130,8 +129,14 @@ export class EnviosService {
         await this.prisma.envioPush.create({ data: { id, avisoId: aviso.id, deviceHash } });
         enviados.add(deviceHash);
       } catch (error) {
-        if (leerCodigo(error) === MOVIL_NO_REGISTRADO) await this.backend.eliminarTokenPush(token);
-        else fallo = error;
+        if (leerCodigo(error) !== MOVIL_NO_REGISTRADO) {
+          fallo = error;
+          continue;
+        }
+        // Si no se puede eliminar, se reintenta después: los demás móviles deben recibir su push.
+        await this.backend.eliminarTokenPush(token).catch((errorBackend: unknown) => {
+          fallo = errorBackend;
+        });
       }
     }
     if (fallo) throw fallo;

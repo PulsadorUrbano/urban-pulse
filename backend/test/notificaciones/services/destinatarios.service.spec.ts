@@ -22,6 +22,7 @@ describe('Destinatarios de notificaciones', () => {
   function incidencia(cambios: object = {}) {
     findUnique.mockResolvedValue({
       title: 'Farola rota',
+      status: 'resolved',
       civic: { user: ciudadano, dispositivosPush: [{ token: MOVIL }] },
       technician: { user: tecnico },
       ...cambios,
@@ -83,6 +84,21 @@ describe('Destinatarios de notificaciones', () => {
     });
     expect(recipients[0].pushTokens).toEqual(tokens);
   });
+
+  it.each([
+    ['closed', ['ciudadano']],
+    ['reopened', []],
+    ['assigned', []],
+  ])(
+    'con la incidencia ya en %s, avisa de la resolución a %j',
+    async (status, esperados) => {
+      incidencia({ status });
+      const { recipients } = await servicio.consultar('incidencia', {
+        notice: 'resolved',
+      });
+      expect(recipients.map(({ userId }) => userId)).toEqual(esperados);
+    },
+  );
 
   it('avisa de la asignación al técnico vigente', async () => {
     const { recipients } = await servicio.consultar('incidencia', {

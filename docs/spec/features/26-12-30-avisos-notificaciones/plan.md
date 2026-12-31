@@ -38,7 +38,7 @@ Rutas relativas a `notification-service/`, salvo las tres últimas filas.
 
 | Comprobación | Comando | Resultado real |
 | --- | --- | --- |
-| Unitarias | `pnpm test` | 152 correctas |
+| Unitarias | `pnpm test` | 154 correctas |
 | Compilación, tipos, lint y Prisma | `pnpm build`, `pnpm typecheck`, `pnpm lint` y `pnpm prisma:validate` | Correctos |
 | Registro, consumidor y correo | `pnpm verify:registro`, `pnpm verify:consumidor` y `pnpm verify:correo` | Correctas |
 | Recorrido completo | `pnpm verify:flujo` | Correcta |
@@ -53,4 +53,6 @@ Sin comprobar: Expo se sustituyó por un servidor local, así que falta un push 
 - Antes de enviar un aviso se anota el intento y la fecha del siguiente. Así dos instancias no lo envían a la vez y, si el servicio se detiene a mitad, se recupera solo. A cambio, puede repetirse si se detiene justo entre enviarlo y anotarlo.
 - Los envíos se buscan en la base cada 5 segundos, sin otra cola: basta para este volumen y sobrevive a los reinicios.
 - Un 404 del backend se trata como fallo, no como «sin destinatarios»: las incidencias no se borran, así que indica una dirección mal configurada.
+- Cada canal tiene su propio ciclo de envío, para que un servidor de correo que no responde no retrase los push.
+- Si la incidencia se reabre antes de enviar el aviso de resolución, el backend ya no devuelve destinatarios. Un móvil dado de baja que se detecte en ese momento se elimina en el siguiente push.
 - Se envía una petición a Expo por móvil. Es más sencillo que agruparlas y un móvil con error no afecta a los demás.

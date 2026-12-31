@@ -27,7 +27,12 @@ export class PlanificadorService implements OnApplicationBootstrap, OnModuleDest
     if (this.canales.length === 0) return;
     const { signal } = this.parada;
     this.ciclos = Promise.all([
-      this.repetir('enviar los avisos', this.pausaEnviosMs, () => this.envios.enviarPendientes(signal)),
+      // Un ciclo por canal: un servidor de correo que no responde no debe retrasar los push.
+      ...this.canales.map((canal) =>
+        this.repetir(`enviar los avisos por ${canal}`, this.pausaEnviosMs, () =>
+          this.envios.enviarPendientes(canal, signal),
+        ),
+      ),
       ...(this.canales.includes('push')
         ? [this.repetir('revisar los recibos', this.pausaRecibosMs, () => this.recibos.revisar())]
         : []),

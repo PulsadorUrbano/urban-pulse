@@ -4,7 +4,7 @@
 - Asistente de IA: Claude Code.
 - Modelo de IA que creó la especificación: Claude Opus 5.6 (`claude-opus-5-6`).
 - Rama: `feature/302-notificaciones-completas`, creada desde `feature/312-consumidor-idempotente`.
-- Última actualización: 2026-12-30.
+- Última actualización: 2026-12-31.
 - Plan: [Plan de implementación](plan.md).
 - Referencias: issues [#313](https://github.com/PulsadorUrbano/urban-pulse/issues/313), [#314](https://github.com/PulsadorUrbano/urban-pulse/issues/314), [#315](https://github.com/PulsadorUrbano/urban-pulse/issues/315), [#317](https://github.com/PulsadorUrbano/urban-pulse/issues/317) y [#318](https://github.com/PulsadorUrbano/urban-pulse/issues/318); [comunicación](../../../notificaciones/comunicacion.md) y [canales](../../../notificaciones/canales.md).
 
@@ -30,7 +30,7 @@ El resto de eventos se registra como procesado, sin avisos. Tampoco se crean avi
 | --- | --- |
 | El proveedor acepta el aviso | `sent`, con su fecha y su identificador |
 | Fallo | Se reintenta a los 1, 5, 30, 120 y 360 minutos; después, `failed` |
-| La persona ya no debe recibirlo | `failed`, sin reintentos |
+| La persona ya no debe recibirlo, por ejemplo porque la incidencia se ha reabierto | `failed`, sin reintentos |
 | Falla uno de sus móviles | Se reintenta solo ese móvil |
 | Expo ya no reconoce un móvil | Se elimina del backend |
 | El servicio se reinicia | Se retoman los avisos pendientes |

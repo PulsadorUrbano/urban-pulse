@@ -1,7 +1,7 @@
 # GET /internal/incidents/:id/recipients
 
 - Estado: implementado en #310 y ampliado con `pushTokens` en #327; lo utiliza `notification-service`.
-- Revisión: 2026-12-28.
+- Revisión: 2026-12-31.
 - Finalidad: indicar a `notification-service` el título de una incidencia y a quién avisar.
 - Acceso: solo entre servicios, con `Authorization: Bearer <NOTIFICATIONS_INTERNAL_TOKEN>`. No admite el JWT de usuario. Sin token configurado, siempre responde 401.
 
@@ -36,7 +36,7 @@ Se rechazan los parámetros desconocidos y los repetidos.
 | --- | --- |
 | `created` | Personal municipal: `admin`, `administrative`, `department`, `team` y `technician` |
 | `assigned` | El técnico indicado, si sigue asignado |
-| `resolved` | El ciudadano que creó la incidencia |
+| `resolved` | El ciudadano que creó la incidencia, si sigue en `resolved` o `closed` |
 
 Si no hay a quien avisar, `recipients` es una lista vacía. No se devuelven nombres.
 

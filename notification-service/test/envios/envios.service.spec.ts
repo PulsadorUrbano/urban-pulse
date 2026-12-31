@@ -57,7 +57,6 @@ function preparar(avisos: Aviso[], tokens: string[] = ['token-1', 'token-2']) {
     backend as unknown as BackendService,
     correo as unknown as CorreoService,
     push as unknown as PushService,
-    ['correo', 'push'],
   );
   const resultado = () => aviso.update.mock.calls.at(-1)?.[0]?.data;
   return { envios, aviso, envioPush, backend, correo, push, resultado };
@@ -71,7 +70,7 @@ describe('Envío de avisos', () => {
 
   it('envía el correo y guarda su identificador', async () => {
     const { envios, correo, resultado } = preparar([crearAviso()]);
-    await envios.enviarPendientes();
+    await envios.enviarPendientes('correo');
     expect(correo.enviar).toHaveBeenCalledExactlyOnceWith('resuelta', 'Farola rota', 'ana@ciudad.example');
     expect(resultado()).toEqual({
       status: 'enviado',
@@ -81,19 +80,19 @@ describe('Envío de avisos', () => {
     });
   });
 
-  it('solo busca avisos pendientes de los canales activos', async () => {
+  it('solo busca avisos pendientes del canal indicado', async () => {
     const { envios, aviso } = preparar([]);
-    await envios.enviarPendientes();
+    await envios.enviarPendientes('correo');
     expect(aviso.findMany.mock.calls[0]?.[0].where).toMatchObject({
       status: 'pendiente',
-      channel: { in: ['correo', 'push'] },
+      channel: 'correo',
     });
   });
 
   it('no envía un aviso que ha reservado otra instancia', async () => {
     const { envios, aviso, correo } = preparar([crearAviso()]);
     aviso.updateMany.mockResolvedValue({ count: 0 });
-    await envios.enviarPendientes();
+    await envios.enviarPendientes('correo');
     expect(correo.enviar).not.toHaveBeenCalled();
     expect(aviso.update).not.toHaveBeenCalled();
   });
@@ -103,14 +102,14 @@ describe('Envío de avisos', () => {
       crearAviso({ type: 'creada' }),
       crearAviso({ id: 'aviso-2', type: 'creada', userId: 'luis' }),
     ]);
-    await envios.enviarPendientes();
+    await envios.enviarPendientes('correo');
     expect(backend.consultarDestinatarios).toHaveBeenCalledOnce();
     expect(correo.enviar).toHaveBeenCalledTimes(2);
   });
 
   it('indica el técnico al consultar una asignación', async () => {
     const { envios, backend } = preparar([crearAviso({ type: 'asignada' })]);
-    await envios.enviarPendientes();
+    await envios.enviarPendientes('correo');
     expect(backend.consultarDestinatarios).toHaveBeenCalledWith({
       incidentId: 'incidencia-1',
       tipo: 'asignada',
@@ -122,7 +121,7 @@ describe('Envío de avisos', () => {
     const { envios, aviso, correo } = preparar([crearAviso(), crearAviso({ id: 'aviso-2' })]);
     correo.enviar.mockRejectedValueOnce(new ErrorEnvioCorreo('ECONNECTION'));
     const antes = Date.now();
-    await envios.enviarPendientes();
+    await envios.enviarPendientes('correo');
     const reserva = aviso.updateMany.mock.calls[0]?.[0].data;
     expect(reserva.attempts).toBe(1);
     expect(reserva.nextAttemptAt.getTime()).toBeGreaterThanOrEqual(antes + 60_000);
@@ -141,20 +140,20 @@ describe('Envío de avisos', () => {
   it('se da por fallido al agotar los intentos', async () => {
     const { envios, backend, resultado } = preparar([crearAviso({ attempts: MAX_INTENTOS - 1 })]);
     backend.consultarDestinatarios.mockRejectedValue(new ErrorBackend('BACKEND_HTTP_503'));
-    await envios.enviarPendientes();
+    await envios.enviarPendientes('correo');
     expect(resultado()).toEqual({ status: 'fallido', lastError: 'BACKEND_HTTP_503' });
   });
 
   it('no reintenta si la persona ya no debe recibirlo', async () => {
     const { envios, correo, resultado } = preparar([crearAviso({ userId: 'otra' })]);
-    await envios.enviarPendientes();
+    await envios.enviarPendientes('correo');
     expect(correo.enviar).not.toHaveBeenCalled();
     expect(resultado()).toEqual({ status: 'fallido', lastError: 'SIN_DESTINATARIO' });
   });
 
   it('se detiene entre avisos al cerrar el servicio', async () => {
     const { envios, correo } = preparar([crearAviso()]);
-    await envios.enviarPendientes(AbortSignal.abort());
+    await envios.enviarPendientes('correo', AbortSignal.abort());
     expect(correo.enviar).not.toHaveBeenCalled();
   });
 
@@ -163,7 +162,7 @@ describe('Envío de avisos', () => {
 
     it('envía a todos los móviles y guarda solo la huella de su token', async () => {
       const { envios, push, envioPush, resultado } = preparar([avisoPush]);
-      await envios.enviarPendientes();
+      await envios.enviarPendientes('push');
       expect(push.enviar).toHaveBeenCalledWith('token-1', {
         titulo: 'Incidencia resuelta',
         texto: 'La incidencia «Farola rota» que comunicaste se ha resuelto.',
@@ -179,13 +178,13 @@ describe('Envío de avisos', () => {
     it('si falla un móvil, reintenta solo ese', async () => {
       const { envios, push, envioPush, resultado } = preparar([avisoPush]);
       push.enviar.mockRejectedValueOnce(new ErrorEnvioPush('EXPO_HTTP_429'));
-      await envios.enviarPendientes();
+      await envios.enviarPendientes('push');
       expect(push.enviar).toHaveBeenCalledTimes(2);
       expect(resultado()).toEqual({ status: 'pendiente', lastError: 'EXPO_HTTP_429' });
 
       push.enviar.mockClear();
       envioPush.findMany.mockResolvedValue([{ deviceHash: calcularHuella('token-2') }]);
-      await envios.enviarPendientes();
+      await envios.enviarPendientes('push');
       expect(push.enviar.mock.calls.map(([token]) => token)).toEqual(['token-1']);
       expect(resultado()).toMatchObject({ status: 'enviado' });
     });
@@ -193,9 +192,18 @@ describe('Envío de avisos', () => {
     it('elimina un móvil que ya no existe y no reintenta si no queda ninguno', async () => {
       const { envios, push, backend, resultado } = preparar([avisoPush], ['token-1']);
       push.enviar.mockRejectedValue(new ErrorEnvioPush('DeviceNotRegistered'));
-      await envios.enviarPendientes();
+      await envios.enviarPendientes('push');
       expect(backend.eliminarTokenPush).toHaveBeenCalledExactlyOnceWith('token-1');
       expect(resultado()).toEqual({ status: 'fallido', lastError: 'SIN_MOVILES' });
+    });
+
+    it('si no puede eliminar un móvil, envía a los demás y reintenta', async () => {
+      const { envios, push, backend, envioPush, resultado } = preparar([avisoPush]);
+      push.enviar.mockRejectedValueOnce(new ErrorEnvioPush('DeviceNotRegistered'));
+      backend.eliminarTokenPush.mockRejectedValue(new ErrorBackend('BACKEND_HTTP_503'));
+      await envios.enviarPendientes('push');
+      expect(envioPush.create.mock.calls.map(([{ data }]) => data.id)).toEqual(['recibo-token-2']);
+      expect(resultado()).toEqual({ status: 'pendiente', lastError: 'BACKEND_HTTP_503' });
     });
   });
 });

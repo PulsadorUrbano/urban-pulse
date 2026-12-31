@@ -38,6 +38,22 @@ describe('Planificador de envíos', () => {
     expect(conPush.revisar).toHaveBeenCalled();
   });
 
+  it('un canal bloqueado no detiene al otro', async () => {
+    const { planificador, enviarPendientes } = preparar(['correo', 'push']);
+    let desbloquear!: () => void;
+    const correoBloqueado = new Promise<void>((resolver) => (desbloquear = resolver));
+    enviarPendientes.mockImplementation((canal: CanalAviso) =>
+      canal === 'correo' ? correoBloqueado : Promise.resolve(),
+    );
+    const llamadas = (canal: CanalAviso) =>
+      enviarPendientes.mock.calls.filter(([valor]) => valor === canal).length;
+    planificador.onApplicationBootstrap();
+    await vi.waitFor(() => expect(llamadas('push')).toBeGreaterThan(2));
+    expect(llamadas('correo')).toBe(1);
+    desbloquear();
+    await planificador.onModuleDestroy();
+  });
+
   it('sigue intentándolo tras un fallo, avisa una vez y se detiene al cerrar', async () => {
     const { planificador, enviarPendientes } = preparar(['correo']);
     enviarPendientes.mockRejectedValue(new Error('postgresql://secreto'));
