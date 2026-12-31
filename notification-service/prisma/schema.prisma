@@ -60,7 +60,7 @@ model Aviso {
   status        EstadoAviso     @default(pendiente)
   createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   attempts      Int             @default(0)
-  /// Un aviso pendiente no se envía antes de esta fecha.
+  /// Un aviso pendiente no se envía antes de esta fecha. Mientras se envía, es el fin de la reserva.
   nextAttemptAt DateTime        @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
   sentAt        DateTime?       @map("sent_at") @db.Timestamptz(3)
   /// Identificador del correo. Los de push están en `push_deliveries`, uno por móvil.
@@ -75,18 +75,21 @@ model Aviso {
   @@map("notifications")
 }
 
-/// Un envío aceptado por Expo para un móvil. No se guarda su token, solo una huella.
+/// Un envío aceptado por Expo para un móvil. Si se repite, se añade otro con su propio recibo.
+/// No se guarda el token, solo una huella.
 model EnvioPush {
   /// Identificador que devuelve Expo y con el que se consulta el recibo.
   id         String       @id
   avisoId    String       @map("notification_id") @db.Uuid
   deviceHash String       @map("device_hash") @db.Char(64)
+  /// Número de envío a este móvil, desde 1.
+  attempt    Int          @default(1)
   status     EstadoRecibo @default(pendiente)
   lastError  String?      @map("last_error") @db.VarChar(64)
   createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   aviso      Aviso        @relation(fields: [avisoId], references: [id], onDelete: Restrict)
 
-  @@unique([avisoId, deviceHash])
+  @@unique([avisoId, deviceHash, attempt])
   @@index([status, createdAt])
   @@map("push_deliveries")
 }

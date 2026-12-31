@@ -65,16 +65,19 @@ RabbitMQ puede entregar un evento más de una vez. `processed_events` guarda los
 
 - El título y los datos de contacto se piden al backend justo antes de enviar.
 - Un fallo se reintenta a los 1, 5, 30, 120 y 360 minutos. Tras seis intentos, el aviso queda como `failed`.
+- Un push aceptado también se repite, solo en ese móvil, si su recibo indica `MessageRateExceeded`. Cuenta como un intento más del aviso.
+- Con varias instancias, solo una envía cada aviso: lo reserva durante un minuto y renueva la reserva mientras lo envía.
 - Cada canal va por separado: si falla el push, el correo sale igualmente.
 - Al reiniciar el servicio se retoman los pendientes. Si se detiene justo entre enviar un aviso y anotarlo, ese aviso puede repetirse.
 - Si la persona ya no debe recibirlo, por ejemplo porque se ha asignado a otro técnico, no se reintenta.
 
-`notifications` guarda el estado, los intentos, las fechas y el último error de cada aviso, y el identificador del correo. `push_deliveries` guarda cada push aceptado por Expo, con una huella del móvil en vez de su token.
+`notifications` guarda el estado, los intentos, las fechas y el último error de cada aviso, y el identificador del correo. `push_deliveries` guarda cada push aceptado por Expo, con su número de envío, el resultado del recibo y una huella del móvil en vez de su token.
 
 | Código en `last_error` | Significado |
 | --- | --- |
 | `SIN_DESTINATARIO` | La persona ya no debe recibir el aviso |
 | `SIN_MOVILES` | No queda ningún móvil registrado |
+| `MessageRateExceeded` | Demasiados push seguidos a un móvil |
 | `BACKEND_...` | El backend no responde o rechaza la petición; `BACKEND_HTTP_401` indica que el token no coincide |
 | `EXPO_...` | Expo no responde o rechaza la petición |
 | Otros | Código del servidor de correo o de Expo |

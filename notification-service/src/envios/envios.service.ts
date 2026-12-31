@@ -8,12 +8,12 @@ import type { PrismaService } from '../persistencia/prisma.service.js';
 import { MOVIL_NO_REGISTRADO } from '../push/push.service.js';
 import type { PushService } from '../push/push.service.js';
 import { calcularHuella } from './huella.js';
+import { calcularSiguienteIntento, esReciboTemporal } from './reintentos.js';
+import { ErrorReservaPerdida, Reserva } from './reserva.js';
 
 const AVISOS_POR_RONDA = 50;
-const MINUTO_MS = 60_000;
-/** Espera tras cada intento. El último no tiene: si falla, el aviso queda como fallido. */
-const ESPERAS_MS = [1, 5, 30, 120, 360].map((minutos) => minutos * MINUTO_MS);
-export const MAX_INTENTOS = ESPERAS_MS.length + 1;
+/** Si el servicio cae a mitad de un envío, el aviso se retoma al pasar este tiempo. */
+const RESERVA_MS = 60_000;
 
 /** Ya no hay a quién enviar el aviso: repetirlo no sirve de nada. */
 class ErrorSinDestino extends ErrorConCodigo {
@@ -30,6 +30,7 @@ export class EnviosService {
     private readonly backend: BackendService,
     private readonly correo: CorreoService,
     private readonly push: PushService,
+    private readonly reservaMs = RESERVA_MS,
   ) {}
 
   /** Envía los avisos pendientes de un canal a los que ya les toca. Un fallo no detiene los demás. */
@@ -55,41 +56,44 @@ export class EnviosService {
     aviso: Aviso,
     consultas: Map<string, Promise<Destinatarios>>,
   ): Promise<void> {
-    const intento = aviso.attempts + 1;
-    // Reservarlo antes de enviar evita que otra instancia lo envíe a la vez y hace que,
-    // si el servicio se detiene a mitad, el aviso se recupere al pasar la espera.
-    const { count } = await this.prisma.aviso.updateMany({
-      where: { id: aviso.id, status: 'pendiente', attempts: aviso.attempts },
-      data: {
-        attempts: intento,
-        nextAttemptAt: new Date(Date.now() + (ESPERAS_MS[intento - 1] ?? ESPERAS_MS.at(-1)!)),
-      },
-    });
-    if (count === 0) return;
-
-    let providerId: string | null;
+    const reserva = await Reserva.tomar(this.prisma, aviso, this.reservaMs);
+    if (!reserva) return;
     try {
-      providerId = await this.enviar(aviso, consultas);
+      await reserva.terminar(await this.intentar(aviso, reserva, consultas));
     } catch (error) {
-      const definitivo = error instanceof ErrorSinDestino || intento >= MAX_INTENTOS;
-      const lastError = leerCodigo(error).slice(0, 64);
-      await this.prisma.aviso.update({
-        where: { id: aviso.id },
-        data: { lastError, status: definitivo ? 'fallido' : 'pendiente' },
-      });
-      this.logger.warn(
-        `Aviso ${aviso.id} por ${aviso.channel}: ${lastError}. ${definitivo ? 'No se reintentará' : 'Se reintentará'}.`,
-      );
-      return;
+      if (!(error instanceof ErrorReservaPerdida)) throw error;
+      this.logger.warn(`Aviso ${aviso.id} por ${aviso.channel}: lo ha retomado otra instancia.`);
+    } finally {
+      await reserva.soltar();
     }
-    await this.prisma.aviso.update({
-      where: { id: aviso.id },
-      data: { status: 'enviado', sentAt: new Date(), providerId, lastError: null },
-    });
+  }
+
+  /** Devuelve el resultado que hay que anotar en el aviso. */
+  private async intentar(
+    aviso: Aviso,
+    reserva: Reserva,
+    consultas: Map<string, Promise<Destinatarios>>,
+  ): Promise<Partial<Aviso>> {
+    try {
+      const providerId = await this.enviar(aviso, reserva, consultas);
+      return { status: 'enviado', sentAt: new Date(), providerId, lastError: null };
+    } catch (error) {
+      if (error instanceof ErrorReservaPerdida) throw error;
+      const siguiente =
+        error instanceof ErrorSinDestino ? null : calcularSiguienteIntento(reserva.intento);
+      const lastError = leerCodigo(error).slice(0, 64);
+      this.logger.warn(
+        `Aviso ${aviso.id} por ${aviso.channel}: ${lastError}. ${siguiente ? 'Se reintentará' : 'No se reintentará'}.`,
+      );
+      return siguiente
+        ? { status: 'pendiente', lastError, nextAttemptAt: siguiente }
+        : { status: 'fallido', lastError };
+    }
   }
 
   private async enviar(
     aviso: Aviso,
+    reserva: Reserva,
     consultas: Map<string, Promise<Destinatarios>>,
   ): Promise<string | null> {
     const { incidentId, type, userId, channel } = aviso;
@@ -106,28 +110,42 @@ export class EnviosService {
     if (!persona) throw new ErrorSinDestino('SIN_DESTINATARIO');
 
     if (channel === 'correo') return this.correo.enviar(type, title, persona.email);
-    await this.enviarPush(aviso, title, persona);
+    await this.enviarPush(aviso, reserva, title, persona);
     return null;
   }
 
-  private async enviarPush(aviso: Aviso, title: string, { pushTokens }: Destinatario): Promise<void> {
+  private async enviarPush(
+    aviso: Aviso,
+    reserva: Reserva,
+    title: string,
+    { pushTokens }: Destinatario,
+  ): Promise<void> {
     const anteriores = await this.prisma.envioPush.findMany({
       where: { avisoId: aviso.id },
-      select: { deviceHash: true },
+      orderBy: { attempt: 'asc' },
     });
-    const enviados = new Set(anteriores.map(({ deviceHash }) => deviceHash));
+    // Queda el último envío a cada móvil.
+    const ultimos = new Map(anteriores.map((envio) => [envio.deviceHash, envio]));
+    let hayEnviados = false;
     const { tema, mensaje } = prepararTexto(aviso.type, title);
     const contenido = { titulo: tema, texto: mensaje, incidentId: aviso.incidentId };
 
     let fallo: unknown;
     for (const token of pushTokens) {
       const deviceHash = calcularHuella(token);
-      // En un reintento, los móviles que ya lo recibieron se saltan.
-      if (enviados.has(deviceHash)) continue;
+      const ultimo = ultimos.get(deviceHash);
+      // En un reintento solo se repiten los móviles sin envío o con un recibo de error temporal.
+      if (ultimo && !(ultimo.status === 'fallido' && esReciboTemporal(ultimo.lastError))) {
+        hayEnviados = true;
+        continue;
+      }
+      await reserva.renovar();
       try {
         const id = await this.push.enviar(token, contenido);
-        await this.prisma.envioPush.create({ data: { id, avisoId: aviso.id, deviceHash } });
-        enviados.add(deviceHash);
+        await this.prisma.envioPush.create({
+          data: { id, avisoId: aviso.id, deviceHash, attempt: (ultimo?.attempt ?? 0) + 1 },
+        });
+        hayEnviados = true;
       } catch (error) {
         if (leerCodigo(error) !== MOVIL_NO_REGISTRADO) {
           fallo = error;
@@ -140,6 +158,6 @@ export class EnviosService {
       }
     }
     if (fallo) throw fallo;
-    if (enviados.size === 0) throw new ErrorSinDestino('SIN_MOVILES');
+    if (!hayEnviados) throw new ErrorSinDestino('SIN_MOVILES');
   }
 }

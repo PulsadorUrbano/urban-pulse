@@ -31,7 +31,9 @@ El resto de eventos se registra como procesado, sin avisos. Tampoco se crean avi
 | El proveedor acepta el aviso | `sent`, con su fecha y su identificador |
 | Fallo | Se reintenta a los 1, 5, 30, 120 y 360 minutos; después, `failed` |
 | La persona ya no debe recibirlo, por ejemplo porque la incidencia se ha reabierto | `failed`, sin reintentos |
-| Falla uno de sus móviles | Se reintenta solo ese móvil |
+| Falla uno de sus móviles, al enviar o en un recibo con `MessageRateExceeded` | Se reintenta solo ese móvil, con los mismos intentos y esperas |
+| El recibo trae otro error | Se anota en ese envío, sin reintentos |
+| Hay varias instancias del servicio | Solo una envía cada aviso, dure lo que dure |
 | Expo ya no reconoce un móvil | Se elimina del backend |
 | El servicio se reinicia | Se retoman los avisos pendientes |
 
@@ -61,3 +63,5 @@ Las dos últimas son obligatorias con algún canal activo. El consumidor no arra
 6. Cada canal se activa por separado y sus fallos no afectan al otro.
 7. Un móvil que Expo ya no reconoce se elimina del backend.
 8. Ni los logs ni la base contienen correos, tokens o títulos.
+9. Un recibo con un error temporal repite el push solo en ese móvil y hasta el límite de intentos.
+10. Dos instancias no envían a la vez el mismo aviso ni una cambia el resultado de la otra.

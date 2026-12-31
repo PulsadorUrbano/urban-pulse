@@ -5,8 +5,9 @@ import { ErrorBackend } from '../../src/backend/backend.service.js';
 import type { BackendService } from '../../src/backend/backend.service.js';
 import { ErrorEnvioCorreo } from '../../src/correo/correo.service.js';
 import type { CorreoService } from '../../src/correo/correo.service.js';
-import { EnviosService, MAX_INTENTOS } from '../../src/envios/envios.service.js';
+import { EnviosService } from '../../src/envios/envios.service.js';
 import { calcularHuella } from '../../src/envios/huella.js';
+import { MAX_INTENTOS } from '../../src/envios/reintentos.js';
 import type { Aviso } from '../../src/generated/prisma/client.js';
 import type { PrismaService } from '../../src/persistencia/prisma.service.js';
 import { ErrorEnvioPush } from '../../src/push/push.service.js';
@@ -34,7 +35,6 @@ function preparar(avisos: Aviso[], tokens: string[] = ['token-1', 'token-2']) {
   const aviso = {
     findMany: vi.fn().mockResolvedValue(avisos),
     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    update: vi.fn().mockResolvedValue({}),
   };
   const envioPush = {
     findMany: vi.fn().mockResolvedValue([]),
@@ -58,7 +58,7 @@ function preparar(avisos: Aviso[], tokens: string[] = ['token-1', 'token-2']) {
     correo as unknown as CorreoService,
     push as unknown as PushService,
   );
-  const resultado = () => aviso.update.mock.calls.at(-1)?.[0]?.data;
+  const resultado = () => aviso.updateMany.mock.calls.at(-1)?.[0]?.data;
   return { envios, aviso, envioPush, backend, correo, push, resultado };
 }
 
@@ -94,7 +94,7 @@ describe('Envío de avisos', () => {
     aviso.updateMany.mockResolvedValue({ count: 0 });
     await envios.enviarPendientes('correo');
     expect(correo.enviar).not.toHaveBeenCalled();
-    expect(aviso.update).not.toHaveBeenCalled();
+    expect(aviso.updateMany).toHaveBeenCalledOnce();
   });
 
   it('consulta una sola vez los destinatarios de un mismo aviso', async () => {
@@ -122,14 +122,15 @@ describe('Envío de avisos', () => {
     correo.enviar.mockRejectedValueOnce(new ErrorEnvioCorreo('ECONNECTION'));
     const antes = Date.now();
     await envios.enviarPendientes('correo');
-    const reserva = aviso.updateMany.mock.calls[0]?.[0].data;
-    expect(reserva.attempts).toBe(1);
-    expect(reserva.nextAttemptAt.getTime()).toBeGreaterThanOrEqual(antes + 60_000);
-    expect(aviso.update.mock.calls[0]?.[0]).toEqual({
-      where: { id: 'aviso-1' },
-      data: { status: 'pendiente', lastError: 'ECONNECTION' },
+    // Cada aviso se reserva y después se anota.
+    const [reserva, fallo, , enviado] = aviso.updateMany.mock.calls.map(([argumentos]) => argumentos);
+    expect(reserva.data.attempts).toBe(1);
+    expect(fallo).toEqual({
+      where: { id: 'aviso-1', status: 'pendiente', attempts: 1 },
+      data: { status: 'pendiente', lastError: 'ECONNECTION', nextAttemptAt: expect.any(Date) },
     });
-    expect(aviso.update.mock.calls[1]?.[0]).toMatchObject({
+    expect(fallo.data.nextAttemptAt.getTime()).toBeGreaterThanOrEqual(antes + 60_000);
+    expect(enviado).toMatchObject({
       where: { id: 'aviso-2' },
       data: { status: 'enviado' },
     });
@@ -169,8 +170,8 @@ describe('Envío de avisos', () => {
         incidentId: 'incidencia-1',
       });
       expect(envioPush.create.mock.calls.map(([{ data }]) => data)).toEqual([
-        { id: 'recibo-token-1', avisoId: 'aviso-1', deviceHash: calcularHuella('token-1') },
-        { id: 'recibo-token-2', avisoId: 'aviso-1', deviceHash: calcularHuella('token-2') },
+        { id: 'recibo-token-1', avisoId: 'aviso-1', deviceHash: calcularHuella('token-1'), attempt: 1 },
+        { id: 'recibo-token-2', avisoId: 'aviso-1', deviceHash: calcularHuella('token-2'), attempt: 1 },
       ]);
       expect(resultado()).toMatchObject({ status: 'enviado', providerId: null });
     });
@@ -180,10 +181,12 @@ describe('Envío de avisos', () => {
       push.enviar.mockRejectedValueOnce(new ErrorEnvioPush('EXPO_HTTP_429'));
       await envios.enviarPendientes('push');
       expect(push.enviar).toHaveBeenCalledTimes(2);
-      expect(resultado()).toEqual({ status: 'pendiente', lastError: 'EXPO_HTTP_429' });
+      expect(resultado()).toMatchObject({ status: 'pendiente', lastError: 'EXPO_HTTP_429' });
 
       push.enviar.mockClear();
-      envioPush.findMany.mockResolvedValue([{ deviceHash: calcularHuella('token-2') }]);
+      envioPush.findMany.mockResolvedValue([
+        { deviceHash: calcularHuella('token-2'), attempt: 1, status: 'pendiente', lastError: null },
+      ]);
       await envios.enviarPendientes('push');
       expect(push.enviar.mock.calls.map(([token]) => token)).toEqual(['token-1']);
       expect(resultado()).toMatchObject({ status: 'enviado' });
@@ -203,7 +206,7 @@ describe('Envío de avisos', () => {
       backend.eliminarTokenPush.mockRejectedValue(new ErrorBackend('BACKEND_HTTP_503'));
       await envios.enviarPendientes('push');
       expect(envioPush.create.mock.calls.map(([{ data }]) => data.id)).toEqual(['recibo-token-2']);
-      expect(resultado()).toEqual({ status: 'pendiente', lastError: 'BACKEND_HTTP_503' });
+      expect(resultado()).toMatchObject({ status: 'pendiente', lastError: 'BACKEND_HTTP_503' });
     });
   });
 });

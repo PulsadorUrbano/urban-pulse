@@ -32,25 +32,31 @@ Rutas relativas a `notification-service/`, salvo las tres últimas filas.
 - [x] Enviar push y revisar los recibos. Criterio 7.
 - [x] Probar el recorrido completo. Criterios 1 a 8.
 - [x] Documentar la activación, los fallos y la arquitectura.
+- [x] Reintentar los recibos temporales y mantener la reserva durante todo el envío, tras la revisión de la PR. Criterios 9 y 10.
 - [ ] Recibir en un móvil Android real un push enviado por el servicio.
 
 ## Comprobaciones
 
 | Comprobación | Comando | Resultado real |
 | --- | --- | --- |
-| Unitarias | `pnpm test` | 154 correctas |
+| Unitarias | `pnpm test` | 162 correctas |
 | Compilación, tipos, lint y Prisma | `pnpm build`, `pnpm typecheck`, `pnpm lint` y `pnpm prisma:validate` | Correctos |
 | Registro, consumidor y correo | `pnpm verify:registro`, `pnpm verify:consumidor` y `pnpm verify:correo` | Correctas |
 | Recorrido completo | `pnpm verify:flujo` | Correcta |
 | Compose con el backend y los canales activos | `docker compose --profile notifications up` en un proyecto aislado | Servicios en marcha, consumidor conectado y token interno aceptado |
 
-`verify:flujo` arranca el backend y notificaciones compilados y usa la API del backend para crear, asignar y resolver incidencias. Además de los tres avisos, comprobó un evento repetido, notificaciones detenido, RabbitMQ caído, el servidor de correo caído y un recibo de Expo con el móvil dado de baja. Adelanta en la base las esperas de un minuto (reintento) y de 15 minutos (recibo).
+`verify:flujo` arranca el backend y notificaciones compilados y usa la API del backend para crear, asignar y resolver incidencias. Además de los tres avisos, comprobó un evento repetido, notificaciones detenido, RabbitMQ caído, el servidor de correo caído y dos recibos de Expo: uno con un error temporal y otro con el móvil dado de baja. Adelanta en la base las esperas de un minuto (reintento) y de 15 minutos (recibo).
+
+`verify:registro` comprobó además con PostgreSQL que dos instancias no repiten un envío más largo que la reserva.
 
 Sin comprobar: Expo se sustituyó por un servidor local, así que falta un push automático en un móvil real. El envío manual a un Android ya se probó en #326. Tampoco se ha usado un proveedor SMTP real.
 
 ## Decisiones
 
-- Antes de enviar un aviso se anota el intento y la fecha del siguiente. Así dos instancias no lo envían a la vez y, si el servicio se detiene a mitad, se recupera solo. A cambio, puede repetirse si se detiene justo entre enviarlo y anotarlo.
+- Antes de enviar un aviso se reserva durante un minuto, y la reserva se renueva mientras dura el envío. Si el servicio se detiene, vence y el aviso se recupera solo. El número de intento identifica a quien lo reservó: solo esa instancia puede anotar el resultado.
+- Un aviso puede repetirse si el servicio se detiene entre enviarlo y anotarlo, o si pierde la base más de un minuto a mitad de un envío y otra instancia lo retoma.
+- De los errores de un recibo solo se reintenta `MessageRateExceeded`, el único para el que Expo lo recomienda. Los recibos de un aviso esperan a que termine su envío y se anotan juntos.
+- Cada repetición añade una fila a `push_deliveries`, con su número de envío y su recibo.
 - Los envíos se buscan en la base cada 5 segundos, sin otra cola: basta para este volumen y sobrevive a los reinicios.
 - Un 404 del backend se trata como fallo, no como «sin destinatarios»: las incidencias no se borran, así que indica una dirección mal configurada.
 - Cada canal tiene su propio ciclo de envío, para que un servidor de correo que no responde no retrase los push.

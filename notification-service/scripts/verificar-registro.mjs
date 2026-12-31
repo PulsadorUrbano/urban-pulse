@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { ProcesadorEventosService } from '../dist/consumo/procesador-eventos.service.js';
+import { EnviosService } from '../dist/envios/envios.service.js';
 import { RegistroEventosService } from '../dist/consumo/registro-eventos.service.js';
 import { PrismaService } from '../dist/persistencia/prisma.service.js';
 
@@ -93,6 +94,45 @@ try {
   assert.equal(await registro.registrar(sinAvisos, []), true);
   assert.deepEqual(await contar(sinAvisos), [1, 0]);
   console.log('Correcto: registra un evento que no genera avisos');
+
+  // Dos instancias y un envío que dura más que la reserva, aquí de 600 ms.
+  const compartido = evento();
+  await registro.registrar(compartido, [aviso('push', userId)]);
+  await prisma.aviso.updateMany({
+    where: { eventId: { not: compartido.eventId } },
+    data: { status: 'fallido' },
+  });
+  const peticiones = [];
+  const moviles = Array.from({ length: 7 }, (_, i) => `token-${i}`);
+  const servicios = {
+    backend: {
+      consultarDestinatarios: async () => ({
+        title: 'Prueba',
+        recipients: [{ userId, email: 'x', pushTokens: moviles }],
+      }),
+    },
+    push: {
+      enviar: async (token) => {
+        peticiones.push(token);
+        await esperar(300);
+        return randomUUID();
+      },
+    },
+  };
+  const [primera, segunda] = [0, 1].map(
+    () => new EnviosService(prisma, servicios.backend, {}, servicios.push, 600),
+  );
+  let terminado = false;
+  const envio = primera.enviarPendientes('push').finally(() => (terminado = true));
+  while (!terminado) {
+    await esperar(50);
+    await segunda.enviarPendientes('push');
+  }
+  await envio;
+  assert.deepEqual(peticiones, moviles);
+  const { status, attempts } = await prisma.aviso.findFirst({ where: { eventId: compartido.eventId } });
+  assert.deepEqual([status, attempts], ['enviado', 1]);
+  console.log('Correcto: dos instancias no envían a la vez el mismo aviso, aunque tarde más que la reserva');
   console.log('Verificación completada.');
 } finally {
   await prisma?.$disconnect();

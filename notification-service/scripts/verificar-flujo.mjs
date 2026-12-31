@@ -318,12 +318,29 @@ try {
   assert.equal(notificaciones.exitCode ?? notificaciones.signalCode, 'SIGTERM');
   const durantePausa = await crearIncidencia();
   await esperarHasta('evento en espera', async () => (await canal.checkQueue('urbanpulse.notifications.events')).messageCount === 1);
-  expo.recibos = { [expo.pushes[0].id]: { status: 'error', message: 'x', details: { error: 'DeviceNotRegistered' } } };
-  await sql('notificaciones-db', `UPDATE push_deliveries SET created_at = now() - interval '1 hour'`);
+  // Los recibos se revisan al arrancar: se adelanta su espera de 15 minutos.
+  const prepararRecibo = async (error) => {
+    expo.recibos = { [expo.pushes.at(-1).id]: { status: 'error', message: 'x', details: { error } } };
+    await sql('notificaciones-db', `UPDATE push_deliveries SET created_at = now() - interval '1 hour'`);
+  };
+  const entregas = () =>
+    sql('notificaciones-db', 'SELECT attempt, status, last_error FROM push_deliveries ORDER BY attempt');
+  await prepararRecibo('MessageRateExceeded');
   notificaciones = await arrancarNotificaciones();
   await esperarHasta('avisos tras reiniciar', async () => (await avisos(durantePausa)).join() === 'created|email|sent|2');
   console.log('Correcto: con notificaciones detenido, el evento espera en su cola y se envía al volver');
-  await esperarHasta('recibo revisado', async () => (await sql('notificaciones-db', 'SELECT status, last_error FROM push_deliveries')) === 'failed|DeviceNotRegistered');
+
+  await esperarHasta('reintento programado', async () => (await avisos(incidencia)).includes('resolved|push|pending|1'));
+  await sql('notificaciones-db', `UPDATE notifications SET next_attempt_at = now() WHERE status = 'pending'`);
+  await esperarHasta('push repetido', async () => (await avisos(incidencia)).includes('resolved|push|sent|1'));
+  assert.equal(expo.pushes.length, 2);
+  assert.equal(await entregas(), '1|failed|MessageRateExceeded\n2|pending|');
+  console.log('Correcto: un recibo con un error temporal repite el push y conserva los dos envíos');
+
+  await detener(notificaciones);
+  await prepararRecibo('DeviceNotRegistered');
+  notificaciones = await arrancarNotificaciones();
+  await esperarHasta('recibo revisado', async () => (await entregas()).endsWith('2|failed|DeviceNotRegistered'));
   assert.equal(await sql('backend-db', 'SELECT count(*) FROM push_devices'), '0');
   console.log('Correcto: el recibo de Expo retira del backend el móvil que ya no existe');
 

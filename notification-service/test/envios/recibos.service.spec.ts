@@ -13,7 +13,14 @@ const crearEnvio = (id: string, antiguedadMs = HORA_MS) => ({
   avisoId: 'aviso-1',
   deviceHash: calcularHuella(`token-${id}`),
   createdAt: new Date(Date.now() - antiguedadMs),
-  aviso: { incidentId: 'incidencia-1', type: 'resuelta', userId: 'ana' },
+  aviso: {
+    id: 'aviso-1',
+    incidentId: 'incidencia-1',
+    type: 'resuelta',
+    userId: 'ana',
+    status: 'enviado',
+    attempts: 1,
+  },
 });
 
 function preparar(envios: unknown[], recibos: [string, Recibo][] = []) {
@@ -21,6 +28,8 @@ function preparar(envios: unknown[], recibos: [string, Recibo][] = []) {
     findMany: vi.fn().mockResolvedValue(envios),
     update: vi.fn().mockResolvedValue({}),
   };
+  const aviso = { updateMany: vi.fn().mockResolvedValue({ count: 1 }) };
+  const $transaction = (operacion: (transaccion: unknown) => unknown) => operacion({ aviso, envioPush });
   const backend = {
     consultarDestinatarios: vi.fn().mockResolvedValue({
       title: 'Farola rota',
@@ -30,11 +39,11 @@ function preparar(envios: unknown[], recibos: [string, Recibo][] = []) {
   };
   const push = { consultarRecibos: vi.fn().mockResolvedValue(new Map(recibos)) };
   const servicio = new RecibosService(
-    { envioPush } as unknown as PrismaService,
+    { envioPush, $transaction } as unknown as PrismaService,
     backend as unknown as BackendService,
     push as unknown as PushService,
   );
-  return { servicio, envioPush, backend, push };
+  return { servicio, aviso, envioPush, backend, push };
 }
 
 describe('Recibos de Expo', () => {
@@ -87,6 +96,13 @@ describe('Recibos de Expo', () => {
       where: { id: 'b' },
       data: { status: 'aceptado' },
     });
+  });
+
+  it('no anota nada si otra instancia ya ha puesto el aviso a reintentar', async () => {
+    const { servicio, aviso, envioPush } = preparar([crearEnvio('a')], [['a', { aceptado: true }]]);
+    aviso.updateMany.mockResolvedValue({ count: 0 });
+    await servicio.revisar();
+    expect(envioPush.update).not.toHaveBeenCalled();
   });
 
   it('deja de esperar un recibo a las 24 horas', async () => {
