@@ -5,7 +5,7 @@
 - Especificación: [spec.md](spec.md).
 - Issue: [#279](https://github.com/PulsadorUrbano/urban-pulse/issues/279). PR abierta: [#331](https://github.com/PulsadorUrbano/urban-pulse/pull/331), hacia `dev`.
 - Rama creada: `feature/validacion-operacion-auditoria`, base `286ae6ad46e7acc0eaf42485da083643d2f108bd`.
-- Estado: commits #280-#283 y merge con dev confirmados en `421e074`; PR #331 abierta. Correcciones solicitadas por Sofía implementadas y verificadas localmente el 2026-12-31, pendientes de commit/push. Prueba real de Nginx pendiente; detalle al final.
+- Estado: commits #280-#283 y merge con dev confirmados en `421e074`; PR #331 abierta. Correcciones solicitadas por Sofía confirmadas en `c438764` el 2026-12-31. Prueba real de Nginx superada; detalle al final.
 - Última actualización: 2026-12-31.
 
 ## Preparación y base
@@ -298,3 +298,13 @@ Verificación de la rama base: build/lint backend correctos (los dos avisos prev
 Comprobación final de la retirada: tres campos eliminados, igualdad del resto de ambos JSON y de ambos resúmenes (normalizando solo saltos de línea de checkout). Tabla estática del proxy: siete rutas internas bloqueadas y seis rutas públicas ajenas al bloqueo; los bloques previos de proxy y SPA no cambian. Esta tabla no sustituye nginx -t ni HTTP real. La adaptación a la rama de limpieza también pasa build/tipos/lint y 278 pruebas de auditoría; el resto de sus cambios previos se contrasta mediante hashes y permanece intacto.
 
 Alineación de spec/plan tras la revisión: la especificación incorpora expresamente la prohibición de inventariar procesos, la independencia frente al secreto de notificaciones y el bloqueo de rutas internas en el proxy, con CA2/CA5 ajustados. Se actualiza el estado de ambos documentos a la PR real y se mantiene pendiente la comprobación HTTP de Nginx. Esta actualización documental se replica también en la rama de limpieza, conservando la historia de verificaciones anteriores.
+
+### Comprobación HTTP del proxy - 2026-12-31
+
+Realizada durante la revisión de la PR, sobre `c438764`. Cierra la comprobación de Nginx que los apartados anteriores dejaban pendiente. Se carga `frontend-web/nginx/default.conf.template` en un contenedor `nginx:alpine` (1.31.11), la imagen base del Dockerfile web, con otro Nginx como backend sustituido; contenedores y red temporales, retirados al terminar.
+
+- `nginx -t`: correcto.
+- 404 sin llegar al backend en las 12 variantes probadas: `/api/internal` con y sin barra, métricas con y sin parámetros, destinatarios, tokens push, mayúsculas, caracteres codificados, barra doble y `..`.
+- Las rutas públicas (`/api/incidents`, `/api/audit/events`, `/api/auth/login`, `/api/health`) y una de nombre parecido, `/api/internals`, siguen llegando al backend sin el prefijo. `/` y una ruta de la SPA devuelven la página web.
+
+No se construye la imagen web completa ni se usa el backend real; el puerto directo del backend queda fuera de esta comprobación.
