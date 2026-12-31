@@ -21,9 +21,12 @@ export function configurarMetricas(
     );
   }
   if (
-    ["JWT_SECRET", "AUDIT_INTERNAL_TOKEN", "AUDIT_CURSOR_SECRET"].some(
-      (clave) => entorno[clave] === token,
-    )
+    [
+      "JWT_SECRET",
+      "AUDIT_INTERNAL_TOKEN",
+      "AUDIT_CURSOR_SECRET",
+      "NOTIFICATIONS_INTERNAL_TOKEN",
+    ].some((clave) => entorno[clave] === token)
   ) {
     throw new Error(
       "AUDIT_METRICS_TOKEN debe ser independiente de los otros secretos.",

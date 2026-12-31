@@ -49,6 +49,7 @@ describe("Configuración y exportación privada", () => {
       "JWT_SECRET",
       "AUDIT_INTERNAL_TOKEN",
       "AUDIT_CURSOR_SECRET",
+      "NOTIFICATIONS_INTERNAL_TOKEN",
     ]) {
       expect(() =>
         configurarMetricas({
@@ -58,6 +59,33 @@ describe("Configuración y exportación privada", () => {
         }),
       ).toThrow("independiente");
     }
+  });
+  it("admite un token de notificaciones distinto y mantiene secretos fuera del error", () => {
+    expect(
+      configurarMetricas({
+        AUDIT_METRICS_ENABLED: "true",
+        AUDIT_METRICS_TOKEN: token,
+        NOTIFICATIONS_INTERNAL_TOKEN: Buffer.alloc(32, 8).toString("base64url"),
+      }),
+    ).toEqual({ habilitado: true, token });
+    expect(() =>
+      configurarMetricas({
+        AUDIT_METRICS_ENABLED: "true",
+        AUDIT_METRICS_TOKEN: token,
+        NOTIFICATIONS_INTERNAL_TOKEN: token,
+      }),
+    ).toThrow(
+      new Error(
+        "AUDIT_METRICS_TOKEN debe ser independiente de los otros secretos.",
+      ),
+    );
+    expect(
+      configurarMetricas({
+        AUDIT_METRICS_ENABLED: "false",
+        AUDIT_METRICS_TOKEN: token,
+        NOTIFICATIONS_INTERNAL_TOKEN: token,
+      }),
+    ).toEqual({ habilitado: false, token: "" });
   });
   it.each(["ausente", "incorrecto", "duplicado", "jwt"])(
     "rechaza Bearer %s sin cuerpo de métricas",

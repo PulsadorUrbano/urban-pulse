@@ -3,9 +3,10 @@
 - Desarrolladora responsable: Artina (`artina09`).
 - Asistente de IA: Codex; modelo GPT-6, variante exacta no expuesta.
 - Especificación: [spec.md](spec.md).
-- Issue/PR prevista: [#279](https://github.com/PulsadorUrbano/urban-pulse/issues/279), hacia `dev`.
+- Issue: [#279](https://github.com/PulsadorUrbano/urban-pulse/issues/279). PR abierta: [#331](https://github.com/PulsadorUrbano/urban-pulse/pull/331), hacia `dev`.
 - Rama creada: `feature/validacion-operacion-auditoria`, base `286ae6ad46e7acc0eaf42485da083643d2f108bd`.
-- Estado: commits #280–#283 confirmados (21cc3ab, 62c9167, d755e2b, a739565). Resolución local de conflictos con dev verificada el 2026-12-30; commit de merge y push pendientes de Artina.
+- Estado: commits #280-#283 y merge con dev confirmados en `421e074`; PR #331 abierta. Correcciones solicitadas por Sofía implementadas y verificadas localmente el 2026-12-31, pendientes de commit/push. Prueba real de Nginx pendiente; detalle al final.
+- Última actualización: 2026-12-31.
 
 ## Preparación y base
 
@@ -282,3 +283,18 @@ Cinco conflictos resueltos: .env.example y backend/.env.example conservan bloque
 La prueba de composición comprueba ObservabilidadService en ambos arranques. Primer recorrido completo: 818 correctas y una fallida porque el fixture de AppModule intentaba construir el pool dedicado de identidad sin DATABASE_URL. Corregido únicamente el fixture con un doble de IdentidadAuditoriaService, igual que Prisma; no se modifica ni relaja autorización real. Regresión focalizada correcta: 41 pruebas/4 suites. Segundo recorrido completo backend correcto: 819 pruebas/62 suites. Build correcto, lint correcto con los dos avisos previos. Tipos globales conservan exactamente TS2352 de geocodificación y TS7016 de perf, sin errores nuevos. Compose config --quiet correcto con ejemplos y perfiles audit/notifications, sin arrancar servicios.
 
 Índice sin archivos sin resolver, marcadores de conflicto retirados y diff comprobado. No se repiten Docker/carga/restauración: los cambios propios de resolución se limitan a composición, privacidad, ejemplos y fixture; los informes anteriores conservan sus revisiones y límites, sin presentarlos como ejecuciones nuevas. Los cambios de otros componentes provienen de dev y se conservan. Merge listo para revisión/commit/push manuales; el asistente no publica ni integra la PR en GitHub.
+
+
+### Correcciones de revisión de la PR #331 - 2026-12-31
+
+Artina solicita resolver los comentarios de Sofía (Soviji13). Las correcciones se preparan en la rama base feature/validacion-operacion-auditoria y se trasladan a la limpieza en curso respetando sus nombres en inglés. No se crean commits, no se hace push ni se reescribe historial.
+
+- Informes: retiradas las tres apariciones de procesosHost de las dos ejecuciones de carga, comprobando igualdad estructural exacta del resto del JSON con la revisión original. Se eliminan también Get-Process/ps y el campo del generador. Se conservan las muestras, recursos agregados, resúmenes, dictámenes y hashes originales de ejecución. La guía carga.md documenta expresamente la retirada posterior. Para impedir que ese campo entre en la historia de dev, integrar con squash; los commits ya publicados siguen accesibles en GitHub.
+- Secretos: backend y audit-service rechazan AUDIT_METRICS_TOKEN igual a NOTIFICATIONS_INTERNAL_TOKEN cuando las métricas están activas. La regresión incluye rechazo, valor distinto admitido, modo desactivado sin exigencias y mensaje sin el secreto. Actualizadas guía, ficha de métricas y especificación.
+- Proxy: Nginx devuelve 404 para /api/internal y subrutas, incluidas variantes de mayúsculas. Se usa una location regular sin distinción de mayúsculas para cubrir también la raíz sin barra; el resto del bloque /api/ y la SPA se conservan. Referencia de semántica y precedencia: https://nginx.org/en/docs/http/ngx_http_core_module.html#location. Se comprueba estáticamente la configuración; no se atribuye una prueba HTTP real.
+
+Verificación de la rama base: build/lint backend correctos (los dos avisos previos), 820 pruebas/62 suites; build/tipos/lint audit-service correctos, 278 pruebas/19 suites. Se usan las dependencias ya instaladas, sin instalación nueva ni cambios de lockfile. Tipos globales backend mantienen solo TS2352 de geocodificación y TS7016 de perf previamente registrados. Sintaxis del generador y diff comprobados. Docker Desktop no tiene motor disponible y no hay nginx local: quedan pendientes nginx -t y la comprobación HTTP del proxy, sin repetir carga/integración/restauración.
+
+Comprobación final de la retirada: tres campos eliminados, igualdad del resto de ambos JSON y de ambos resúmenes (normalizando solo saltos de línea de checkout). Tabla estática del proxy: siete rutas internas bloqueadas y seis rutas públicas ajenas al bloqueo; los bloques previos de proxy y SPA no cambian. Esta tabla no sustituye nginx -t ni HTTP real. La adaptación a la rama de limpieza también pasa build/tipos/lint y 278 pruebas de auditoría; el resto de sus cambios previos se contrasta mediante hashes y permanece intacto.
+
+Alineación de spec/plan tras la revisión: la especificación incorpora expresamente la prohibición de inventariar procesos, la independencia frente al secreto de notificaciones y el bloqueo de rutas internas en el proxy, con CA2/CA5 ajustados. Se actualiza el estado de ambos documentos a la PR real y se mantiene pendiente la comprobación HTTP de Nginx. Esta actualización documental se replica también en la rama de limpieza, conservando la historia de verificaciones anteriores.

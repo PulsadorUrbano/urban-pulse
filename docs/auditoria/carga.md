@@ -44,7 +44,7 @@ La respuesta HTTP es posterior al commit: el retraso observado no mide desde el 
 
 Se reutiliza `backend/scripts/auditoria/entorno-integrado.mjs`: PostGIS, audit-db y RabbitMQ nuevos, migraciones reales, puertos dinámicos y credenciales exclusivas. No se leen credenciales personales para conectarse. El runner compila ambos servicios y conserva sus límites externos: S3/geocodificación sustituidos, contexto y Observe fuera del ensayo.
 
-Backend, audit-service, productor y sonda comparten un proceso Node del host. El manifiesto registra CPU/modelo y RAM del equipo, recursos de Docker, límites efectivos de cada contenedor, versiones e imágenes/digests, índices, procesos del host, memoria/CPU del proceso Node y límite V8. Una cuota Docker nula significa sin cuota individual, limitada por la VM/host; no se sustituye por una capacidad inventada. Se comparan configuración y recursos antes/después.
+Backend, audit-service, productor y sonda comparten un proceso Node del host. El manifiesto registra CPU/modelo y RAM del equipo, recursos de Docker, límites efectivos de cada contenedor, versiones e imágenes/digests, índices, memoria/CPU del proceso Node y límite V8. Una cuota Docker nula significa sin cuota individual, limitada por la VM/host; no se sustituye por una capacidad inventada. Se comparan configuración y recursos antes/después.
 
 Para que k6 en Docker Desktop alcance el backend, **solo este lanzador** escucha en `0.0.0.0` en un puerto efímero; mantiene JWT y permisos reales. No cambia el bind de producción ni el valor por defecto del verificador funcional. k6 usa `host.docker.internal`; en Linux nativo se añade `host-gateway`. El archivo de configuración con el JWT vive exclusivamente en el temporal propio y no se incluye en informes. No se envían resultados a Grafana Cloud.
 
@@ -63,6 +63,12 @@ El p95 por ruta incluye todos los intentos iniciados dentro de la ventana medida
 
 Un evento confirmado no observado permanece en el denominador y bloquea el éxito, aunque posteriormente se recupere durante la reconciliación. El resultado solo demuestra este perfil local, con ambos servicios compartiendo recursos del host; no permite inferir capacidad cloud, alta disponibilidad ni latencia de AWS.
 
+## Retirada de información del anfitrión: 2026-12-31
+
+Se retira el campo `procesosHost` de los informes `urbanpulse-integrada-60aea27ddd53` (una aparición) y `urbanpulse-integrada-728e8fb935da` (dos apariciones), incluidos los inventarios anteriores y posteriores al ensayo. El generador deja de ejecutar Get-Process/ps y de guardar nombres o listados de procesos de otras aplicaciones. Se mantienen los recursos agregados (CPU, RAM total/disponible), versiones, límites de contenedores y las medidas del propio proceso Node del ensayo.
+
+Es una retirada de información personal posterior a la medición: no se repite la carga ni se cambian muestras, fechas, recursos restantes, resultados, resúmenes o dictámenes. Los hashes de fuentes siguen identificando los scripts originales de aquellas ejecuciones; no se sustituyen por hashes del generador corregido. El dato retirado sigue en commits anteriores de la rama; integrar esta PR con squash evita incorporarlo a la historia de dev, pero no elimina los commits ya publicados en GitHub. No se reescribe ni se fuerza el historial como parte de esta corrección.
+
 ## Resultado verificado: 2026-12-20
 
 Recorrido completo de Artina, proyecto `urbanpulse-integrada-728e8fb935da`: **CUMPLIDO** para este perfil local. Evidencias originales: [resumen](resultados-carga/urbanpulse-integrada-728e8fb935da/resumen.md) y [JSON con recursos y muestras](resultados-carga/urbanpulse-integrada-728e8fb935da/resultado.json). Se comprobaron los hashes de los scripts contra el manifiesto y se recalculó el dictamen desde las muestras antes del ajuste menor de espera descrito más abajo.
@@ -79,7 +85,7 @@ Recorrido completo de Artina, proyecto `urbanpulse-integrada-728e8fb935da`: **CU
 | Detalle | 1.069 | 0 | 18 |
 | Indicadores | 1.070 | 0 | 34 |
 
-Equipo: Intel i7-1165G7, ocho CPU lógicas, RAM total 8.379.490.304 bytes; Docker 28.4.0, ocho CPU y 3.999.506.432 bytes disponibles para la VM. Node 24.14.0 sin cuota de CPU individual; k6 con una CPU y 512 MiB efectivos. Ambos servicios y sonda comparten proceso host. El JSON registra límites por contenedor, versiones/digests, índices, procesos y recursos antes/después, sin cambios de configuración durante el ensayo.
+Equipo: Intel i7-1165G7, ocho CPU lógicas, RAM total 8.379.490.304 bytes; Docker 28.4.0, ocho CPU y 3.999.506.432 bytes disponibles para la VM. Node 24.14.0 sin cuota de CPU individual; k6 con una CPU y 512 MiB efectivos. Ambos servicios y sonda comparten proceso host. El JSON registra límites por contenedor, versiones/digests, índices y recursos antes/después, sin cambios de configuración durante el ensayo.
 
 Al terminar la ventana se observaron cinco filas de outbox pendientes; las consultas de recuentos se hacen por separado y no forman una instantánea. La reconciliación posterior confirma 750 originales del ensayo, 10.750 eventos persistidos, cero ausentes/pendientes y cero mensajes listos en las tres colas. Cierre verificado de aplicaciones, pools y transporte, contenedores/red y temporales propios; tres volúmenes conservados. No se interpreta el backlog transitorio de fin de ventana como pérdida ni se omite del informe.
 

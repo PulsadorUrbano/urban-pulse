@@ -94,25 +94,6 @@ async function inventario() {
       arquitectura: imagen.Architecture,
     });
   }
-  const procesos =
-    process.platform === 'win32'
-      ? JSON.parse(
-          await entorno.ejecutar(
-            'powershell',
-            [
-              '-NoProfile',
-              '-NonInteractive',
-              '-Command',
-              'Get-Process | Group-Object ProcessName | ForEach-Object { [pscustomobject]@{ nombre=$_.Name; cantidad=$_.Count; memoriaBytes=($_.Group | Measure-Object WorkingSet64 -Sum).Sum; cpuSegundos=($_.Group | Measure-Object CPU -Sum).Sum } } | ConvertTo-Json -Compress',
-            ],
-            { capturar: true },
-          ),
-        )
-      : {
-          procesos: await entorno.ejecutar('ps', ['-eo', 'comm=,pcpu=,rss='], {
-            capturar: true,
-          }),
-        };
   const indices = await entorno.persistencia.$queryRawUnsafe(
     "SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'audit_events' ORDER BY indexname",
   );
@@ -152,7 +133,6 @@ async function inventario() {
       modelos: [...new Set(cpus().map((c) => c.model))],
     },
     ramHost: { totalBytes: totalmem(), disponibleBytes: freemem() },
-    procesosHost: procesos,
     node: {
       version: process.version,
       pid: process.pid,

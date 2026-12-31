@@ -1,15 +1,15 @@
 # Observabilidad del flujo de auditoría
 
 - Responsable: Artina (`artina09`), con asistencia de Codex, modelo GPT-6 (variante exacta no expuesta).
-- Revisión: 2026-12-19; implementación #280. Evidencias y pendientes en el [plan](../spec/features/26-12-19-validacion-operacion-auditoria/plan.md).
+- Revisión: 2026-12-31; implementación #280. Evidencias y pendientes en el [plan](../spec/features/26-12-19-validacion-operacion-auditoria/plan.md).
 
 ## Activación y acceso
 
-Backend y audit-service registran resultados seguros de publicación, consumo y consultas. Las métricas se activan independientemente con `AUDIT_METRICS_ENABLED=true` y `AUDIT_METRICS_TOKEN`: 32 bytes aleatorios en base64url, distintos de JWT_SECRET, AUDIT_INTERNAL_TOKEN y AUDIT_CURSOR_SECRET. Generar con `node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64url'))"`; guardar fuera de Git. No reutilizar el token de consultas. En Compose ambas aplicaciones reciben las variables; recrearlas para aplicarlas. Los ejemplos permanecen desactivados y no cambian el entorno habitual.
+Backend y audit-service registran resultados seguros de publicación, consumo y consultas. Las métricas se activan independientemente con `AUDIT_METRICS_ENABLED=true` y `AUDIT_METRICS_TOKEN`: 32 bytes aleatorios en base64url, distintos de JWT_SECRET, AUDIT_INTERNAL_TOKEN, AUDIT_CURSOR_SECRET y NOTIFICATIONS_INTERNAL_TOKEN. Generar con `node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64url'))"`; guardar fuera de Git. No reutilizar los tokens de consultas ni de notificaciones. En Compose ambas aplicaciones reciben las variables; recrearlas para aplicarlas. Los ejemplos permanecen desactivados y no cambian el entorno habitual.
 
 `GET /internal/metrics` exige exactamente una cabecera `Authorization: Bearer` con ese token. Sin credencial válida o con cabecera repetida responde 401 sin métricas; JWT de usuario no concede acceso. Desactivado, no se registra la ruta y no se abren conexiones de muestreo. Responde texto Prometheus 0.0.4 con `Cache-Control: no-store`; si no puede serializarlo, 503 sin detalles. [Ficha backend](../../backend/docs/spec/endpoint/get-internal-metrics/README.md).
 
-El endpoint es de operación: no incorporarlo a la interfaz, proxy web ni consultas de usuarios. Restringir su acceso a la red/colector de operación; el puerto existente del backend puede estar publicado más ampliamente. HTTP solo en el entorno local controlado; usar TLS para el colector fuera de él. El SDK Observe del backend excluye `/audit` y `/internal/metrics` para evitar capturar filtros, cursores y credenciales de métricas.
+El endpoint es de operación: no incorporarlo a la interfaz ni consultas de usuarios. El proxy Nginx de la web rechaza con 404 el espacio /api/internal y sus subrutas, sin distinguir mayúsculas, antes de reenviar el resto de /api/ al backend; cubre métricas y consultas internas de notificaciones. Esta barrera del proxy no sustituye la autenticación interna ni limita por sí sola el puerto directo del backend. Restringir su acceso a la red/colector de operación; el puerto existente del backend puede estar publicado más ampliamente. HTTP solo en el entorno local controlado; usar TLS para el colector fuera de él. El SDK Observe del backend excluye `/audit` y `/internal/metrics` para evitar capturar filtros, cursores y credenciales de métricas.
 
 ## Métricas y límites
 

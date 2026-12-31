@@ -1,13 +1,13 @@
 # GET /internal/metrics
 
 - Estado: implementado en #280; verificaciones ejecutadas y pendientes en el plan.
-- Revisión: 2026-12-19.
+- Revisión: 2026-12-31.
 - Finalidad: exportación privada Prometheus 0.0.4 para operación.
 - Acceso: exactamente una cabecera Authorization Bearer con AUDIT_METRICS_TOKEN independiente. JWT de usuario no concede acceso.
 
 ## Configuración, entrada y respuesta
 
-AUDIT_METRICS_ENABLED=false por defecto: ruta no registrada ni conexiones de muestreo, sin exigir secreto. Al activar, AUDIT_METRICS_TOKEN debe representar 32 bytes aleatorios en base64url canónico, distinto de los secretos JWT/interno/cursor presentes. No admite cuerpo de entrada ni necesita filtros. No devolver secretos, eventos, motivos, filtros o UUID como etiquetas.
+AUDIT_METRICS_ENABLED=false por defecto: ruta no registrada ni conexiones de muestreo, sin exigir secreto. Al activar, AUDIT_METRICS_TOKEN debe representar 32 bytes aleatorios en base64url canónico, distinto de JWT_SECRET, AUDIT_INTERNAL_TOKEN, AUDIT_CURSOR_SECRET y NOTIFICATIONS_INTERNAL_TOKEN presentes. No admite cuerpo de entrada ni necesita filtros. No devolver secretos, eventos, motivos, filtros o UUID como etiquetas.
 
 200: texto Prometheus con Content-Type del registro y Cache-Control: no-store. 401 sin cuerpo ante credencial ausente/incorrecta o cabecera repetida; 503 sin detalles si falla la serialización. Desactivado: 404 general. No usa el cuerpo de error de las consultas públicas ni amplía sus permisos.
 

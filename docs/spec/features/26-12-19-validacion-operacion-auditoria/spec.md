@@ -2,7 +2,8 @@
 
 - Desarrolladora responsable: Artina (`artina09`).
 - Asistente de IA: Codex; modelo GPT-6, variante exacta no expuesta.
-- Estado: #280–#283 verificadas y confirmadas en 21cc3ab, 62c9167, d755e2b y a739565. Resolución local con dev verificada el 2026-12-30, pendiente de commit de merge y push de Artina; detalle en el plan.
+- Estado: #280-#283 implementadas y verificadas; merge con dev confirmado en `421e074` y [PR #331](https://github.com/PulsadorUrbano/urban-pulse/pull/331) abierta. Correcciones de revisión del 2026-12-31 preparadas localmente, pendientes de commit/push; validación HTTP de Nginx pendiente. Evidencias y límites en el plan.
+- Última revisión: 2026-12-31.
 - Rama: `feature/validacion-operacion-auditoria`, desde `origin/dev` en `286ae6ad46e7acc0eaf42485da083643d2f108bd`.
 - Issue: [#279](https://github.com/PulsadorUrbano/urban-pulse/issues/279); subissues [#280](https://github.com/PulsadorUrbano/urban-pulse/issues/280), [#281](https://github.com/PulsadorUrbano/urban-pulse/issues/281), [#282](https://github.com/PulsadorUrbano/urban-pulse/issues/282) y [#283](https://github.com/PulsadorUrbano/urban-pulse/issues/283).
 - Referencias: [plan](plan.md), [diseño final](../../../disenyo/disenyo.md), [ADR 0011](../../../adr/0011-microservicio-auditoria.md), [contratos](../../../auditoria/contratos.md).
@@ -11,7 +12,7 @@
 
 Demostrar el recorrido operación confirmada → outbox → RabbitMQ → audit-db → consulta autorizada; observar sus fallos, medir los objetivos locales propuestos y preparar activación, recuperación y copias reproducibles. Una PR hacia `dev`, con una unidad de commit por subissue y confirmación de Artina entre ellas. Los documentos iniciales se incluyen en el commit de #280.
 
-Alcance multicomponente: backend, audit-service, infraestructura de prueba y documentación compartida. Por ello, spec y plan se guardan juntos en `docs/spec/features/`, siguiendo las fases anteriores. No se crea una carpeta `work` ni se usa la que ya existe fuera del repositorio.
+Alcance multicomponente: backend, audit-service, proxy web, infraestructura de prueba y documentación compartida. Por ello, spec y plan se guardan juntos en `docs/spec/features/`, siguiendo las fases anteriores. No se crea una carpeta `work` ni se usa la que ya existe fuera del repositorio.
 
 Se conservan eventos v1, actores, UUID, versiones, motivos y fechas originales, restricciones de solo adición, autenticación real y permisos actuales, incluso con DEV_MODE. No se incorporan acciones nuevas, importación histórica, limpieza de outbox, retención automática, cambios visuales, integración de contexto ni despliegue cloud. No se modifican los contratos de consultas ni se afirma alta disponibilidad o entrega exactamente una vez.
 
@@ -38,7 +39,9 @@ Registrar publicaciones confirmadas/pendientes, persistencia/duplicados, traslad
 
 No copiar cuerpos, motivos, filtros, cursores, actorId, cabeceras, credenciales ni errores crudos. Un mensaje inválido se identifica por el código seguro y la huella ya existente, sin extraer datos de un cuerpo no validado. UUID y huellas solo en logs pertinentes, nunca como etiquetas de métricas.
 
-Propuesta de exportación: `GET /internal/metrics` en cada proceso, formato Prometheus, activación independiente `AUDIT_METRICS_ENABLED=false` por defecto y Bearer `AUDIT_METRICS_TOKEN` independiente de JWT, consultas y cursores. Al activar, exigir secreto aleatorio base64url de 32 bytes; desactivado, no registrar la ruta ni exigir secreto. No concede acceso mediante JWT de usuario. Respuestas sin caché; excluir también esta ruta de captura automática HTTP. Documentar la ficha del endpoint backend y las variables en los ejemplos y Compose, sin modificar `.env` reales.
+Propuesta de exportación: `GET /internal/metrics` en cada proceso, formato Prometheus, activación independiente `AUDIT_METRICS_ENABLED=false` por defecto y Bearer `AUDIT_METRICS_TOKEN` independiente de JWT, consultas, cursores y notificaciones. Al activar, exigir secreto aleatorio base64url de 32 bytes; desactivado, no registrar la ruta ni exigir secreto. Al activar, rechazar que AUDIT_METRICS_TOKEN coincida con JWT_SECRET, AUDIT_INTERNAL_TOKEN, AUDIT_CURSOR_SECRET o NOTIFICATIONS_INTERNAL_TOKEN presentes en el entorno. Los errores no deben revelar el valor recibido. No concede acceso mediante JWT de usuario. Respuestas sin caché; excluir también esta ruta de captura automática HTTP. Documentar la ficha del endpoint backend y las variables en los ejemplos y Compose, sin modificar `.env` reales.
+
+El proxy web debe rechazar con 404 `/api/internal` y todas sus subrutas antes de reenviar el resto de `/api/`, incluidas variantes de mayúsculas. Esto protege métricas y rutas internas de notificaciones, conservando el proxy de la API pública y la SPA. No sustituye el Bearer interno ni limita por sí mismo el puerto directo del backend. La comprobación HTTP real del proxy se registra por separado de las pruebas unitarias.
 
 Reutilizar clientes y ciclo de vida; se propone `prom-client` para registros privados por aplicación, fijando versión compatible y lockfiles durante #280. Evitar el registro global y la duplicación de series al recrear módulos. La instrumentación no debe bloquear ni hacer fallar operaciones de negocio, publicaciones, persistencia o consultas.
 
@@ -79,7 +82,7 @@ Usar módulos productivos de negocio, transporte, consumo y consulta, sin dobles
 | Producción medida | 5 cambios confirmados/s, 120 s: 600 programados mediante operaciones reales sobre incidencias válidas; registrar tasa lograda y descartados |
 | Lecturas | k6 con 5 usuarios concurrentes totales, mezcla reproducible de listado global/filtrado, página con cursor, detalle e indicadores; registrar resultados por ruta |
 | Calentamiento | 30 s, excluido del cómputo; después 120 s medidos con producción y lectura concurrentes |
-| Recursos | Antes de ejecutar, registrar CPU/RAM del equipo y de Docker, versiones/imágenes, límites efectivos por servicio, procesos host y revisión del código; mantenerlos constantes |
+| Recursos | Antes de ejecutar, registrar CPU/RAM del equipo y de Docker, versiones/imágenes, límites efectivos por servicio, memoria/CPU del propio proceso Node del ensayo y revisión del código; mantenerlos constantes. No enumerar los procesos de otras aplicaciones del anfitrión |
 | Disponibilidad del evento | Sonda Node con reloj monotónico del mismo host, desde respuesta de escritura confirmada hasta primera consulta HTTP exitosa del evento esperado; intervalo de sondeo 100 ms y límite 30 s |
 | Objetivos propuestos | Al menos 95 % de operaciones confirmadas con evento consultable estrictamente antes de 5 s; p95 de cada ruta medida estrictamente menor de 500 ms |
 
@@ -88,6 +91,8 @@ La respuesta HTTP es una cota posterior al commit, no el instante exacto del com
 No excluir fallos, timeouts o eventos no observados para mejorar percentiles: registrar denominadores, número de operaciones confirmadas, errores, muestras, pendientes al acabar y latencias de éxito separadas. Un objetivo solo se considera superado si la carga programada se logra y no hay errores ni eventos confirmados ausentes; un recorrido corto de humo no acredita estos objetivos. Evaluar por ruta, sin ocultar una lenta con el agregado.
 
 Preparar lanzador aislado `npm run verify:auditoria-carga` desde backend, sonda Node y escenario k6; usar k6 instalado o su imagen oficial fijada si está disponible. Conservar configuración, resumen Markdown y datos numéricos sin tokens ni contenido de eventos en `docs/auditoria/`, sin archivos de resultados en la raíz. Los logs extensos quedan fuera de Git. Antes de medir se completa el manifiesto real de recursos; si no puede obtenerse, la medición queda incompleta, sin inventar límites.
+
+Los manifiestos e informes no deben contener listados de procesos del equipo ni el campo `procesosHost`. Las tres apariciones de ese campo en los dos informes ya existentes se retiran como corrección de privacidad posterior a la medición, conservando las demás muestras, recursos agregados, fechas, hashes originales, resúmenes y dictámenes. Se registra la retirada en [carga](../../../auditoria/carga.md); no se presenta como una ejecución nueva.
 
 Si no se alcanza un objetivo, registrar el resultado y analizar el tramo responsable; no alterar los umbrales, recortar muestras ni añadir optimizaciones ajenas. Una corrección necesaria tendrá prueba y medición nueva solo del escenario afectado. El resultado es local y no demuestra capacidad cloud o de producción.
 
@@ -114,12 +119,14 @@ En éxito, fallo o cancelación, cerrar procesos hijos, HTTP, pools, AMQP, tempo
 | ID | Criterio | Subissue | Evidencia necesaria |
 | --- | --- | --- | --- |
 | CA1 | Logs correlacionados sin contenido sensible y series de cardinalidad acotada | #280 | Unitarias de privacidad/resultados y captura de ejecución real |
-| CA2 | Métricas privadas, gauges fiables ante caída y recursos cerrados | #280 | Configuración/auth, muestras SQL/AMQP y scrape local; integración común distinguida |
+| CA2 | Métricas privadas con token independiente, namespace interno bloqueado en proxy, gauges fiables ante caída y recursos cerrados | #280 | Configuración/auth, separación del secreto de notificaciones, comprobación HTTP del bloqueo en proxy, muestras SQL/AMQP y scrape local; integración común distinguida |
 | CA3 | Mismas operaciones y eventos de extremo a extremo, identidad/versiones/valores correctos | #281 | Verificador completo con origen outbox y detalle HTTP; límites externos explícitos |
 | CA4 | Fallos no producen pérdidas ni duplicados persistidos; permisos vigentes | #281 | Caídas, rechazo/rollback, reentrega, recuperación y CLI cuando proceda |
-| CA5 | Carga definida y resultados trazables frente a 5 s/500 ms | #282 | Manifiesto real, datos/resultados por ruta, errores y dictamen cumplido/incumplido |
+| CA5 | Carga definida y resultados trazables frente a 5 s/500 ms | #282 | Manifiesto real sin listados de procesos, datos/resultados por ruta, errores y dictamen cumplido/incumplido |
 | CA6 | Activación, copia/restauración y desactivación conservando datos | #283 | Guía aplicable y ensayo de restauración aislado con comprobación posterior |
 | CA7 | Documentación refleja implementación y límites reales | #283 | ADR/guías revisados; sin aprobación de cliente supuesta |
 | CA8 | Pruebas aisladas, limpieza comprobada y estado honesto | Todas | Recursos identificados, cierre verificado y registro de superadas/fallidas/pendientes |
 
 CA1–CA2 están implementados y verificados para #280: unitarias/HTTP local del asistente y recorrido SQL/AMQP/Prometheus aislado completo de Artina. La integración con el colector común permanece pendiente explícitamente. CA3-CA4 y el aislamiento/cierre de CA8 de #281 están verificados por el recorrido integrado completo de Artina del 2026-12-20 (12 eventos originales), con evidencia en el plan y la guía de pruebas integradas. La cancelación por señal está implementada y revisada, sin ensayo dinámico. CA5 y el aislamiento/cierre de CA8 de #282 quedan verificados por el recorrido completo urbanpulse-integrada-728e8fb935da: 600/600 eventos consultables antes de 5 s y p95 de todas las rutas menor de 500 ms, con recursos y evidencias en la guía de carga. CA6-CA7 y el aislamiento/cierre de CA8 de #283 quedan verificados con el recorrido completo del 2026-12-30: ambas bases restauradas, pendiente recuperado, duplicado, consultas y desactivación/reactivación, con dos cierres y seis volúmenes conservados. Broker físico, permisos SQL productivos y cancelación global por señal no se atribuyen al ensayo; evidencia y límites en la guía operativa. Los objetivos de rendimiento pueden resultar incumplidos: la entrega debe reflejarlo, sin marcar su cumplimiento por haber creado un script.
+
+Actualización de la revisión de PR #331 (2026-12-31): la retirada de datos, la separación de secretos y el bloqueo del proxy están implementados. Las pruebas unitarias y las comprobaciones estáticas están registradas en el plan. La comprobación HTTP real del proxy de CA2 queda pendiente porque Docker no está disponible; no se atribuye a los ensayos históricos ni se marca como superada.

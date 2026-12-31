@@ -4,6 +4,12 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    # Las rutas internas no se publican mediante el proxy del navegador.
+    # Cubrir también la raíz sin barra y las variantes de mayúsculas.
+    location ~* ^/api/internal(?:/|$) {
+        return 404;
+    }
+
     location /api/ {
         # Hasta 8 fotos de 5 MiB, más el contenido multipart; el backend valida cada archivo.
         client_max_body_size 42m;
