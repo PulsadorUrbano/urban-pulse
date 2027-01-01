@@ -25,3 +25,11 @@
 ## Validación de incidencias
 
 - [] Sin listado de incidencias pendientes para el personal (07-11-26): `GET /incidents` exige el `civicId` de un ciudadano, así que el panel no puede listar las incidencias `reported`. La web abre la incidencia con `?incidencia=<id>` en la URL hasta que el backend ofrezca ese listado. Pedido en el issue #130.
+
+## Gestión municipal por roles (auditoría 01-01-27)
+
+- [x] W01/W02 (01-01-27): Técnico autenticado sin lista ni acciones. Corregido mediante listado operativo paginado por ámbito y transiciones autorizadas; aceptación manual confirmada.
+- [x] W03-W12, W14-W15, W17-W19 (01-01-27): Implementados y cubiertos por pruebas web; detalles y limitaciones en el [plan de auditoría](../features/01-01-27-auditoria-flujo-web-roles/plan.md).
+- [ ] W13 (01-01-27): Infraestructura: verificar CSP, TLS y cabeceras del servidor desplegado.
+- [ ] W16 (01-01-27): Completar comprobación especializada de accesibilidad (teclado, lector, contraste y resolución móvil); mejoras de interfaz ya implementadas.
+- [x] Regresión E2E: auditoría local disponible, listado sin zoom ordenado por trabajo pendiente/prioridad y grupos de mapa coloreados por prioridad máxima. Confirmado por el usuario; la configuración local no se versiona.
