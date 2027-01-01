@@ -20,6 +20,8 @@ export class BackendContractError extends Error {
 }
 
 // Combina la cancelación del llamador con el timeout, sin confundir sus motivos.
+const responseBudgets = new WeakMap<Response, { deadline: number; controller: AbortController; signal: AbortSignal }>();
+
 export async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},
@@ -30,6 +32,7 @@ export async function fetchWithTimeout(
   const controller = new AbortController();
   // La señal externa debe seguir cancelando la lectura del cuerpo tras recibir las cabeceras.
   const signal = externalSignal ? AbortSignal.any([externalSignal, controller.signal]) : controller.signal;
+  const deadline = Date.now() + timeoutMs;
   let timedOut = false;
   const timeoutId = setTimeout(() => {
     timedOut = true;
@@ -37,7 +40,9 @@ export async function fetchWithTimeout(
   }, timeoutMs);
 
   try {
-    return await fetch(url, { ...init, signal });
+    const response = await fetch(url, { ...init, signal });
+    responseBudgets.set(response, { deadline, controller, signal });
+    return response;
   } catch (error) {
     externalSignal?.throwIfAborted();
     if (timedOut) throw new RequestTimeoutError();
@@ -45,6 +50,32 @@ export async function fetchWithTimeout(
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+// El presupuesto incluye las cabeceras y el consumo del cuerpo, sin mantener temporizadores en respuestas sin cuerpo leido.
+async function readBody<T>(response: Response, read: () => Promise<T>): Promise<T> {
+  const budget = responseBudgets.get(response);
+  if (!budget) return read();
+  budget.signal.throwIfAborted();
+  const remaining = budget.deadline - Date.now();
+  if (remaining <= 0) { budget.controller.abort(); throw new RequestTimeoutError(); }
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let rejectAbort: (() => void) | undefined;
+  try {
+    const interrupted = new Promise<never>((_resolve, reject) => {
+      rejectAbort = () => reject(budget.signal.reason);
+      budget.signal.addEventListener('abort', rejectAbort, { once: true });
+      timeout = setTimeout(() => { reject(new RequestTimeoutError()); budget.controller.abort(); }, remaining);
+    });
+    return await Promise.race([read(), interrupted]);
+  } finally {
+    if (timeout !== undefined) clearTimeout(timeout);
+    if (rejectAbort) budget.signal.removeEventListener('abort', rejectAbort);
+  }
+}
+
+export function readResponseText(response: Response): Promise<string> {
+  return readBody(response, () => response.text());
 }
 
 // 502, 503 y 504 los genera un intermediario (proxy de Vite o nginx) cuando el
@@ -83,7 +114,7 @@ export async function buildBackendRejectionMessage(
 ): Promise<string> {
   let rawBody: string;
   try {
-    rawBody = await response.text();
+    rawBody = await readResponseText(response);
   } catch {
     return genericMessage;
   }
@@ -100,8 +131,9 @@ export async function readJson<T>(
 ): Promise<T> {
   let body: unknown;
   try {
-    body = await response.json();
-  } catch {
+    body = await readBody(response, () => response.json());
+  } catch (error) {
+    if (error instanceof RequestTimeoutError || responseBudgets.get(response)?.signal.aborted) throw error;
     throw new BackendContractError(endpoint);
   }
   if (!isExpected(body)) {

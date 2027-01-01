@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 import {
@@ -60,8 +61,9 @@ export function IncidentAssignmentView({
   incident, mode, disabled = false, onSaved, onSavingChange, onReload, onLogout,
 }: IncidentAssignmentViewProps) {
   const assignment = useIncidentAssignment(incident, mode, disabled, onSaved, onSavingChange);
-  const { options, selection, accessStatus, conflict, saving } = assignment;
-  const controlsDisabled = disabled || saving || conflict || accessStatus !== null;
+  const { options, selection, accessStatus, saving } = assignment;
+  useEffect(() => { if (accessStatus === 401) onLogout?.(); }, [accessStatus, onLogout]);
+  const controlsDisabled = disabled || saving || assignment.requiresReload || accessStatus !== null;
 
   return (
     <section
@@ -87,7 +89,7 @@ export function IncidentAssignmentView({
                   Reintentar catálogo
                 </button>
               )}
-              {conflict && onReload && (
+              {assignment.requiresReload && onReload && (
                 <button type="button" onClick={onReload} className="font-semibold underline">
                   Recargar incidencia
                 </button>
@@ -119,7 +121,7 @@ export function IncidentAssignmentView({
               label="Departamento"
               value={selection.departmentId}
               options={options.departments}
-              disabled={controlsDisabled}
+              disabled={controlsDisabled || assignment.departmentLocked}
               requiredPlaceholder="Selecciona departamento"
               onChange={assignment.setDepartment}
             />
@@ -139,6 +141,8 @@ export function IncidentAssignmentView({
               onChange={assignment.setTechnician}
             />
           </div>
+          {selection.departmentId && assignment.teams.length === 0 && <p role="status" className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">No hay equipos asignables en este departamento.</p>}
+          {selection.teamId && assignment.technicians.length === 0 && <p role="status" className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">El equipo no tiene técnicos asignables.</p>}
           <label className="mt-3 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
             Comentarios adicionales <span className="font-normal text-zinc-500 dark:text-zinc-400">(opcional)</span>
             <textarea
@@ -161,7 +165,7 @@ export function IncidentAssignmentView({
             <div role="status" className={`${ALERT_CLASSES.emerald} mt-3`}>
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
               <p className="font-medium">
-                {'token' in mode ? 'Asignación guardada.' : 'Asignación de demostración guardada en memoria.'}
+                {import.meta.env.DEV && !('token' in mode) ? 'Asignación de demostración guardada en memoria.' : 'Asignación guardada.'}
               </p>
             </div>
           )}

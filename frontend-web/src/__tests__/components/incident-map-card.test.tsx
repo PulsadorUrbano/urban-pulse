@@ -41,3 +41,9 @@ it('admite una incidencia sin categoría', () => {
   );
   expect(markup).toContain('Sin categoría');
 });
+
+it('el mapa de solo lectura no ofrece un enlace al expediente', () => {
+  const markup = renderToStaticMarkup(<IncidentMapCard incident={incident} onClose={vi.fn()} />);
+  expect(markup).toContain('Farola apagada');
+  expect(markup).not.toContain('Abrir expediente');
+});

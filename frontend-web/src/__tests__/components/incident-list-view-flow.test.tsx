@@ -8,11 +8,11 @@ import type { BackendUser } from '../../types/user';
 import { createHookHarness } from '../hooks/hook-harness';
 
 const mocks = vi.hoisted(() => ({
-  useState: vi.fn(), useCallback: vi.fn(), list: vi.fn(), map: vi.fn(), panel: vi.fn(), filters: vi.fn(),
+  useState: vi.fn(), useEffect: vi.fn(), useCallback: vi.fn(), list: vi.fn(), map: vi.fn(), panel: vi.fn(), filters: vi.fn(),
   reload: vi.fn(), loadMore: vi.fn(),
 }));
 vi.mock('react', async (original) => ({
-  ...await original<typeof import('react')>(), useState: mocks.useState, useCallback: mocks.useCallback,
+  ...await original<typeof import('react')>(), useState: mocks.useState, useEffect: mocks.useEffect, useCallback: mocks.useCallback,
 }));
 vi.mock('../../hooks/use-incident-list', () => ({ useIncidentList: mocks.list }));
 vi.mock('../../hooks/use-map-incidents', () => ({ useMapIncidents: mocks.map }));
@@ -43,6 +43,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   harness = createHookHarness();
   mocks.useState.mockImplementation(harness.useState);
+  mocks.useEffect.mockImplementation(harness.useEffect);
   mocks.useCallback.mockImplementation((callback: unknown, dependencies: DependencyList) => (
     harness.useMemo(() => callback, dependencies)
   ));

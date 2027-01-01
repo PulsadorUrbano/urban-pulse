@@ -13,9 +13,10 @@ import { useIncidentList } from './use-incident-list';
 
 // Todos los filtros se envían a GET /incidents (#213): cambiar uno vuelve a pedir la primera página
 // y las páginas siguientes llegan ya filtradas y ordenadas por el backend.
-export function useIncidentFilters(token: string | null) {
+export function useIncidentFilters(token: string | null, worklist = false) {
   const [filters, setFilters] = useState<IncidentListFilters>(DEFAULT_INCIDENT_FILTERS);
-  const list = useIncidentList(token, toPageFilters(filters));
+  const pageFilters = toPageFilters(filters);
+  const list = useIncidentList(token, pageFilters, ...(worklist ? [true] as const : [] as const));
 
   return {
     ...list,

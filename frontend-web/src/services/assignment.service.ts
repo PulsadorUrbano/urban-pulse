@@ -9,6 +9,7 @@ import {
   isBackendUnavailable,
   isRecord,
   readJson,
+  readResponseText,
   RequestTimeoutError,
 } from './http';
 import { BackendUnavailableError, IncidentNotFoundError, isIncidentDetail } from './incident.service';
@@ -77,7 +78,7 @@ export async function saveBackendAssignment(id: string, patch: AssignmentPatch, 
   if (response.status === 404) throw new IncidentNotFoundError();
   if (response.status === 409) {
     throw new AssignmentConflictError(
-      extractBackendErrorMessage(await response.text()) ?? 'La asignación cambió. Recarga la incidencia antes de reintentar.',
+      extractBackendErrorMessage(await readResponseText(response)) ?? 'La asignación cambió. Recarga la incidencia antes de reintentar.',
     );
   }
   if (!response.ok) throw new Error(await buildBackendRejectionMessage(response, 'No se pudo guardar la asignación.'));

@@ -19,6 +19,23 @@ export function isAdministrativeRole(role: UserRole): boolean {
   return role === 'admin' || role === 'administrative';
 }
 
+// Las capacidades de interfaz reflejan los contratos existentes; el backend autoriza cada recurso.
+export function canViewIncidentList(role: UserRole): boolean {
+  return isAdministrativeRole(role);
+}
+
+export function canViewIncidentMap(role: UserRole): boolean {
+  return isAdministrativeRole(role) || ['department', 'team', 'technician', 'analyst'].includes(role);
+}
+
+export function canReadIncidentDetail(role: UserRole): boolean {
+  return isAdministrativeRole(role) || ['department', 'team', 'technician'].includes(role);
+}
+
+export function canAssignIncident(role: UserRole): boolean {
+  return isAdministrativeRole(role) || role === 'department';
+}
+
 // Respuesta pública del backend (PublicUserDto) en GET /auth/me.
 export interface BackendPublicUserDto {
   userId: string;

@@ -55,7 +55,7 @@ export function loadSession(): CurrentSession | null {
     if (!raw) continue;
     try {
       const parsed: unknown = JSON.parse(raw);
-      if (isCurrentSession(parsed)) return parsed;
+      if (isCurrentSession(parsed) && parsed.session.storage === kind) return parsed;
     } catch {
       // Contenido no JSON: se trata como sesión inexistente.
     }

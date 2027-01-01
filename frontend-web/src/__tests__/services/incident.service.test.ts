@@ -51,6 +51,17 @@ afterEach(() => {
 });
 
 describe('incident.service', () => {
+  it('consulta el listado operativo paginado sin ventana geográfica y conserva la prioridad', async () => {
+    const item = { id: INCIDENT_ID, title: 'Farola apagada', status: 'assigned', priority: 'high', createdAt: incident.createdAt };
+    const response = jsonResponse(200, [item]);
+    response.headers.set('X-Next-Cursor', 'siguiente');
+    const fetchMock = vi.fn().mockResolvedValueOnce(response);
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchIncidentPage(TOKEN, 'anterior', { priority: 'high' }, undefined, true))
+      .resolves.toEqual({ items: [item], nextCursor: 'siguiente' });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/incidents/worklist?cursor=anterior&priority=high');
+  });
+
   it.each<IncidentPageFilters>([
     {},
     { priority: 'high' },

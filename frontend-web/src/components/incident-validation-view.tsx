@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -28,9 +28,11 @@ import {
 } from '../constants/incident-styles';
 import { useIncidentValidation } from '../hooks/use-incident-validation';
 import { canEditAssignment } from '../types/assignment';
-import { isAdministrativeRole, type SessionUser } from '../types/user';
+import { canAssignIncident, isAdministrativeRole, type SessionUser } from '../types/user';
 import { AppHeader } from './app-header';
 import { IncidentAssignmentView } from './incident-assignment-view';
+import { getIncidentStatusActions } from '../utils/incident-status-actions';
+import { IncidentStatusAction } from './incident-status-action';
 import { IncidentGallery } from './incident-gallery';
 import { LogoutModal } from './logout-modal';
 import { ResolutionForm } from './resolution-form';
@@ -118,8 +120,15 @@ export function IncidentValidationView({
   const { incident, loading, loadError, outcome, reset } = validation;
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [assignmentSaving, setAssignmentSaving] = useState(false);
+  const [statusSaved, setStatusSaved] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [copiedCivicId, setCopiedCivicId] = useState(false);
+  const assignmentToken = user.source === 'backend' && canAssignIncident(user.role) ? token : null;
   const administrativeToken = user.source === 'backend' && isAdministrativeRole(user.role) ? token : null;
+
+  const loadedId = incident?.id;
+  useEffect(() => { if (!loading && loadedId) titleRef.current?.focus(); }, [loading, loadedId]);
+  useEffect(() => { if (validation.accessStatus === 401) onLogout(); }, [validation.accessStatus, onLogout]);
 
   useEffect(() => {
     if (!copiedCivicId) return;
@@ -207,7 +216,8 @@ export function IncidentValidationView({
   const priorityClass = hasAssignedPriority
     ? `${BADGE_BASE_CLASS} justify-self-start ${PRIORITY_BADGE_CLASSES[incident.priority]}`
     : `${NEUTRAL_BADGE_CLASS} justify-self-start`;
-  const hasAdminPanel = Boolean(administrativeToken);
+  const statusActions = token ? getIncidentStatusActions(user, incident) : [];
+  const hasAdminPanel = Boolean(administrativeToken || (assignmentToken && canEditAssignment(incident.status)) || statusActions.length);
 
   return (
     <ValidationShell
@@ -222,7 +232,7 @@ export function IncidentValidationView({
       <section className={`${PANEL_CLASS} mb-3.5 px-5 py-3.5`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h1 className="break-words text-xl font-bold tracking-tight text-zinc-900 [text-wrap:balance] dark:text-zinc-100">
+            <h1 ref={titleRef} tabIndex={-1} className="break-words text-xl font-bold tracking-tight text-zinc-900 [text-wrap:balance] dark:text-zinc-100">
               {incident.title}
             </h1>
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -262,6 +272,7 @@ export function IncidentValidationView({
         </div>
       </section>
 
+      {statusSaved && !statusActions.length && <p role="status" className={`${ALERT_CLASSES.emerald} mb-3`}>Estado actualizado correctamente.</p>}
       {/* Bloque principal simétrico: evidencia y descripción a la izquierda; gestión técnica a la derecha */}
       <div
         className={`grid gap-4 ${
@@ -286,7 +297,7 @@ export function IncidentValidationView({
           </div>
         </section>
 
-        {administrativeToken && (
+        {hasAdminPanel && (
           <section className="flex min-w-0 flex-col gap-3.5">
             {outcome && (
               <div role="status" className={ALERT_CLASSES.emerald}>
@@ -296,14 +307,15 @@ export function IncidentValidationView({
                 </p>
               </div>
             )}
-            <fieldset disabled={assignmentSaving} className="flex min-w-0 flex-1 flex-col">
+            {administrativeToken && <fieldset disabled={assignmentSaving || validation.submitting} className="flex min-w-0 flex-1 flex-col">
               <ResolutionForm incident={incident} validation={validation} />
-            </fieldset>
-            {canEditAssignment(incident.status) && (
+            </fieldset>}
+            {token && <IncidentStatusAction user={user} incident={incident} token={token} onSaved={(updated) => { setStatusSaved(true); validation.setIncident(updated); }} onReload={() => { setStatusSaved(false); reset(); }} onLogout={onLogout} />}
+            {assignmentToken && canEditAssignment(incident.status) && (
               <IncidentAssignmentView
                 incident={incident}
-                mode={{ token: administrativeToken }}
-                disabled={validation.submitting}
+                mode={{ token: assignmentToken, departmentLocked: user.role === 'department' }}
+                disabled={validation.submitting || validation.requiresReload || validation.accessStatus === 403}
                 onSaved={validation.setIncident}
                 onSavingChange={setAssignmentSaving}
                 onReload={reset}

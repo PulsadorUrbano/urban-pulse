@@ -50,7 +50,7 @@ function backendJwt(claims: object = {}, expInSeconds = 3600): string {
   const now = Math.floor(Date.now() / 1000);
   return [
     toBase64Url({ alg: 'HS256', typ: 'JWT' }),
-    toBase64Url({ sub: 'u-1', userId: 'u-1', username: 'admin', role: 'admin', iat: now, exp: now + expInSeconds, ...claims }),
+    toBase64Url({ sub: adminDto.userId, userId: adminDto.userId, username: 'admin', role: 'admin', iat: now, exp: now + expInSeconds, ...claims }),
     'firma-del-backend',
   ].join('.');
 }
@@ -343,12 +343,38 @@ describe('auth.service (frontend-web)', () => {
       expect(getCurrentSession()).toBeNull();
     });
 
+    it('descarta identidad civic restaurada desde una cuenta municipal', async () => {
+      saveSession(backendSession(backendJwt()));
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse(200, { ...adminDto, role: 'civic' })));
+      expect(await restoreSession()).toBeNull();
+      expect(getCurrentSession()).toBeNull();
+    });
+    it('descarta un token mal formado o con origen incompatible', () => {
+      saveSession(backendSession('invalido'));
+      expect(getCurrentSession()).toBeNull();
+      saveSession(backendSession(backendJwt({ userId: 'otra-identidad' })));
+      expect(getCurrentSession()).toBeNull();
+      const stored = backendSession(backendJwt());
+      saveSession({ ...stored, token: { ...stored.token, source: 'mock' } });
+      expect(getCurrentSession()).toBeNull();
+    });
+    it('no conserva permisos cuando /auth/me devuelve un contrato incorrecto o 403', async () => {
+      for (const response of [jsonResponse(200, { role: 'admin' }), jsonResponse(403)]) {
+        saveSession(backendSession(backendJwt()));
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response));
+        expect(await restoreSession()).toBeNull();
+        expect(getCurrentSession()).toBeNull();
+      }
+    });
+
     it('restoreSession conserva la sesión si no hay conexión', async () => {
       const token = backendJwt();
       saveSession(backendSession(token));
       vi.stubGlobal('fetch', offline());
 
-      expect((await restoreSession())?.token.accessToken).toBe(token);
+      const onOffline = vi.fn();
+      expect((await restoreSession(onOffline))?.token.accessToken).toBe(token);
+      expect(onOffline).toHaveBeenCalledOnce();
     });
 
     it('restoreSession actualiza el usuario con los datos de /auth/me', async () => {

@@ -55,6 +55,7 @@ export interface IncidentDetail {
 
 // Resumen del listado GET /incidents?civicId=...
 export interface IncidentSummary {
+  priority?: IncidentPriority;
   id: string;
   title: string;
   status: IncidentStatus;
@@ -94,7 +95,7 @@ export interface IncidentListFilters {
 
 // Cuerpo de PATCH /incidents/:id/status. El backend obtiene el actor de la sesión.
 export interface ChangeIncidentStatusInput {
-  status: 'validated' | 'rejected';
+  status: 'validated' | 'rejected' | 'in_progress' | 'resolved' | 'closed' | 'reopened';
   cause: string;
 }
 

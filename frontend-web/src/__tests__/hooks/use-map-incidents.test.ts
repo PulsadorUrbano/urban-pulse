@@ -55,7 +55,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it.each(['admin', 'administrative'] as const)('carga inicialmente sin demora para %s', async (role) => {
+it.each(['admin', 'administrative', 'department', 'team', 'technician', 'analyst'] as const)('carga inicialmente sin demora para %s', async (role) => {
   let result = render({ ...admin, role });
   expect(result.loading).toBe(true);
   expect(result.data).toBeNull();
@@ -71,11 +71,10 @@ it.each(['admin', 'administrative'] as const)('carga inicialmente sin demora par
 
 it.each<[SessionUser | null, string | null]>([
   [null, 'token'], [admin, null], [admin, ' '],
-  [{ ...admin, role: 'analyst' }, 'token'], [{ ...admin, role: 'department' }, 'token'],
-  [{ ...admin, role: 'team' }, 'token'], [{ ...admin, role: 'technician' }, 'token'],
+  [{ ...admin, role: 'auditor' }, 'token'],
   [{ ...admin, role: 'civic' }, 'token'],
   [{ ...admin, source: 'mock', fullName: 'Operador de ejemplo' }, 'token'],
-])('no consulta sin sesión administrativa real: %j', (user, token) => {
+])('no consulta sin sesión municipal habilitada: %j', (user, token) => {
   const result = render(user, token);
   result.reload();
   result.retry();
@@ -238,7 +237,7 @@ it('cerrar sesión o perder el rol cancela y oculta los resultados inmediatament
   render();
   await flushPromises();
   const signal: AbortSignal = mocks.fetchMapIncidents.mock.calls[0][2];
-  const result = render({ ...admin, role: 'analyst' });
+  const result = render({ ...admin, role: 'auditor' });
   expect(signal.aborted).toBe(true);
   expect(result.data).toBeNull();
   expect(result.loading).toBe(false);

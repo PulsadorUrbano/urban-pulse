@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { fetchIncidentPage } from '../services/incident.service';
+import { fetchIncidentPage, IncidentAccessError } from '../services/incident.service';
 import type { IncidentPageFilters, IncidentSummary } from '../types/incident';
 
 interface ListQuery {
   token: string | null;
   filters: IncidentPageFilters;
+  worklist: boolean;
 }
 
 interface PageRequest {
@@ -18,14 +19,15 @@ interface ListResult {
   items: IncidentSummary[];
   nextCursor: string | null;
   error: string | null;
+  accessStatus?: 401 | 403;
 }
 
-export function useIncidentList(token: string | null, filters: IncidentPageFilters = {}) {
+export function useIncidentList(token: string | null, filters: IncidentPageFilters = {}, worklist = false) {
   const { status, from, to, order, priority, categoryId } = filters;
   // La identidad cambia solo al cambiar sesión o criterios, no al renderizar ni al cargar otra página.
   const query = useMemo(
-    () => ({ token, filters: { status, from, to, order, priority, categoryId } }),
-    [token, status, from, to, order, priority, categoryId],
+    () => ({ token, worklist, filters: { status, from, to, order, priority, categoryId } }),
+    [token, worklist, status, from, to, order, priority, categoryId],
   );
   const [requestedPage, setRequestedPage] = useState<PageRequest | null>(null);
   const [result, setResult] = useState<ListResult | null>(null);
@@ -37,7 +39,10 @@ export function useIncidentList(token: string | null, filters: IncidentPageFilte
   useEffect(() => {
     if (!query.token) return;
     let active = true;
-    fetchIncidentPage(query.token, request.cursor, query.filters)
+    const controller = new AbortController();
+    (query.worklist
+      ? fetchIncidentPage(query.token, request.cursor, query.filters, controller.signal, true)
+      : fetchIncidentPage(query.token, request.cursor, query.filters, controller.signal))
       .then(({ items, nextCursor }) => {
         if (!active) return;
         setResult((previous) => ({
@@ -50,14 +55,15 @@ export function useIncidentList(token: string | null, filters: IncidentPageFilte
       })
       .catch((error: unknown) => {
         if (!active) return;
+        const accessStatus = error instanceof IncidentAccessError ? error.status : undefined;
         setResult((previous) => ({
-          request,
-          items: request.cursor && previous?.request.query === query ? previous.items : [],
-          nextCursor: request.cursor && previous?.request.query === query ? previous.nextCursor : null,
+          request, accessStatus,
+          items: !accessStatus && request.cursor && previous?.request.query === query ? previous.items : [],
+          nextCursor: !accessStatus && request.cursor && previous?.request.query === query ? previous.nextCursor : null,
           error: error instanceof Error ? error.message : 'No se pudo cargar el listado de incidencias.',
         }));
       });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [request, query]);
 
   // Oculta inmediatamente los datos de otra búsqueda, incluso antes de ejecutar el nuevo efecto.
@@ -76,6 +82,7 @@ export function useIncidentList(token: string | null, filters: IncidentPageFilte
     hasMore: Boolean(currentResult?.nextCursor),
     loading,
     error,
+    accessStatus: currentResult?.accessStatus ?? null,
     loadMore,
     reload: () => {
       if (token) setRequestedPage({ query });

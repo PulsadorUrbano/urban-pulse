@@ -62,12 +62,13 @@ it('muestra el estado y la prioridad guardada de una incidencia resuelta', () =>
   expect(detail).not.toContain('assignment-heading');
 });
 
-it('muestra la asignación de una reabierta solo al personal de administración', () => {
+it('muestra asignación de una reabierta a administración o departamento autorizado', () => {
   useIncidentValidation.mockReturnValue({ incident: { ...incident, status: 'reopened' }, loading: false });
 
   expect(renderDetail()).toContain('id="assignment-heading"');
   expect(renderDetail({ ...user, role: 'administrative' })).toContain('id="assignment-heading"');
-  expect(renderDetail({ ...user, role: 'department' })).not.toContain('assignment-heading');
+  expect(renderDetail({ ...user, role: 'department' })).toContain('assignment-heading');
+  expect(renderDetail({ ...user, role: 'team' })).not.toContain('assignment-heading');
 });
 
 it('conserva el detalle de un perfil de departamento y oculta el formulario de validación', () => {
@@ -92,4 +93,18 @@ it('integra el botón de vuelta bajo la cabecera en carga, error y detalle cuand
 
   useIncidentValidation.mockReturnValue({ incident: { ...incident, status: 'reported' }, loading: false });
   expect(renderDetail(user, onBack)).toContain('Volver al listado');
+});
+
+it.each(['assigned', 'in_progress'] as const)('ofrece la transición técnica solo al asignado en %s', (status) => {
+  const technician = { ...user, role: 'technician' as const };
+  useIncidentValidation.mockReturnValue({ incident: { ...incident, status, technicianId: user.id, teamId: 'equipo' }, loading: false });
+  const label = status === 'assigned' ? 'Poner en curso' : 'Resolver incidencia';
+  expect(renderDetail(technician)).toContain(label);
+  expect(renderDetail({ ...technician, id: 'otro' })).not.toContain(label);
+  expect(renderDetail()).not.toContain(label);
+});
+
+it('no ofrece una acción técnica sin equipo activo conocido en el expediente', () => {
+  useIncidentValidation.mockReturnValue({ incident: { ...incident, status: 'assigned', technicianId: user.id }, loading: false });
+  expect(renderDetail({ ...user, role: 'technician' })).not.toContain('Poner en curso');
 });
