@@ -1,6 +1,20 @@
 import exec from 'k6/execution';
-import { ENDPOINTS, call, validateEndpoint } from './lib/common.js';
+import {
+  BENCHMARK_ENDPOINTS,
+  WARMUP_WAIT_S,
+  asegurarTokensSetup,
+  call,
+  descubrirCategoriasSetup,
+  ejecutarWarmup,
+  esperarTrasWarmup,
+  validateEndpoint,
+} from './lib/common.js';
 import { evaluarRecuperacion } from './lib/evaluar-recuperacion.js';
+import {
+  construirPayloadIncidencia,
+  formatoNumero,
+  resumenWarmupMarkdown,
+} from './lib/metricas.js';
 
 const MODE = __ENV.MODE || 'mixed';
 const SLO_P95 = Number(__ENV.SLO_P95 || 500);
@@ -19,12 +33,14 @@ const RECOVERY_S = Number(__ENV.RECOVERY_S || 180);
 const PREALLOCATED_VUS = Number(__ENV.PREALLOCATED_VUS || 100);
 const MAX_VUS = Number(__ENV.MAX_VUS || 1000);
 const MAP_LIMIT = Number(__ENV.MAP_LIMIT || 100);
+const BENCHMARK_HOST = __ENV.BENCHMARK_HOST || 'sin-especificar';
+const REVISION = __ENV.REVISION || 'sin-especificar';
 
 if (!['create', 'map', 'mixed'].includes(MODE)) {
   throw new Error('MODE debe ser create, map o mixed.');
 }
 if (!Number.isFinite(SLO_P95) || SLO_P95 <= 0) {
-  throw new Error('SLO_P95 debe ser un número mayor que cero.');
+  throw new Error('SLO_P95 debe ser un numero mayor que cero.');
 }
 if (!Number.isFinite(SLO_ERR) || SLO_ERR < 0 || SLO_ERR > 1) {
   throw new Error('SLO_ERR debe estar entre 0 y 1.');
@@ -55,28 +71,30 @@ if (!Number.isInteger(MAP_LIMIT) || MAP_LIMIT < 1 || MAP_LIMIT > 1000) {
 }
 
 const ops = MODE === 'mixed' ? ['create', 'map'] : [MODE];
-const fases = ['normal', 'pico', 'recuperacion'];
-const duracionPico = SURGE_S + PEAK_S + FALL_S;
-const duracionTotal = NORMAL_S + duracionPico + RECOVERY_S;
+const fases = ['normal', 'subida', 'pico', 'bajada', 'recuperacion'];
+const duracionesFase = {
+  normal: NORMAL_S,
+  subida: SURGE_S,
+  pico: PEAK_S,
+  bajada: FALL_S,
+  recuperacion: RECOVERY_S,
+};
+const duracionTotal = NORMAL_S + SURGE_S + PEAK_S + FALL_S + RECOVERY_S;
 
-const endpointMapa = ENDPOINTS.find((endpoint) => endpoint.id === 'incident_map');
-if (!endpointMapa) {
-  throw new Error('No se encuentra GET /incidents/map en el catálogo de pruebas.');
+const endpointMapaBase = BENCHMARK_ENDPOINTS.find((endpoint) => endpoint.id === 'incident_map');
+const endpointCreate = BENCHMARK_ENDPOINTS.find((endpoint) => endpoint.id === 'incident_create');
+if (!endpointMapaBase || !endpointCreate) {
+  throw new Error('Faltan endpoints incident_map o incident_create en el catalogo.');
 }
 
-const endpointCreate = {
-  id: 'create_incident',
-  method: 'POST',
-  path: '/incidents',
-  requiereToken: true,
-};
 const endpointMap = {
-  ...endpointMapa,
-  path: endpointMapa.path.replace(/([?&])limit=\d+/, `$1limit=${MAP_LIMIT}`),
+  ...endpointMapaBase,
+  path: endpointMapaBase.path.replace(/([?&])limit=\d+/, `$1limit=${MAP_LIMIT}`),
 };
+const warmupEndpoint = { id: 'categories', method: 'GET', path: '/categories', rolToken: 'none' };
 
-if (ops.includes('create')) validateEndpoint(endpointCreate);
-if (ops.includes('map')) validateEndpoint(endpointMap);
+if (ops.includes('create')) validateEndpoint(endpointCreate, { permitirAutoLogin: true });
+if (ops.includes('map')) validateEndpoint(endpointMap, { permitirAutoLogin: true });
 
 const etapas = [
   { target: (op) => BASE[op], duration: NORMAL_S },
@@ -101,19 +119,19 @@ ops.forEach((op) => {
       target: etapa.target(op),
       duration: `${etapa.duration}s`,
     })),
-    tags: { op },
+    tags: { op, benchmark: 'true' },
   };
   umbrales[`dropped_iterations{scenario:${op}}`] = ['count>=0'];
 
   fases.forEach((fase) => {
-    const filtro = `{op:${op},phase:${fase}}`;
-    const faseInformativa = fase === 'pico';
-    umbrales[`http_req_duration${filtro}`] = faseInformativa
-      ? ['max>=0']
-      : [`p(95)<${SLO_P95}`];
-    umbrales[`http_req_failed${filtro}`] = faseInformativa
-      ? ['rate>=0']
-      : [`rate<${SLO_ERR}`];
+    const filtro = `{op:${op},phase:${fase},benchmark:true}`;
+    const faseConSlo = fase === 'normal' || fase === 'recuperacion';
+    umbrales[`http_req_duration${filtro}`] = faseConSlo
+      ? [`p(95)<${SLO_P95}`]
+      : ['max>=0'];
+    umbrales[`http_req_failed${filtro}`] = faseConSlo
+      ? [`rate<${SLO_ERR}`]
+      : ['rate>=0'];
     umbrales[`http_reqs${filtro}`] = ['count>=0'];
   });
 });
@@ -124,114 +142,122 @@ export const options = {
   summaryTrendStats: ['avg', 'med', 'p(95)', 'p(99)', 'max'],
 };
 
-function faseActual() {
-  const segundos = exec.instance.currentTestRunDuration / 1000;
+export function setup() {
+  const warmup = ejecutarWarmup(warmupEndpoint);
+  const tokens = asegurarTokensSetup({
+    necesitaAdmin: false,
+    necesitaCitizen: ops.includes('create') || !__ENV.ADMIN_TOKEN,
+  });
+  const categoryIds = ops.includes('create')
+    ? descubrirCategoriasSetup(warmup.response)
+    : [];
+
+  esperarTrasWarmup(WARMUP_WAIT_S);
+
+  return {
+    adminToken: tokens.adminToken,
+    citizenToken: tokens.citizenToken,
+    categoryIds,
+    startedAtMs: Date.now(),
+    warmup: {
+      method: warmup.method,
+      path: warmup.path,
+      status: warmup.status,
+      durationMs: warmup.durationMs,
+      ok: warmup.ok,
+      waitSeconds: warmup.waitSeconds,
+    },
+  };
+}
+
+function faseActual(startedAtMs) {
+  const segundos = Math.max(0, (Date.now() - startedAtMs) / 1000);
   if (segundos < NORMAL_S) return 'normal';
-  if (segundos < NORMAL_S + duracionPico) return 'pico';
+  if (segundos < NORMAL_S + SURGE_S) return 'subida';
+  if (segundos < NORMAL_S + SURGE_S + PEAK_S) return 'pico';
+  if (segundos < NORMAL_S + SURGE_S + PEAK_S + FALL_S) return 'bajada';
   return 'recuperacion';
 }
 
-function coordenadas() {
-  return {
-    latitude: 36.68 + Math.random() * 0.08,
-    longitude: -4.48 + Math.random() * 0.12,
-  };
+export function createIncident(datosPreparacion) {
+  const body = construirPayloadIncidencia(
+    exec.vu.idInTest * 100000 + exec.vu.iterationInScenario,
+    datosPreparacion.categoryIds,
+  );
+  call(
+    endpointCreate,
+    { op: 'create', phase: faseActual(datosPreparacion.startedAtMs) },
+    body,
+    { contexto: datosPreparacion },
+  );
 }
 
-const TITULOS = [
-  'Alcantarilla obstruida',
-  'Inundacion en la via',
-  'Problema de trafico',
-];
-
-export function createIncident() {
-  const ubicacion = coordenadas();
-  const body = {
-    title: TITULOS[Math.floor(Math.random() * TITULOS.length)],
-    description: 'Incidencia de prueba de carga k6.',
-    ...ubicacion,
-  };
-  call(endpointCreate, { op: 'create', phase: faseActual() }, body);
+export function readMap(datosPreparacion) {
+  call(
+    endpointMap,
+    { op: 'map', phase: faseActual(datosPreparacion.startedAtMs) },
+    undefined,
+    { contexto: datosPreparacion },
+  );
 }
 
-export function readMap() {
-  call(endpointMap, { op: 'map', phase: faseActual() });
-}
-
-const formato = (valor) =>
-  Number.isFinite(valor) ? valor.toFixed(1) : '-';
-const metricas = (data, nombre, op, fase) =>
-  data.metrics[`${nombre}{op:${op},phase:${fase}}`]?.values || {};
-const duracionesFase = {
-  normal: NORMAL_S,
-  pico: duracionPico,
-  recuperacion: RECOVERY_S,
-};
+const metricasFase = (data, nombre, op, fase) =>
+  data.metrics[`${nombre}{op:${op},phase:${fase},benchmark:true}`]?.values || {};
 
 export function handleSummary(data) {
-  let salida = `\n## Prueba de pico · modo ${MODE} · factor x${FACTOR}\n\n`;
+  let salida = `\n## Simulacion de pico de incidencias (issue #207) - modo ${MODE} - factor x${FACTOR}\n\n`;
   salida += `SLO: p95 < ${SLO_P95} ms; errores < ${(SLO_ERR * 100).toFixed(2)} %. `;
-  salida += `Tasas base: creación ${BASE.create} req/s, lectura ${BASE.map} req/s. `;
-  salida += `Fases: normal ${NORMAL_S}s, subida ${SURGE_S}s, pico ${PEAK_S}s, `;
-  salida += `bajada ${FALL_S}s, recuperación ${RECOVERY_S}s. Total ${duracionTotal}s.\n\n`;
-  salida += `Lectura evaluada: GET ${endpointMap.path}, consulta geoespacial de /incidents/map con bbox y zoom.\n\n`;
-  salida += '| operación | fase | req/s | p50 (ms) | p95 (ms) | p99 (ms) | peticiones | errores | error % |\n';
+  salida += `Equipo: ${BENCHMARK_HOST}. Revision: ${REVISION}.\n`;
+  salida += `Tasas base: creacion ${BASE.create} req/s, lectura mapa ${BASE.map} req/s. `;
+  salida += `Fases: normal ${NORMAL_S}s, subida ${SURGE_S}s, pico sostenido ${PEAK_S}s, `;
+  salida += `bajada ${FALL_S}s, recuperacion ${RECOVERY_S}s. Total ${duracionTotal}s.\n`;
+  salida += `Lectura evaluada: \`GET ${endpointMap.path}\`. Escritura evaluada: \`POST /incidents\` (sin subidas S3).\n\n`;
+  salida += resumenWarmupMarkdown(data, warmupEndpoint.method, warmupEndpoint.path, WARMUP_WAIT_S);
+
+  salida += '### Metricas por fase (pico sostenido separado de subida y bajada)\n\n';
+  salida += '| operacion | fase | req/s | p50 (ms) | p95 (ms) | p99 (ms) | peticiones | errores | error % |\n';
   salida += '|---|---|---:|---:|---:|---:|---:|---:|---:|\n';
 
   const estadisticas = {};
   ops.forEach((op) => {
     fases.forEach((fase) => {
-      const duracion = metricas(data, 'http_req_duration', op, fase);
-      const peticiones = metricas(data, 'http_reqs', op, fase).count || 0;
-      const tasaErroresMedida = metricas(
-        data,
-        'http_req_failed',
-        op,
-        fase,
-      ).rate;
-      const tasaErrores = Number.isFinite(tasaErroresMedida)
-        ? tasaErroresMedida
-        : 0;
-      const porcentajeErrores = Math.round(tasaErrores * peticiones);
+      const duracion = metricasFase(data, 'http_req_duration', op, fase);
+      const peticiones = metricasFase(data, 'http_reqs', op, fase).count || 0;
+      const tasaErroresMedida = metricasFase(data, 'http_req_failed', op, fase).rate;
+      const tasaErrores = Number.isFinite(tasaErroresMedida) ? tasaErroresMedida : 0;
+      const errores = Math.round(tasaErrores * peticiones);
       estadisticas[`${op}:${fase}`] = {
         p95: duracion['p(95)'],
         tasaErrores: tasaErroresMedida,
       };
       salida += `| ${op} | ${fase} | ${(peticiones / duracionesFase[fase]).toFixed(1)} | `;
-      salida += `${formato(duracion.med)} | ${formato(duracion['p(95)'])} | `;
-      salida += `${formato(duracion['p(99)'])} | ${peticiones} | ${porcentajeErrores} | `;
+      salida += `${formatoNumero(duracion.med)} | ${formatoNumero(duracion['p(95)'])} | `;
+      salida += `${formatoNumero(duracion['p(99)'])} | ${peticiones} | ${errores} | `;
       salida += `${(tasaErrores * 100).toFixed(2)}% |\n`;
     });
   });
 
-  salida += '\n### Impacto y recuperación\n\n';
-  salida += '| operación | p95 pico / normal | p95 recuperación / normal | iteraciones descartadas | ¿recupera? |\n';
+  salida += '\n### Impacto del pico sostenido y recuperacion\n\n';
+  salida += '| operacion | p95 pico / normal | p95 recuperacion / normal | iteraciones descartadas | recupera |\n';
   salida += '|---|---:|---:|---:|:--:|\n';
   ops.forEach((op) => {
     const normal = estadisticas[`${op}:normal`];
     const pico = estadisticas[`${op}:pico`];
     const recuperacion = estadisticas[`${op}:recuperacion`];
-    const descartadas =
-      data.metrics[`dropped_iterations{scenario:${op}}`]?.values.count || 0;
-    const evaluacion = evaluarRecuperacion(
-      normal,
-      recuperacion,
-      SLO_P95,
-      SLO_ERR,
-    );
-    const puedeComparar = evaluacion.puedeComparar;
-    const recupera = evaluacion.recuperada;
+    const descartadas = data.metrics[`dropped_iterations{scenario:${op}}`]?.values.count || 0;
+    const evaluacion = evaluarRecuperacion(normal, recuperacion, SLO_P95, SLO_ERR);
     const ratioPico =
-      puedeComparar && Number.isFinite(pico.p95)
+      evaluacion.puedeComparar && Number.isFinite(pico.p95)
         ? `${(pico.p95 / normal.p95).toFixed(1)}x`
         : '-';
-    const ratioRecuperacion = puedeComparar
+    const ratioRecuperacion = evaluacion.puedeComparar
       ? `${(recuperacion.p95 / normal.p95).toFixed(1)}x`
       : '-';
-    salida += `| ${op} | ${ratioPico} | ${ratioRecuperacion} | ${descartadas} | ${recupera ? 'Sí' : 'No'} |\n`;
+    salida += `| ${op} | ${ratioPico} | ${ratioRecuperacion} | ${descartadas} | ${evaluacion.recuperada ? 'Si' : 'No'} |\n`;
   });
-  salida += `\nSe considera recuperado si la fase normal cumple p95 < ${SLO_P95} ms y errores < ${(SLO_ERR * 100).toFixed(2)} %, la recuperación también cumple ambos SLO y su p95 vuelve a ≤ 1.2x la fase normal.\n`;
-  salida += 'Las incidencias creadas durante la prueba quedan persistidas; no se eliminan automáticamente.\n';
+
+  salida += `\nSe considera recuperado si la fase normal cumple p95 < ${SLO_P95} ms y errores < ${(SLO_ERR * 100).toFixed(2)} %, la recuperacion cumple ambos SLO y su p95 vuelve a <= 1.2x la fase normal.\n`;
+  salida += 'Las incidencias creadas durante la prueba permanecen persistidas en la BD de pruebas.\n';
 
   return {
     stdout: salida,
