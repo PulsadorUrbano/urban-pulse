@@ -30,6 +30,81 @@ describe('Mapa municipal con ámbito y respuestas acotadas', () => {
     query.mockReset().mockResolvedValue([]);
   });
 
+  it('lista trabajo del técnico sin bbox ni zoom, ordenado antes de paginar', async () => {
+    const tecnico = {
+      ...usuario,
+      role: 'technician' as const,
+      equipoId: usuario.id,
+      esTecnico: true,
+    };
+    const fecha = new Date('2027-01-01T10:00:00.000Z');
+    query.mockResolvedValue([
+      {
+        id: usuario.id,
+        title: 'Pendiente alta',
+        status: 'assigned',
+        priority: 'high',
+        createdAt: fecha,
+        orden: 0,
+      },
+      {
+        id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        title: 'Resuelta',
+        status: 'resolved',
+        priority: 'high',
+        createdAt: fecha,
+        orden: 3,
+      },
+    ]);
+    const pagina = await servicio.consultarTrabajo(
+      { limit: 1, order: 'newest' },
+      tecnico,
+    );
+    expect(pagina.items).toEqual([
+      {
+        id: usuario.id,
+        title: 'Pendiente alta',
+        status: 'assigned',
+        priority: 'high',
+        createdAt: fecha.toISOString(),
+      },
+    ]);
+    expect(pagina.nextCursor).not.toBeNull();
+    expect(sql().text).toContain('i."technicianId"');
+    expect(sql().text).toContain('i."teamId"');
+    expect(sql().text).toContain('ORDER BY orden, "createdAt" DESC, id LIMIT');
+    expect(sql().text).not.toContain('ST_MakeEnvelope');
+    expect(sql().text).toContain("WHEN 'high' THEN 0");
+    const cursor = JSON.parse(
+      Buffer.from(pagina.nextCursor!, 'base64url').toString('utf8'),
+    );
+    expect(cursor.ordenTrabajo).toBe(0);
+    query.mockClear().mockResolvedValue([]);
+    await servicio.consultarTrabajo(
+      { limit: 1, order: 'newest', cursor },
+      tecnico,
+    );
+    expect(sql().text).toContain('orden >');
+  });
+
+  it('deniega trabajo al analista y al técnico sin equipo', async () => {
+    for (const actor of [
+      { ...usuario, role: 'analyst' as const },
+      { ...usuario, role: 'technician' as const, esTecnico: true },
+    ]) {
+      await expect(
+        servicio.consultarTrabajo({ limit: 10 }, actor),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    }
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('calcula la prioridad máxima de los miembros del grupo en el servidor', async () => {
+    await servicio.consultar({ ...consulta, zoom: 12 }, usuario);
+    expect(sql().text).toContain("bool_or(priority = 'high')");
+    expect(sql().text).toContain("bool_or(priority = 'medium')");
+  });
+
   it.each(['admin', 'administrative', 'analyst'] as const)(
     'permite consulta global a %s',
     async (role) => {

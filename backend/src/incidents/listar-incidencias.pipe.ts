@@ -227,7 +227,18 @@ export class ListarIncidenciasPipe implements PipeTransform<
       ) {
         throw new Error('Invalid cursor');
       }
+      if (
+        'ordenTrabajo' in contenido &&
+        (typeof contenido.ordenTrabajo !== 'number' ||
+          !Number.isInteger(contenido.ordenTrabajo) ||
+          contenido.ordenTrabajo < 0 ||
+          contenido.ordenTrabajo > 5)
+      )
+        throw new Error('Invalid cursor');
       return {
+        ...('ordenTrabajo' in contenido
+          ? { ordenTrabajo: contenido.ordenTrabajo as number }
+          : {}),
         id: contenido.id.toLowerCase(),
         createdAt: new Date(contenido.createdAt).toISOString(),
         pagina: contenido.pagina,

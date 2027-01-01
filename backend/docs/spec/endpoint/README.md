@@ -43,6 +43,8 @@ Al añadir, modificar o retirar un endpoint, actualizar su carpeta en el mismo c
 
 ## Endpoints documentados
 
+- [Listado operativo por ámbito](get-incidents-worklist/README.md): GET /incidents/worklist, paginado y ordenado por trabajo pendiente y prioridad.
+
 - [Consultar el mapa municipal](get-incidents-map/README.md): GET /incidents/map, ventana y filtros con JWT, agrupación en servidor y visibilidad por ámbito municipal. Implementación en rama, pendiente de integración y despliegue.
 
 - [Consultar opciones de asignación](get-incidents-assignment-options/README.md): GET /incidents/assignment-options, operadores autenticados.
