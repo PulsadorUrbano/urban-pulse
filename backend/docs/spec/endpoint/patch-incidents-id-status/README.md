@@ -21,3 +21,7 @@ El cambio, sus historiales actuales, la versión por incidencia y un evento pend
 
 - [Especificación de outbox](../../features/26-12-08-outbox-auditoria/spec.md).
 - [Plan y comprobaciones](../../features/26-12-08-outbox-auditoria/plan.md).
+
+## Agrupación (#340)
+
+Si la incidencia es principal, el cambio se aplica también a sus hijas en la misma transacción, con historial y evento propios. Si es hija responde 409: se gestiona desde su principal. [Especificación](../../../../../docs/spec/features/27-01-01-unificacion-reportes/spec.md).

@@ -57,6 +57,7 @@ function preparar() {
         versionAuditoria: ++fila.versionAuditoria,
       })),
       findUnique: vi.fn(async () => ({ ...fila })),
+      findMany: vi.fn(async () => []),
       updateMany: vi.fn(async ({ data }: { data: object }) => {
         Object.assign(fila, data);
         return { count: 1 };

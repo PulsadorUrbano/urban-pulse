@@ -213,7 +213,7 @@ describe('Asignación manual de prioridad', () => {
         operador,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
-    await expect(servicio.findOne(creada.id, operador)).resolves.toEqual(
+    await expect(servicio.findOne(creada.id, operador)).resolves.toMatchObject(
       creada,
     );
     await expect(

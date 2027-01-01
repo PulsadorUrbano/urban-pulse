@@ -1,7 +1,7 @@
 # GET /incidents/duplicate-candidates - Posibles incidencias duplicadas
 
 - Fecha de revisión: 2027-01-02.
-- Estado: implementado en la rama de #337, pendiente de integrar. Consulta verificada con PostgreSQL real; recorrido HTTP con JWT no ejecutado.
+- Estado: implementado en la rama de #337, pendiente de integrar. Consulta verificada con PostgreSQL real; permisos y filtro por incidencia recorridos por HTTP con JWT.
 - Acceso: `Authorization: Bearer <JWT>` y rol `admin` o `administrative`.
 - Finalidad: proponer al personal parejas de incidencias que podrían ser el mismo problema. Solo lectura: no une nada.
 

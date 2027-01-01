@@ -72,7 +72,7 @@ export async function conBaseDesechable(nombre, verificar) {
     prisma = new PrismaClient({
       adapter: new PrismaPg({ connectionString: url }),
     });
-    await verificar({ prisma, migraciones, migrar });
+    await verificar({ prisma, url, migraciones, migrar });
     console.log(`Base de evidencias conservada: ${base}.`);
   } finally {
     await prisma?.$disconnect();

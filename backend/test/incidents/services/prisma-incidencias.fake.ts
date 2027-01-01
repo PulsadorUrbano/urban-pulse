@@ -60,6 +60,7 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
         departmentId: null,
         teamId: null,
         technicianId: null,
+        principalId: null,
         location: null,
       };
       delete created.location;
@@ -96,6 +97,8 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
       const where = args.where ? objeto(args.where) : {};
       let rows = incidencias.filter(
         (row) =>
+          (where.principalId === undefined ||
+            row.principalId === where.principalId) &&
           (where.civicId === undefined || row.civicId === where.civicId) &&
           (where.status === undefined || row.status === where.status) &&
           (where.priority === undefined || row.priority === where.priority) &&
@@ -145,6 +148,10 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
         id: row.id,
         title: row.title,
         status: row.status,
+        priority: row.priority,
+        departmentId: row.departmentId,
+        teamId: row.teamId,
+        technicianId: row.technicianId,
         createdAt: row.createdAt,
         categoryId: row.categoryId,
         urbanAssetId: row.urbanAssetId,
@@ -212,6 +219,9 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
     if (!incident) return null;
     return {
       ...clonar(incident),
+      _count: {
+        hijas: incidencias.filter((row) => row.principalId === id).length,
+      },
       categoria: incident.categoryId ? { name: 'Iluminación' } : null,
       location: clonar(
         ubicaciones.find((row) => String(row.incidentId) === id) ?? null,

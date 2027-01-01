@@ -71,7 +71,7 @@ Invariantes garantizadas por la base de datos, también con operaciones concurre
 
 ### 4.4 Concurrencia y reintentos
 
-- Se bloquean las filas afectadas en orden de UUID, también en los cambios de estado, prioridad y asignación de una principal. Relación, historiales y outbox se guardan en una única transacción, sin llamadas a RabbitMQ, S3 ni HTTP.
+- Unir, separar y los cambios de una principal bloquean primero la principal, y las uniones se hacen de una en una. Así una hija no cambia de grupo a mitad de una operación ni hay esperas cruzadas. Relación, historiales y outbox se guardan en una única transacción, sin llamadas a RabbitMQ, S3 ni HTTP.
 - La petición incluye la versión esperada de las incidencias. Si alguna ha cambiado, se responde `409` e indica que hay que recargar.
 - Repetir una unión ya hecha con la misma principal devuelve el estado actual sin cambios ni eventos nuevos. Por eso no se necesita una tabla de operaciones ni una clave de idempotencia.
 
@@ -94,7 +94,7 @@ Los contratos actuales se mantienen. Rutas nuevas, todas para `admin` y `adminis
 
 - `GET /incidents` municipal y el mapa devuelven solo incidencias sin principal.
 - El listado de un ciudadano devuelve todas las suyas, sean sueltas, principales o hijas. Sus identificadores y enlaces no cambian.
-- El detalle municipal añade la principal y el número de hijas. El detalle que recibe la ciudadanía no revela que existe un grupo.
+- El detalle municipal añade `principalId`, `childrenCount` y `version`, que es el valor de `expectedVersion` o `expectedChildVersion`. El detalle que recibe la ciudadanía no revela que existe un grupo.
 
 ## 7. Seguridad y privacidad
 

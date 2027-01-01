@@ -453,7 +453,7 @@ describe('IncidentsService', () => {
       new OutboxAuditoriaService(),
     );
 
-    await expect(secondService.findOne(created.id, operador)).resolves.toEqual(
+    await expect(secondService.findOne(created.id, operador)).resolves.toMatchObject(
       created,
     );
     await module.close();
@@ -495,7 +495,7 @@ describe('IncidentsService', () => {
       role: 'civic',
       ciudadanoId: input.civicId,
     });
-    expect(await service.findOne(created.id, operador)).toEqual(created);
+    expect(await service.findOne(created.id, operador)).toMatchObject(created);
     await module.close();
   });
 

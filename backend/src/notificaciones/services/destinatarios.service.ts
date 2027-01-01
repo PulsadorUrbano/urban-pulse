@@ -35,6 +35,7 @@ export class DestinatariosService {
       where: { id: incidenciaId },
       select: {
         title: true,
+        principalId: true,
         civic: {
           select: {
             user: { select: CAMPOS_USUARIO },
@@ -49,7 +50,10 @@ export class DestinatariosService {
     let usuarios: Usuario[];
     if (consulta.notice === 'assigned') {
       // Si se ha reasignado, el técnico anterior ya no debe recibir el aviso.
-      const tecnico = incidencia.technician?.user;
+      // Una hija se asigna junto a su principal: el técnico solo recibe el aviso de esta.
+      const tecnico = incidencia.principalId
+        ? undefined
+        : incidencia.technician?.user;
       usuarios = tecnico?.id === consulta.technicianId ? [tecnico] : [];
     } else if (consulta.notice === 'resolved') {
       const { user, dispositivosPush } = incidencia.civic;

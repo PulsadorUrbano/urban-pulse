@@ -70,13 +70,17 @@ Límites: el conjunto es ficticio y lo ha escrito la misma parte que eligió los
 
 ## 5. Fase 3 — API de agrupación (#340)
 
-- [ ] DTO, validación, permisos, OpenAPI y fichas del catálogo de endpoints.
-- [ ] Unión con sus reglas y puesta al día de la hija; separación; historial. Todo detrás de una opción desactivada por defecto.
-- [ ] Cascada de estado, prioridad y asignación, con bloqueo en orden de UUID, y rechazo de cambios directos en las hijas.
-- [ ] Excluir las hijas del listado municipal, del mapa y de las métricas; mantenerlas en el listado de su ciudadano.
-- [ ] Destinatarios de `assigned`: lista vacía si la incidencia es hija.
-- [ ] Probar uniones simultáneas, unión frente a cambio de estado, reintentos, prioridad superior, activos distintos y estados no permitidos.
-- Salida: AC01-AC05.
+- [x] DTO, validación, permisos, OpenAPI y fichas del catálogo de endpoints.
+- [x] Unión con sus reglas y puesta al día de la hija; separación; historial. Todo detrás de `INCIDENT_GROUPING_ENABLED`, desactivada por defecto.
+- [x] Cascada de estado, prioridad y asignación, bloqueando primero la principal, y rechazo de cambios directos en las hijas.
+- [x] Excluir las hijas del listado municipal y del mapa; mantenerlas en el listado de su ciudadano. El backend no tiene métricas propias: las de la web se revisan en la fase 5.
+- [x] Destinatarios de `assigned`: lista vacía si la incidencia es hija.
+- [x] Probar uniones simultáneas, unión frente a cambio de estado, reintentos, prioridad superior, activos distintos y estados no permitidos.
+- Salida: AC01-AC05 en el backend; la parte visual corresponde a las fases 5 y 6.
+
+Comprobado el 2027-01-02 con `verify:agrupacion`, que recorre la API por HTTP con JWT reales, sin DEV_MODE y con PostgreSQL 16: permisos por rol, las 12 combinaciones no permitidas, cascada con un evento v1 por incidencia, reversión completa si falla una hija y 15 rondas de operaciones simultáneas.
+
+Pendiente al integrar: `GET /incidents/worklist`, de la PR #346, tendrá que excluir también las hijas.
 
 ## 6. Fase 4 — Avisos (#342)
 

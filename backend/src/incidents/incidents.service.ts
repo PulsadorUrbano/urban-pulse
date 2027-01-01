@@ -21,6 +21,14 @@ import type {
   IncidentLocationModel as PrismaIncidentLocation,
 } from '../generated/prisma/models.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { tieneAmbitoMunicipal } from './ambito-municipal.js';
+import {
+  aplicarAsignacion,
+  aplicarEstado,
+  aplicarPrioridad,
+  buscarHijas,
+  exigirSinPrincipal,
+} from './cambios-incidencia.js';
 import { normalizeCategoryName } from './category.js';
 import type {
   CambiarEstadoIncidenciaInput,
@@ -273,7 +281,8 @@ export class IncidentsService {
     try {
       incidencias = await this.prisma.incident.findMany({
         where: {
-          ...(civicId ? { civicId } : {}),
+          // Un ciudadano ve todas las suyas; el listado municipal, solo una por grupo.
+          ...(civicId ? { civicId } : { principalId: null }),
           ...(filtrosAplicados.status
             ? { status: filtrosAplicados.status }
             : {}),
@@ -383,28 +392,21 @@ export class IncidentsService {
     try {
       incident = await this.prisma.incident.findUnique({
         where: { id: id.toLowerCase() },
-        include: incluirAgregado,
+        include: { ...incluirAgregado, _count: { select: { hijas: true } } },
       });
     } catch {
       throw this.errorPersistencia('consultar la incidencia');
     }
     if (!incident) throw new NotFoundException('La incidencia no existe');
-    if (
-      !['admin', 'administrative'].includes(usuario.role) &&
-      incident.civicId !== usuario.ciudadanoId?.toLowerCase() &&
-      !(
-        usuario.role === 'department' &&
-        usuario.departamentoId &&
-        incident.departmentId === usuario.departamentoId
-      ) &&
-      !(
-        ['team', 'technician'].includes(usuario.role) &&
-        incident.teamId &&
-        incident.teamId === usuario.equipoId
-      )
-    ) {
+    if (tieneAmbitoMunicipal(usuario, incident))
+      return {
+        ...this.serializar(incident),
+        principalId: incident.principalId,
+        childrenCount: incident._count.hijas,
+        version: Number(incident.versionAuditoria),
+      };
+    if (incident.civicId !== usuario.ciudadanoId?.toLowerCase())
       throw new NotFoundException('La incidencia no existe');
-    }
     return this.serializar(incident);
   }
 
@@ -482,6 +484,9 @@ export class IncidentsService {
         const actual = await tx.incident.findUnique({
           where: { id },
           select: {
+            id: true,
+            principalId: true,
+            priority: true,
             status: true,
             departmentId: true,
             teamId: true,
@@ -489,6 +494,7 @@ export class IncidentsService {
           },
         });
         if (!actual) throw new NotFoundException('La incidencia no existe');
+        exigirSinPrincipal(actual);
         if (!['validated', 'assigned', 'reopened'].includes(actual.status)) {
           throw new ConflictException(
             'Solo se puede asignar una incidencia validada o asignada',
@@ -569,71 +575,14 @@ export class IncidentsService {
           }
         }
 
-        const actualizadas = await tx.incident.updateMany({
-          where: {
-            id,
-            status: actual.status,
-            departmentId: actual.departmentId,
-            teamId: actual.teamId,
-            technicianId: actual.technicianId,
-          },
-          data: { departmentId, teamId, technicianId, status: 'assigned' },
-        });
-        if (actualizadas.count !== 1) {
-          throw new ConflictException(
-            'La asignación cambió durante la operación',
-          );
-        }
-        await tx.cambioAsignacion.create({
-          data: {
-            incidenciaId: id,
-            actorId: usuario.id,
-            motivo: comentarios,
-            departamentoAnteriorId: actual.departmentId,
-            equipoAnteriorId: actual.teamId,
-            tecnicoAnteriorId: actual.technicianId,
-            departamentoNuevoId: departmentId,
-            equipoNuevoId: teamId,
-            tecnicoNuevoId: technicianId,
-          },
-        });
-        if (actual.status !== 'assigned')
-          await tx.cambioEstado.create({
-            data: {
-              incidenciaId: id,
-              actorId: usuario.id,
-              nuevoEstado: 'assigned',
-              motivo: comentarios ?? 'Asignación de incidencia',
-            },
-          });
-        await this.auditoria.registrar(
+        const contexto = {
           tx,
-          id,
-          this.auditoria.actorUsuario(usuario),
-          {
-            action: 'incident.assignment_changed',
-            changes: {
-              departmentId: {
-                before: actual.departmentId,
-                after: departmentId,
-              },
-              teamId: { before: actual.teamId, after: teamId },
-              technicianId: {
-                before: actual.technicianId,
-                after: technicianId,
-              },
-              ...(actual.status !== 'assigned'
-                ? {
-                    status: {
-                      before: actual.status,
-                      after: 'assigned' as const,
-                    },
-                  }
-                : {}),
-            },
-          },
-          comentarios,
-        );
+          auditoria: this.auditoria,
+          actor: this.auditoria.actorUsuario(usuario),
+        };
+        const destino = { departmentId, teamId, technicianId };
+        for (const incidencia of [actual, ...(await buscarHijas(tx, id))])
+          await aplicarAsignacion(contexto, incidencia, destino, comentarios);
         return tx.incident.findUnique({
           where: { id },
           include: incluirAgregado,
@@ -666,6 +615,7 @@ export class IncidentsService {
         await this.auditoria.bloquear(tx, id);
         const actual = await tx.incident.findUnique({ where: { id } });
         if (!actual) throw new NotFoundException('La incidencia no existe');
+        exigirSinPrincipal(actual);
         const destinos: Record<PrismaIncident['status'], readonly string[]> = {
           reported: ['validated', 'rejected'],
           validated: [],
@@ -697,40 +647,18 @@ export class IncidentsService {
             : administracion || departamento;
         if (!permitida)
           throw new ForbiddenException('No puede realizar esta transición');
-        const cambios = await tx.incident.updateMany({
-          where: {
-            id,
-            status: actual.status,
-            departmentId: actual.departmentId,
-            teamId: actual.teamId,
-            technicianId: actual.technicianId,
-          },
-          data: { status: entrada.status },
-        });
-        if (cambios.count !== 1)
-          throw new ConflictException(
-            'La incidencia cambió durante la operación',
-          );
-        await tx.cambioEstado.create({
-          data: {
-            incidenciaId: id,
-            actorId: usuario.id,
-            nuevoEstado: entrada.status,
-            motivo: entrada.cause.trim(),
-          },
-        });
-        await this.auditoria.registrar(
+        const contexto = {
           tx,
-          id,
-          this.auditoria.actorUsuario(usuario),
-          {
-            action: 'incident.status_changed',
-            changes: {
-              status: { before: actual.status, after: entrada.status },
-            },
-          },
-          entrada.cause,
-        );
+          auditoria: this.auditoria,
+          actor: this.auditoria.actorUsuario(usuario),
+        };
+        for (const incidencia of [actual, ...(await buscarHijas(tx, id))])
+          await aplicarEstado(
+            contexto,
+            incidencia,
+            entrada.status,
+            entrada.cause.trim(),
+          );
         return tx.incident.findUnique({
           where: { id },
           include: incluirAgregado,
@@ -790,7 +718,6 @@ export class IncidentsService {
       idIncidencia,
       entrada,
       this.auditoria.actorUsuario(usuario),
-      true,
     );
   }
 
@@ -798,19 +725,16 @@ export class IncidentsService {
     idIncidencia: string,
     entrada: CambiarPrioridadIncidenciaInput,
   ): Promise<Incident> {
-    return this.guardarCambioPrioridad(
-      idIncidencia,
-      entrada,
-      { type: 'service', id: 'backend.priority' },
-      false,
-    );
+    return this.guardarCambioPrioridad(idIncidencia, entrada, {
+      type: 'service',
+      id: 'backend.priority',
+    });
   }
 
   private async guardarCambioPrioridad(
     idIncidencia: string,
     entrada: CambiarPrioridadIncidenciaInput,
     actor: ActorAuditoria,
-    esManual: boolean,
   ): Promise<Incident> {
     if (
       !['low', 'medium', 'high'].includes(entrada.priority) ||
@@ -821,49 +745,25 @@ export class IncidentsService {
       );
     }
     const id = idIncidencia.toLowerCase();
-    const cambio: CambioPrioridadModel = {
-      id: randomUUID(),
-      incidenciaId: id,
-      actorId: actor.type === 'user' ? actor.id : null,
-      nuevaPrioridad: entrada.priority,
-      motivo: entrada.cause.trim(),
-      esManual,
-      fechaCreacion: new Date(),
-    };
-
     let resultado: IncidenciaConAgregado | null;
     try {
       resultado = await this.prisma.$transaction(async (tx) => {
         await this.auditoria.bloquear(tx, id);
-        const anterior = await tx.incident.findUnique({ where: { id } });
-        if (!anterior) throw new NotFoundException('La incidencia no existe');
-        const actualizadas = await tx.incident.updateMany({
-          where: { id, status: 'validated' },
-          data: { priority: entrada.priority },
-        });
-        if (actualizadas.count === 0) {
-          const existe = await tx.incident.findUnique({
-            where: { id },
-            select: { id: true },
-          });
-          if (!existe) throw new NotFoundException('La incidencia no existe');
+        const actual = await tx.incident.findUnique({ where: { id } });
+        if (!actual) throw new NotFoundException('La incidencia no existe');
+        exigirSinPrincipal(actual);
+        if (actual.status !== 'validated')
           throw new ConflictException(
             'Solo se puede asignar prioridad a una incidencia validada',
           );
-        }
-        await tx.cambioPrioridad.create({ data: cambio });
-        await this.auditoria.registrar(
-          tx,
-          id,
-          actor,
-          {
-            action: 'incident.priority_changed',
-            changes: {
-              priority: { before: anterior.priority, after: entrada.priority },
-            },
-          },
-          entrada.cause,
-        );
+        const contexto = { tx, auditoria: this.auditoria, actor };
+        for (const incidencia of [actual, ...(await buscarHijas(tx, id))])
+          await aplicarPrioridad(
+            contexto,
+            incidencia,
+            entrada.priority,
+            entrada.cause.trim(),
+          );
         return tx.incident.findUnique({
           where: { id },
           include: incluirAgregado,

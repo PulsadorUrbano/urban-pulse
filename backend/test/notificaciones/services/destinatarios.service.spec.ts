@@ -52,6 +52,20 @@ describe('Destinatarios de notificaciones', () => {
     });
   });
 
+  it('no repite al técnico el aviso de asignación por cada hija', async () => {
+    const consulta = { notice: 'assigned', technicianId: 'tecnico' } as const;
+    await expect(
+      servicio.consultar('incidencia', consulta),
+    ).resolves.toMatchObject({ recipients: [{ userId: 'tecnico' }] });
+    incidencia({ principalId: 'principal' });
+    await expect(
+      servicio.consultar('incidencia', consulta),
+    ).resolves.toMatchObject({ recipients: [] });
+    await expect(
+      servicio.consultar('incidencia', { notice: 'resolved' }),
+    ).resolves.toMatchObject({ recipients: [{ userId: 'ciudadano' }] });
+  });
+
   it('avisa de la resolución solo a quien creó la incidencia', async () => {
     await expect(
       servicio.consultar('incidencia', { notice: 'resolved' }),

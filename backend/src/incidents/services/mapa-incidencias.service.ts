@@ -60,6 +60,7 @@ export class MapaIncidenciasService {
     } = consulta;
     const condiciones = [
       ambito,
+      Prisma.sql`i."principalId" IS NULL`,
       Prisma.sql`
       ST_SetSRID(ST_MakePoint(l.longitude, l.latitude), 4326)
       && ST_MakeEnvelope(${minLon}::float8, ${minLat}::float8, ${maxLon}::float8, ${maxLat}::float8, 4326)`,

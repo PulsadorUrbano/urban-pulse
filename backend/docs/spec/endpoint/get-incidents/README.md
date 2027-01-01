@@ -59,3 +59,7 @@ PostgreSQL no disponible devuelve 503. La respuesta no incluye historial.
 - [Plan y comprobaciones de filtros](../../features/26-11-25-filtrar-listado-incidencias/plan.md).
 
 > Excepción local: con `DEV_MODE=true` y `NODE_ENV=development` se omiten JWT, rol y propiedad, usando las identidades de desarrollo. Las validaciones y las escrituras reales se mantienen. Véase [especificación de DEV_MODE](../../features/26-11-29-swagger-dev-mode/spec.md).
+
+## Agrupación (#340)
+
+Sin `civicId` no aparecen las incidencias hijas: cada grupo se ve una vez, por su principal. Con `civicId` se devuelven todas las de esa persona. [Especificación](../../../../../docs/spec/features/27-01-01-unificacion-reportes/spec.md).

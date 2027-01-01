@@ -55,3 +55,7 @@ Errores: 400 por datos inválidos, 401 sin el token correcto y 404 si la inciden
 - [Spec](../../features/26-12-25-destinatarios-notificaciones/spec.md) y [plan](../../features/26-12-25-destinatarios-notificaciones/plan.md).
 - [Spec de los tokens push](../../features/26-12-28-tokens-push-notificaciones/spec.md).
 - [Controlador](../../../../src/notificaciones/controllers/destinatarios.controller.ts), [pipe](../../../../src/notificaciones/pipes/destinatarios.pipe.ts) y [servicio](../../../../src/notificaciones/services/destinatarios.service.ts).
+
+## Agrupación (#340)
+
+Con `assigned`, una incidencia hija devuelve `recipients` vacío: el técnico ya recibe el aviso de la principal. El resto de avisos no cambia. [Especificación](../../../../../docs/spec/features/27-01-01-unificacion-reportes/spec.md).
