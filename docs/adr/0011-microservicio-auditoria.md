@@ -1,7 +1,8 @@
 # ADR 0011: Microservicio de auditoría con base independiente y comunicación asíncrona
 
-- Estado: Propuesto, pendiente de revisión.
+- Estado: Propuesto, pendiente de revisión formal y validación del cliente; implementación técnica disponible.
 - Fecha de registro: 2026-11-30.
+- Actualización técnica: 2026-12-30, #279. Responsable: Artina, con asistencia de Codex (GPT-6, variante exacta no expuesta).
 - Relacionados: [Diseño de auditoría](../disenyo/disenyo.md#auditoría), [arquitectura del proyecto](../architecture.md), [unificación de incidencias](0008-unificacion-incidencias.md).
 
 ## Contexto
@@ -10,27 +11,27 @@ El backend guarda cambios de estado, prioridad y asignación en la base de datos
 
 La gestión de incidencias debe poder continuar si auditoría o la mensajería no están disponibles temporalmente. También hay que evitar que una caída del backend deje un cambio confirmado sin su evento de auditoría. El UUID de la incidencia debe mantenerse entre servicios.
 
-La funcionalidad todavía no está implementada. Los contratos, el dashboard y el plan de verificación se detallan en el [DD-005](../disenyo/disenyo.md#auditoría).
+Las fases #246, #251, #257, #262, #267 y #273 implementan infraestructura, outbox, publicación, consumo, consultas y dashboard. #279 añade observabilidad, recorrido integrado, mediciones y documentación operativa. El diseño de referencia está en el [DD-005 consolidado](../disenyo/disenyo.md#auditoría); contratos y resultados reales en [auditoría](../auditoria/contratos.md) y el [plan de #279](../spec/features/26-12-19-validacion-operacion-auditoria/plan.md).
 
-## Decisión propuesta
+## Decisión implementada
 
-Crear un microservicio `audit-service` en NestJS y TypeScript, con una base PostgreSQL independiente (`audit-db`), credenciales propias y sin acceso directo a las tablas de la base principal. Se reutiliza el stack del equipo y se guardan campos comunes para consultar y los detalles del cambio en JSONB.
+El microservicio `audit-service` usa NestJS y TypeScript, con PostgreSQL independiente (`audit-db`), credenciales propias y sin acceso directo a las tablas de la base principal. Reutiliza el stack del equipo y guarda campos comunes para consultar y los detalles del cambio en JSONB.
 
-Comunicar los cambios mediante RabbitMQ y una tabla de eventos pendientes (*outbox*) en la base del backend. El cambio de negocio, su versión y el evento se guardarán en una misma transacción. Si no se puede guardar el evento, tampoco se confirmará el cambio. Un publicador enviará los pendientes fuera de esa transacción y los marcará como publicados tras confirmar su recepción y enrutamiento en RabbitMQ.
+Los cambios se comunican mediante RabbitMQ y una tabla de eventos pendientes (*outbox*) en la base del backend. El cambio de negocio, su versión y el evento se guardan en la misma transacción; si no se puede guardar el evento se revierte el cambio. El publicador envía fuera de esa transacción y marca publicación tras confirmar recepción y enrutamiento en RabbitMQ. El productor no tiene un flag de desactivación: apagar el publicador acumula pendientes, conservando captura.
 
-Se utilizarán colas duraderas, mensajes persistentes y confirmaciones de publicación y consumo. Auditoría confirmará el consumo después de guardar el registro. Los reintentos conservarán el UUID del evento y el consumidor evitará insertar duplicados. Una versión consecutiva por incidencia permitirá ordenar los cambios y detectar huecos; la entrega puede repetirse y no se considera exactamente una vez.
+Se usan colas duraderas, mensajes persistentes y confirmaciones de publicación y consumo. Auditoría confirma tras el commit SQL o la conciliación de un duplicado idéntico. UUID/cuerpo originales se conservan al reintentar; las restricciones resuelven duplicados y conflictos sin sobrescribir. La versión consecutiva permite ordenar y detectar huecos; la entrega puede repetirse y no se considera exactamente una vez.
 
-Los eventos que no se puedan procesar se conservarán para revisión y reenvío controlados, sin descartarlos silenciosamente. La configuración concreta de reintentos, colas y capacidad queda pendiente de implementar y verificar.
+Los fallos transitorios siguen tres reintentos con esperas 1/5/30 s; inválidos, conflictos y agotados se conservan en failed. La CLI inspecciona/reenvía una entrega por huella, con lote máximo de 100 y un ciclo adicional por cadena. Ready excluye entregas sin ack; confirm no equivale a consumo final. Capacidad y persistencia dependen de recursos y volúmenes del entorno, sin garantía ilimitada.
 
-El servicio registrará creación y modificaciones, incluidas las automáticas, conservando el UUID de incidencia, la acción, el actor y los valores anteriores y nuevos necesarios. Los registros serán de solo adición desde la aplicación. El dashboard se integrará en la web y permitirá consultas paginadas para `auditor` y `admin`, sin edición ni borrado del historial.
+Se registran alta, estado, prioridad manual/automática, asignación y fotos, conservando UUID, acción, actor y valores antes/después. El historial es de solo adición, con trigger que bloquea UPDATE/DELETE/TRUNCATE. El dashboard web usa listado por cursor, detalle e indicadores del backend, con JWT y rol vigente `auditor`/`admin`; el servicio interno usa token independiente. No hay edición ni borrado del historial desde la API.
 
-La primera fase cubrirá cambios desde su activación, sin borrado automático de registros de auditoría. La importación del historial anterior queda para una segunda fase y la conservación definitiva se acordará con el cliente. Los historiales actuales no se retirarán sin revisar sus consumidores.
+Se capturan cambios desde la puesta en servicio del productor, sin importación histórica ni borrado automático. No existe una fecha global confirmada: coverageStartedAt permanece null. La [guía operativa](../auditoria/operacion.md) prescribe registro de activación, copias coordinadas de ambas bases/broker y recuperación en destinos nuevos. La conservación definitiva y aceptación siguen pendientes del cliente; los historiales anteriores no se retiran.
 
 ## Alternativas consideradas
 
 - **REST durante la operación de negocio:** es sencillo, pero acopla la respuesta a la disponibilidad de auditoría. Las escrituras en dos bases no forman una única transacción y pueden quedar incompletas.
 - **Guardar el cambio y publicar directamente en RabbitMQ:** desacopla al consumidor, pero el backend puede caer entre guardar y publicar, dejando un cambio sin evento.
-- **Outbox transaccional y RabbitMQ:** conserva los pendientes junto al cambio y permite recuperarlos después. Añade un publicador y mensajería, pero cubre el fallo entre la escritura y el envío. Es la alternativa propuesta.
+- **Outbox transaccional y RabbitMQ:** conserva los pendientes junto al cambio y permite recuperarlos después. Añade publicador y mensajería; es la alternativa implementada para cubrir el fallo entre escritura y envío.
 
 ## Consecuencias
 
@@ -47,6 +48,7 @@ Negativas y riesgos:
 - El historial es eventualmente consistente: un cambio puede aparecer con retraso y el dashboard debe indicar su cobertura.
 - Una caída prolongada acumula eventos; la continuidad depende de capacidad, persistencia y recuperación, no es ilimitada ni implica alta disponibilidad por sí sola.
 - Todas las operaciones auditables deben guardar su evento en la misma transacción. Los productores adicionales y la unificación necesitan acordar identidad y orden sin perder trazabilidad.
-- Quedan pendientes la configuración operativa, la autenticación entre servicios, la retención definitiva y las mediciones de carga. Los objetivos de 5 segundos y 500 ms del diseño son propuestas, no resultados demostrados.
+- La autenticación interna y los interruptores de publicación/consumo/consulta están implementados. Hay logs seguros y métricas privadas; la conexión al colector común y la retención definitiva siguen pendientes. El ensayo local de #282 verifica 600/600 eventos consultables antes de 5 s y p95 por ruta de 18–34 ms con recursos declarados; estos resultados no demuestran capacidad cloud ni constituyen un SLA.
+- Un backup de definiciones RabbitMQ no conserva mensajes. Restaurar solo audit-db tampoco recupera outbox/versiones/usuarios. Si se pierde un mensaje marcado publicado y no está en la copia del historial, requiere conciliación y reenvío explícito del original; no hay una CLI general de replay desde outbox. El ensayo de #283 restaura ambas bases y un pendiente sobre un broker nuevo; no atribuye restauración física del broker ni permisos SQL de producción. Estado real en el plan.
 
 El ADR queda propuesto, pendiente de revisión técnica y validación del cliente.

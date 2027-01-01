@@ -1,6 +1,6 @@
 # Servicio de auditoría
 
-Microservicio independiente de UrbanPulse con NestJS, TypeScript y Prisma. Incluye configuración, salud, migraciones y consumidor RabbitMQ opcional con validación estricta, persistencia, conciliación de duplicados y recuperación. Las consultas públicas de auditoría siguen pendientes.
+Microservicio independiente de UrbanPulse con NestJS, TypeScript y Prisma. Incluye configuración, salud, migraciones, consumidor RabbitMQ opcional, persistencia y conciliación de duplicados, consultas internas autenticadas y métricas privadas. El backend expone las consultas públicas con JWT y permisos actuales de admin/auditor; la web incorpora su dashboard.
 
 Referencias: [contratos](../docs/auditoria/contratos.md), [spec](../docs/spec/features/08-12-26-infraestructura-auditoria/spec.md) y [plan](../docs/spec/features/08-12-26-infraestructura-auditoria/plan.md).
 
@@ -27,7 +27,7 @@ Si `pnpm` no está instalado globalmente, sustituirlo por `npx --yes pnpm@10.34.
 
 Completa `AUDIT_DATABASE_URL` con una base PostgreSQL propia, accesible y vacía antes de ejecutar la migración. El ejemplo usa el puerto local 5433; la infraestructura Compose se incorpora en #250. Codifica los caracteres reservados de las credenciales en la URL (por ejemplo, `@` como `%40`). No reutilices `DATABASE_URL` ni las credenciales del backend.
 
-La configuración se valida antes de crear la aplicación. Los errores propios indican la variable y la regla sin imprimir el valor recibido. La conexión es diferida: una caída de PostgreSQL no impide que el proceso arranque y responda a `/health`, pero deja `/health/ready` en `503`. RabbitMQ solo requiere configuración si se activa el consumidor.
+La configuración se valida antes de crear la aplicación. Los errores propios indican la variable y la regla sin imprimir el valor recibido. La conexión es diferida: una caída de PostgreSQL no impide que el proceso arranque y responda a `/health`, pero deja `/health/ready` en `503`. El consumidor exige configuración RabbitMQ si se activa; el muestreo opcional de colas también usa su propia conexión AMQP.
 
 El proceso escucha en `0.0.0.0` para admitir su posterior ejecución en contenedor. No habilita CORS ni sirve una interfaz web. Para terminar el desarrollo local, usar `Ctrl+C`.
 
@@ -41,11 +41,11 @@ El proceso escucha en `0.0.0.0` para admitir su posterior ejecución en contened
 
 Solo confirma que el proceso responde. No consulta PostgreSQL, RabbitMQ ni comprueba cobertura del historial.
 
-`GET /health/ready` comprueba la conexión y la presencia de la tabla migrada, sin leer contenido del historial. Devuelve `200` con `{ "status": "ok" }` o `503` con el mensaje `La base de auditoría no está preparada.`. La espera se limita a dos segundos y el driver limita también conexión/consulta a un segundo. Ninguna de las dos rutas requiere JWT ni revela credenciales. Las rutas `/audit/events` y `/audit/statistics` siguen siendo contratos futuros.
+`GET /health/ready` comprueba la conexión y la presencia de la tabla migrada, sin leer contenido del historial. Devuelve `200` con `{ "status": "ok" }` o `503` con el mensaje `La base de auditoría no está preparada.`. La espera se limita a dos segundos y el driver limita también conexión/consulta a un segundo. Ninguna de las dos rutas requiere JWT ni revela credenciales. No comprueban RabbitMQ ni cobertura; las consultas públicas `/audit/events` y `/audit/statistics` están implementadas en el backend.
 
 ## Persistencia y migraciones
 
-El modelo `EventoAuditoria` se guarda en `audit_events`: UUID de evento e incidencia, actor discriminado, acción, versiones, fechas UTC con milisegundos, correlación, motivo opcional y cambios JSONB. Las acciones Prisma se traducen a los valores del contrato mediante `@map`. `incidentVersion` es `BigInt` en Prisma; al exponer el contrato se convertirá al entero seguro definido en la versión 1. No devolver directamente un `BigInt` mediante JSON.
+El modelo `EventoAuditoria` se guarda en `audit_events`: UUID de evento e incidencia, actor discriminado, acción, versiones, fechas UTC con milisegundos, correlación, motivo opcional y cambios JSONB. Las acciones Prisma se traducen a los valores del contrato mediante `@map`. `incidentVersion` es `BigInt` en Prisma; las consultas lo convierten al entero JSON seguro definido en la versión 1. No se devuelve directamente un `BigInt` mediante JSON.
 
 La migración impone identidad única de evento y de pareja incidencia/versión, índices de tiempo/incidencia/actor/acción y restricciones básicas de versión, actor y motivo. Un trigger rechaza UPDATE, DELETE y TRUNCATE del historial. Esta protección se combina con la validación completa del consumidor; no sustituye los permisos de administración. No hay relaciones con tablas de la base principal.
 
@@ -78,7 +78,7 @@ Desde esta carpeta, `npm run verify:infra` comprueba la infraestructura real en 
 
 ## Consumidor y recuperación
 
-Configurar `AUDIT_CONSUMER_ENABLED=true` y `AUDIT_RABBITMQ_URL=amqp://usuario:contraseña@127.0.0.1:5672/audit` en el entorno local, codificando caracteres reservados. En Compose se configura en el `.env` raíz con host `rabbitmq`. No usar credenciales de ejemplo en despliegues compartidos. El valor inicial es false; desactivado no abre AMQP. Un broker inaccesible no bloquea el arranque HTTP. La configuración mal formada sí falla antes de arrancar, sin imprimir la URL.
+Configurar `AUDIT_CONSUMER_ENABLED=true` y `AUDIT_RABBITMQ_URL=amqp://usuario:contraseña@127.0.0.1:5672/audit` en el entorno local, codificando caracteres reservados. En Compose se configura en el `.env` raíz con host `rabbitmq`. No usar credenciales de ejemplo en despliegues compartidos. El valor inicial es false; desactivado no abre consumidores, aunque las métricas de colas pueden mantener su propia conexión AMQP. Un broker inaccesible no bloquea el arranque HTTP. La configuración mal formada del consumidor activo sí falla antes de arrancar, sin imprimir la URL.
 
 Consume `urbanpulse.audit.events` y `urbanpulse.audit.retry` con ack manual y prefetch 1 por consumidor, hasta dos procesamientos en vuelo por instancia. Valida UTF-8/JSON sin claves duplicadas y el contrato v1, incluidos tipos exactos, actores, UUID, fechas, cambios y propiedades AMQP. No consulta la base principal ni corrige entradas inválidas. Solo confirma después del commit o de conciliar un duplicado idéntico. `receivedAt` lo asigna SQL al insertar por primera vez y no cambia al repetir.
 
@@ -134,3 +134,13 @@ Filtros: incidentId, actorType, actorId compatible con tipo, action, from/to UTC
 Indicadores: granularity=day|week|month, UTC con semanas desde lunes; ambos extremos temporales o ninguno (últimos 30 días incluyendo hoy), máximo 366 inclusivos; cinco acciones y períodos con ceros. Una sentencia garantiza coherencia de sumas. coverageStartedAt=null porque no existe activación global confirmada; consistency=eventual. Caídas y timeouts son 503, nunca resultados vacíos ficticios.
 
 Verificación nueva, desde backend: `npm run verify:consultas-auditoria`. Requiere dependencias de ambos componentes ya instaladas y Docker accesible; compila audit-service automáticamente, crea proyecto/bases con nombres únicos (PostGIS y PostgreSQL), conserva volúmenes y no usa bases habituales, AWS ni telemetría. Incluye HTTP real de módulos de consultas/autenticación sin arrancar el AppModule con Observe; no demuestra integración externa de telemetría ni recorrido completo #279. Regresión del consumidor, desde audit-service: `npm run verify:consumidor`. No borrar volúmenes para repetir.
+
+## Observabilidad de auditoría (#280)
+
+Logs seguros con correlación y métricas privadas opcionales en `GET /internal/metrics`, con `AUDIT_METRICS_ENABLED` y un `AUDIT_METRICS_TOKEN` independiente. Configuración, catálogo, límites de los gauges e integración con el colector en la [guía de observabilidad](../docs/auditoria/observabilidad.md). Verificación aislada nueva desde `backend/`: `npm run verify:observabilidad`; no sustituye el recorrido completo ni las pruebas de carga.
+
+## Operación, copias y evidencias (#279)
+
+La [guía de operación](../docs/auditoria/operacion.md) describe activación y cobertura desconocida, diagnóstico, reenvío, copias coordinadas, restauración en recursos nuevos y desactivación conservando datos. `coverageStartedAt` sigue siendo null; no existe importación histórica ni retención acordada con cliente.
+
+Verificadores desde `backend/`: `npm run verify:auditoria` (flujo y fallos), `npm run verify:auditoria-carga` (perfil local medido) y `npm run verify:auditoria-operacion` (dos proyectos aislados, copia/restauración SQL y recuperación de pendiente). Preservan volúmenes y declaran sus límites. Resultados y pendientes en el [plan de #279](../docs/spec/features/26-12-19-validacion-operacion-auditoria/plan.md); no confundir estos ensayos con activación cloud, respaldo físico del broker o aceptación del cliente.

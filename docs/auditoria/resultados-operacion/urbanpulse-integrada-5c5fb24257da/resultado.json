@@ -1,0 +1,40 @@
+{
+  "fecha": "2026-12-30T18:07:07.916Z",
+  "origen": "urbanpulse-integrada-5c5fb24257da",
+  "destino": "urbanpulse-integrada-c9d4939f6542",
+  "restauracionSql": true,
+  "restricciones": true,
+  "consultas": true,
+  "recuperacionPendiente": true,
+  "duplicado": true,
+  "desactivacion": true,
+  "copiaFisicaBroker": "NO_ENSAYADA",
+  "cierreOrigen": true,
+  "cierreDestino": true,
+  "dictamen": "COMPLETADO",
+  "revision": "d755e2b044060ec6a3b5d5acf3f6e01d84e5b9b7",
+  "fuentes": {
+    "scripts/verificar-auditoria-operacion.mjs": "f4856555c16f39f9f582e69bd3cc45940fd470238eb68c205df5408cc0986d12",
+    "scripts/auditoria/entorno-integrado.mjs": "9e82ff6caf62d77b5fbc785fef385f1dfd3e261d703ef43f09994c0ed78b99cb",
+    "scripts/auditoria/normalizar-restricciones.mjs": "0f1790b7952e71a899ca404733a94e09b068d6dc447aa85585b33c54e62043a9"
+  },
+  "actoresOrigen": true,
+  "copias": [
+    {
+      "nombre": "principal",
+      "bytes": 71592,
+      "sha256": "236d1f234292ce93edc1518ce7db1cbd21d0435f5ef6987fdf6a078715ec890b"
+    },
+    {
+      "nombre": "auditoria",
+      "bytes": 9211,
+      "sha256": "3a1292443a6911c514ca03c28382bdd83e62bf4544cd604683a4b836aa15b790"
+    }
+  ],
+  "conversionRolesNormalizada": true,
+  "actoresDestino": true,
+  "eventosOriginales": 3,
+  "eventosCopiados": 2,
+  "pendientesRecuperados": 1,
+  "error": null
+}

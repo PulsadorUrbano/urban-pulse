@@ -9,6 +9,8 @@ Urban Pulse separa la aplicación ciudadana móvil, la interfaz web municipal, l
 | [Web](../frontend-web/README.md) | Validación, asignación, priorización, gestión municipal y análisis. |
 | [Backend](../backend/README.md) | Autenticación, contratos HTTP y lógica de dominio compartida. |
 | Base de datos | Persistencia relacional y datos geográficos; servicio definido en [Compose](deployment.md). |
+| [Auditoría](../audit-service/README.md) | Consumir eventos v1, persistir historial en audit-db y servir consultas internas autenticadas; backend aplica JWT y roles públicos. |
+| RabbitMQ | Entrega asíncrona con confirmaciones, colas duraderas de eventos/reintentos/fallidos y posibles reentregas. |
 
 ## API y comunicación
 
@@ -41,3 +43,11 @@ El [esquema Prisma](../backend/prisma/schema.prisma) define usuarios, ciudadanos
 - [ADRs existentes](adr/): decisiones de arquitectura en su ubicación actual. Su contenido no sustituye la comprobación del código integrado.
 
 La operación de contenedores se describe en [despliegue](deployment.md); la preparación local, en [desarrollo](development.md).
+
+## Auditoría implementada
+
+El backend guarda cambio de negocio, versión por incidencia y evento v1 en la misma transacción de su outbox. El publicador envía fuera de la transacción y marca publicación tras confirmación/enrutamiento. El consumidor de audit-service confirma después de persistir o conciliar un duplicado idéntico; conserva conflictos y agotados en failed. Son dos bases independientes, sin FK entre ellas y con consistencia eventual, sin entrega exactamente una vez.
+
+El historial es de solo adición, con identidad única de evento e incidencia/versión. Registra alta, estado, prioridad manual/automática, asignación y fotos. El backend ofrece listado con cursor, detalle e indicadores solo a usuarios activos admin/auditor; el token interno separa ese acceso del servicio. El dashboard web y los recorridos de permisos/sesión están implementados. `coverageStartedAt=null` expresa que no se ha confirmado una fecha global de activación, no que la tabla esté vacía.
+
+La [observabilidad](auditoria/observabilidad.md) tiene métricas privadas y logs seguros; la [integración](auditoria/pruebas-integradas.md) comprueba el productor completo y la recuperación. El [perfil de carga local](auditoria/carga.md) verificó 600/600 eventos antes de 5 s y p95 por ruta de 18–34 ms con sus recursos declarados; no demuestra capacidad cloud. La integración con el colector común y la retención/aceptación del cliente siguen pendientes. Activación, copias y límites de restauración en la [guía operativa](auditoria/operacion.md); decisión y riesgos en [ADR 0011](adr/0011-microservicio-auditoria.md).

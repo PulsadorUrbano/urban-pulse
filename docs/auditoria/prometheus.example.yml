@@ -1,0 +1,20 @@
+# Ejemplo para el colector común; no inicia servicios ni contiene secretos.
+scrape_configs:
+  - job_name: urbanpulse-backend-audit
+    scrape_interval: 15s
+    scrape_timeout: 5s
+    metrics_path: /internal/metrics
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/urbanpulse-audit-metrics
+    static_configs:
+      - targets: ['backend:3000']
+  - job_name: urbanpulse-audit-service
+    scrape_interval: 15s
+    scrape_timeout: 5s
+    metrics_path: /internal/metrics
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/urbanpulse-audit-metrics
+    static_configs:
+      - targets: ['audit-service:3001']

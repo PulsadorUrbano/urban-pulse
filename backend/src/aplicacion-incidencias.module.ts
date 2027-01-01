@@ -7,6 +7,7 @@ import { DevSeedService } from './dev-seed/dev-seed.service.js';
 import { HealthModule } from './health/health.module.js';
 import { IncidentsModule } from './incidents/incidents.module.js';
 import { validarModoDesarrollo } from './configuracion/modo-desarrollo.js';
+import { ObservabilidadModule } from './observabilidad/observabilidad.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -16,6 +17,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       isGlobal: true,
       validate: validarModoDesarrollo,
     }),
+    ObservabilidadModule.configurar(),
     ObserveModule.forRoot({
       appKey: process.env.OBSERVE_APP_KEY ?? '',
       appSecret: process.env.OBSERVE_APP_SECRET ?? '',

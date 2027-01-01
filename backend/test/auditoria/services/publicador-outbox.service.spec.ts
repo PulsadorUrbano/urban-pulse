@@ -7,6 +7,7 @@ import {
 } from '../../../src/auditoria/services/publicador-outbox.service.js';
 import { ErrorPublicacion } from '../../../src/auditoria/configuracion/publicador-auditoria.js';
 import { esperaPublicacion } from '../../../src/auditoria/configuracion/publicador-auditoria.js';
+import { ObservabilidadService } from '../../../src/observabilidad/observabilidad.service.js';
 
 const reserva: ReservaPublicacion = {
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -26,7 +27,7 @@ const reserva: ReservaPublicacion = {
   ultimoErrorPublicacion: null,
 };
 
-function preparar(habilitado = true) {
+function preparar(habilitado = true, observabilidad?: ObservabilidadService) {
   const consultar = vi.fn().mockResolvedValue([{ ...reserva }]);
   const actualizar = vi.fn().mockResolvedValue(1);
   const prisma = {
@@ -42,11 +43,31 @@ function preparar(habilitado = true) {
   const servicio = new PublicadorOutboxService(
     prisma,
     transporte as unknown as ConexionRabbitmqService,
+    observabilidad,
   );
   return { servicio, consultar, actualizar, transporte };
 }
 
 describe('Publicador coordinado de outbox', () => {
+  it('solo observa confirmación después del marcado SQL y distingue un marcado incierto', async () => {
+    const observabilidad = new ObservabilidadService({ habilitado: true, token: '' });
+    const observar = vi.spyOn(observabilidad, 'publicacion');
+    const p = preparar(true, observabilidad);
+    let marcar!: (valor: number) => void;
+    p.actualizar.mockImplementationOnce(() => new Promise(resolve => { marcar = resolve; }));
+    const trabajo = p.servicio.procesarSiguiente();
+    await vi.waitFor(() => expect(p.actualizar).toHaveBeenCalled());
+    expect(observar).not.toHaveBeenCalled(); marcar(1); await trabajo;
+    expect(observar).toHaveBeenLastCalledWith('confirmado', reserva.evento);
+    p.actualizar.mockResolvedValueOnce(0); await p.servicio.procesarSiguiente();
+    expect(observar).toHaveBeenLastCalledWith('marcado_incierto', reserva.evento);
+    p.actualizar.mockRejectedValueOnce(new Error('SQL'));
+    await expect(p.servicio.procesarSiguiente()).rejects.toThrow('SQL');
+    expect(observar).toHaveBeenLastCalledWith('marcado_incierto', reserva.evento);
+    p.transporte.publicar.mockRejectedValueOnce(new ErrorPublicacion('SIN_DESTINO'));
+    await p.servicio.procesarSiguiente(); expect(observar).toHaveBeenLastCalledWith('fallo', reserva.evento);
+    await p.servicio.onModuleDestroy();
+  });
   beforeEach(() =>
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined),
   );

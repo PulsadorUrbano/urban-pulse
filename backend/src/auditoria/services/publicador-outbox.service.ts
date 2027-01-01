@@ -4,6 +4,7 @@ import {
   Logger,
   OnApplicationBootstrap,
   OnModuleDestroy,
+  Optional,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { EventoOutboxAuditoria } from '../../generated/prisma/client.js';
@@ -15,6 +16,7 @@ import {
   TIEMPO_RESERVA_MS,
 } from '../configuracion/publicador-auditoria.js';
 import { ConexionRabbitmqService } from './conexion-rabbitmq.service.js';
+import { ObservabilidadService } from '../../observabilidad/observabilidad.service.js';
 
 export type ReservaPublicacion = EventoOutboxAuditoria & {
   tokenPublicacion: string;
@@ -35,6 +37,7 @@ export class PublicadorOutboxService
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(ConexionRabbitmqService)
     private readonly transporte: ConexionRabbitmqService,
+    @Optional() @Inject(ObservabilidadService) private readonly observabilidad?: ObservabilidadService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -145,14 +148,23 @@ export class PublicadorOutboxService
       try {
         await this.transporte.publicar(reserva.evento);
       } catch (error) {
-        await this.aplazar(reserva, error);
+        try { await this.aplazar(reserva, error); }
+        finally { this.observabilidad?.publicacion('fallo', reserva.evento); }
         this.logger.warn(
           `Publicación de auditoría pendiente: ${codigoFallo(error)}.`,
         );
         return true;
       }
       // Un fallo SQL de marcado queda incierto: no sobrescribir un posible commit.
-      if (!this.detenido) await this.confirmar(reserva);
+      if (!this.detenido) {
+        try {
+          const confirmada = await this.confirmar(reserva);
+          this.observabilidad?.publicacion(confirmada ? 'confirmado' : 'marcado_incierto', reserva.evento);
+        } catch (error) {
+          this.observabilidad?.publicacion('marcado_incierto', reserva.evento);
+          throw error;
+        }
+      } else this.observabilidad?.publicacion('marcado_incierto', reserva.evento);
       return true;
     } finally {
       this.procesando = false;

@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: imresamu/postgis:16-3.5-bookworm
+    environment:
+      POSTGRES_USER: principal_integrada
+      POSTGRES_PASSWORD: principal_integrada_password
+      POSTGRES_DB: ${AUDIT_CHECK_DATABASE:?Base aislada obligatoria}
+    ports: ['127.0.0.1::5432']
+    volumes: ['principal:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U principal_integrada -d "$${POSTGRES_DB}"']
+      interval: 2s
+      timeout: 2s
+      retries: 60
+  audit-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: audit_integrada
+      POSTGRES_PASSWORD: audit_integrada_password
+      POSTGRES_DB: ${AUDIT_CHECK_DATABASE:?Base aislada obligatoria}
+    ports: ['127.0.0.1::5432']
+    volumes: ['auditoria:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U audit_integrada -d "$${POSTGRES_DB}"']
+      interval: 2s
+      timeout: 2s
+      retries: 60
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    user: rabbitmq
+    hostname: integrada-check
+    environment:
+      RABBITMQ_DEFAULT_USER: rabbit_integrada
+      RABBITMQ_DEFAULT_PASS: rabbit_integrada_password
+      RABBITMQ_DEFAULT_VHOST: audit
+    ports: ['127.0.0.1::5672']
+    volumes: ['broker:/var/lib/rabbitmq']
+    healthcheck:
+      test: ['CMD-SHELL', 'test -s /var/lib/rabbitmq/.erlang.cookie && test -r /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity']
+      interval: 3s
+      timeout: 3s
+      retries: 60
+volumes:
+  principal:
+  auditoria:
+  broker:

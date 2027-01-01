@@ -5,7 +5,10 @@ import { ConsultasAuditoriaModule } from './consultas-auditoria/consultas-audito
 import { DispositivosModule } from './dispositivos/dispositivos.module.js';
 import { NotificacionesModule } from './notificaciones/notificaciones.module.js';
 
-export { ObserveModule, ObserveInstrument } from './aplicacion-incidencias.module.js';
+export {
+  ObserveModule,
+  ObserveInstrument,
+} from './aplicacion-incidencias.module.js';
 
 @Module({
   imports: [

@@ -6,6 +6,8 @@ import { AplicacionIncidenciasModule } from '../../src/aplicacion-incidencias.mo
 import { ContextoUrbanoService } from '../../src/incidents/services/contexto-urbano.service.js';
 import { DestinatariosController } from '../../src/notificaciones/controllers/destinatarios.controller.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { ObservabilidadService } from '../../src/observabilidad/observabilidad.service.js';
+import { IdentidadAuditoriaService } from '../../src/consultas-auditoria/acceso-auditoria.guard.js';
 
 vi.mock('@nestjs/observe', () => ({
   createObserveModule: () => ({
@@ -35,9 +37,14 @@ describe('Composición HTTP de incidencias', () => {
     const pruebas = await Test.createTestingModule({ imports: [modulo] })
       .overrideProvider(PrismaService)
       .useValue({})
+      .overrideProvider(IdentidadAuditoriaService)
+      .useValue({ consultar: vi.fn() })
       .compile();
     const app = pruebas.createNestApplication();
     try {
+      expect(pruebas.get(ObservabilidadService)).toBeInstanceOf(
+        ObservabilidadService,
+      );
       const documento = SwaggerModule.createDocument(
         app,
         new DocumentBuilder().addBearerAuth().build(),

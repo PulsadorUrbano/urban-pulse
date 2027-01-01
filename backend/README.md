@@ -201,3 +201,19 @@ Indicadores: granularity=day|week|month, UTC con semanas desde lunes; ambos extr
 Verificación nueva, desde backend: `npm run verify:consultas-auditoria`. Requiere dependencias de ambos componentes ya instaladas y Docker accesible; compila audit-service automáticamente, crea proyecto/bases con nombres únicos (PostGIS y PostgreSQL), conserva volúmenes y no usa bases habituales, AWS ni telemetría. Incluye HTTP real de módulos de consultas/autenticación sin arrancar el AppModule con Observe; no demuestra integración externa de telemetría ni recorrido completo #279. Regresión del consumidor, desde audit-service: `npm run verify:consumidor`. No borrar volúmenes para repetir.
 
 Privacidad de telemetría: /audit y sus subrutas se excluyen de la captura HTTP automática de Observe para no registrar URLs con filtros o cursores. Se conserva el logger HTTP de plantilla de ruta, estado y duración; no se verificó un colector externo.
+
+## Observabilidad de auditoría (#280)
+
+Logs seguros con correlación y métricas privadas opcionales en `GET /internal/metrics`, con `AUDIT_METRICS_ENABLED` y un `AUDIT_METRICS_TOKEN` independiente. Configuración, catálogo, límites de los gauges e integración con el colector en la [guía de observabilidad](../docs/auditoria/observabilidad.md). Verificación aislada nueva desde `backend/`: `npm run verify:observabilidad`; no sustituye el recorrido completo ni las pruebas de carga.
+
+## Verificación integrada de auditoría (#281)
+
+Desde esta carpeta, `npm run verify:auditoria` comprueba operaciones HTTP/JWT → outbox → RabbitMQ → audit-db → consultas, incluidos permisos, rollback, caídas, reenvío y duplicados. Usa recursos aislados y conserva volúmenes; requiere dependencias de ambos servicios y Docker. Recorrido, límites externos y limpieza en la [guía de pruebas integradas](../docs/auditoria/pruebas-integradas.md). Resultados ejecutados y pendientes en el plan enlazado desde esa guía.
+
+## Mediciones locales de auditoría (#282)
+
+Desde esta carpeta, `npm run verify:auditoria-carga -- --humo` comprueba el lanzador; `npm run verify:auditoria-carga` ejecuta la carga completa. Usa k6 en Docker y recursos aislados, conserva volúmenes y guarda evidencias bajo `docs/auditoria/resultados-carga/`. Perfil, recursos, límites y criterios de dictamen en la [guía de carga](../docs/auditoria/carga.md). Preparar el script o superar el humo no acredita los objetivos de 5 s/500 ms.
+
+## Operación de auditoría (#283)
+
+Activación, cobertura, diagnóstico, copias/restauración y desactivación en la [guía de operación](../docs/auditoria/operacion.md). Desde esta carpeta, `npm run verify:auditoria-operacion` ensaya dos bases restauradas en un proyecto nuevo, consultas, pendiente, duplicado y desactivación/reactivación; requiere Docker y conserva los volúmenes de ambos proyectos. No restaura físicamente mensajes RabbitMQ ni configura permisos SQL de producción. El productor transaccional permanece activo aunque se desactive el publicador.

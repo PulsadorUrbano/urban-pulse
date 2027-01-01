@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { validarEntorno } from './configuracion/entorno.js';
 import { configurarConsultas } from './consultas/configuracion.js';
+import { configurarMetricas } from './observabilidad/configuracion.js';
 
 export async function arrancar(
   entorno: Readonly<Record<string, string | undefined>>,
@@ -19,6 +20,8 @@ export async function arrancar(
       configuracion.databaseUrl,
       configuracion.consumo,
       consultas,
+      configurarMetricas(entorno),
+      entorno.AUDIT_RABBITMQ_URL ?? '',
     ),
     { abortOnError: false },
   );

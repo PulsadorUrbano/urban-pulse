@@ -1,0 +1,616 @@
+{
+  "fecha": "2026-12-20T19:34:42.568Z",
+  "proyecto": "urbanpulse-integrada-60aea27ddd53",
+  "configuracion": {
+    "humo": true,
+    "incidencias": 1000,
+    "eventosIniciales": 10000,
+    "tasa": 5,
+    "vus": 5,
+    "calentamientoS": 2,
+    "duracionS": 3,
+    "sondeoMs": 100,
+    "limiteSondeoMs": 30000,
+    "plazoHttpMs": 3000,
+    "imagenK6": "grafana/k6:1.6.1"
+  },
+  "recursos": {
+    "fuentes": {
+      "scripts/verificar-auditoria-carga.mjs": "a2f694643c28d8297fd978ac827fde37aee2a3c1c7f1929e59ddca8ab1734dcb",
+      "scripts/auditoria/entorno-integrado.mjs": "8f1caa9498e869a8bbf4838612e6a188375f26ba0036e7572e5ce1d1599f0119",
+      "scripts/auditoria/preparar-carga.mjs": "ea0414146cc1dedf5e4069f55bbac33f478648199bd2d9e07dc9a805211fae6a",
+      "scripts/auditoria/evaluar-carga.mjs": "74a4044532f9fc7d75eeae09b49de55f9529630dbb51c5af65ad1dae07a7129f",
+      "test/auditoria/carga/consultas.k6.js": "63104c675e62070181c442aac3e49e15a132209ae5bb1abea4bd16cc31c642f1"
+    },
+    "fecha": "2026-12-20T19:34:41.470Z",
+    "revision": "62c91675b6289b067429ceef2dbab4a825c25bfd",
+    "cambios": "M README.md\n M package.json\n M scripts/auditoria/entorno-integrado.mjs\n M ../docs/spec/features/26-12-19-validacion-operacion-auditoria/plan.md\n M ../docs/spec/features/26-12-19-validacion-operacion-auditoria/spec.md\n?? scripts/auditoria/evaluar-carga.d.mts\n?? scripts/auditoria/evaluar-carga.mjs\n?? scripts/auditoria/preparar-carga.mjs\n?? scripts/verificar-auditoria-carga.mjs\n?? test/auditoria/carga/\n?? ../docs/auditoria/carga.md",
+    "plataforma": "win32",
+    "sistema": "10.0.26300",
+    "arquitectura": "x64",
+    "cpuHost": {
+      "logicas": 8,
+      "modelos": [
+        "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz"
+      ]
+    },
+    "ramHost": {
+      "totalBytes": 8379490304,
+      "disponibleBytes": 972034048
+    },
+    "node": {
+      "version": "v24.14.0",
+      "pid": 6132,
+      "heapLimiteBytes": 2348810240,
+      "memoria": {
+        "rss": 414314496,
+        "heapTotal": 313008128,
+        "heapUsed": 193979072,
+        "external": 35359257,
+        "arrayBuffers": 1425764
+      },
+      "cpu": {
+        "user": 6093000,
+        "system": 2546000
+      },
+      "execArgv": [],
+      "serviciosEnMismoProceso": [
+        "backend",
+        "audit-service",
+        "productor",
+        "sonda"
+      ],
+      "limiteCpu": "sin cuota de proceso impuesta por el lanzador"
+    },
+    "docker": {
+      "version": "28.4.0",
+      "cpu": 8,
+      "memoriaBytes": 3999506432
+    },
+    "contenedores": [
+      {
+        "servicio": "audit-db",
+        "imagenId": "sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e",
+        "memoriaBytes": 0,
+        "memoriaSwapBytes": 0,
+        "nanoCpus": 0,
+        "cpuQuota": 0,
+        "cpuPeriod": 0,
+        "cpusetCpus": "",
+        "pidsLimit": null
+      },
+      {
+        "servicio": "postgres",
+        "imagenId": "sha256:92031b614897082103c00729ea26e62f118ecb59b71e27b5c3ac3a8dc13bff23",
+        "memoriaBytes": 0,
+        "memoriaSwapBytes": 0,
+        "nanoCpus": 0,
+        "cpuQuota": 0,
+        "cpuPeriod": 0,
+        "cpusetCpus": "",
+        "pidsLimit": null
+      },
+      {
+        "servicio": "rabbitmq",
+        "imagenId": "sha256:74a59d9520d8b80f11871ba942e8a63645050b6500b5b74c22475c91ac4ad089",
+        "memoriaBytes": 0,
+        "memoriaSwapBytes": 0,
+        "nanoCpus": 0,
+        "cpuQuota": 0,
+        "cpuPeriod": 0,
+        "cpusetCpus": "",
+        "pidsLimit": null
+      }
+    ],
+    "imagenes": [
+      {
+        "id": "sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e",
+        "digests": [
+          "postgres@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e"
+        ],
+        "arquitectura": "amd64"
+      },
+      {
+        "id": "sha256:92031b614897082103c00729ea26e62f118ecb59b71e27b5c3ac3a8dc13bff23",
+        "digests": [
+          "imresamu/postgis@sha256:92031b614897082103c00729ea26e62f118ecb59b71e27b5c3ac3a8dc13bff23"
+        ],
+        "arquitectura": "amd64"
+      },
+      {
+        "id": "sha256:74a59d9520d8b80f11871ba942e8a63645050b6500b5b74c22475c91ac4ad089",
+        "digests": [
+          "rabbitmq@sha256:74a59d9520d8b80f11871ba942e8a63645050b6500b5b74c22475c91ac4ad089"
+        ],
+        "arquitectura": "amd64"
+      },
+      {
+        "id": "sha256:a5ad6bc089a08d77c3ec49f3db8c6fa7a148e4073efcac44c675dbaf3568d8e1",
+        "digests": [
+          "grafana/k6@sha256:a5ad6bc089a08d77c3ec49f3db8c6fa7a148e4073efcac44c675dbaf3568d8e1"
+        ],
+        "arquitectura": "amd64"
+      }
+    ],
+    "k6": {
+      "version": "k6 v1.6.1+dirty (commit/2ac2bb560e-dirty, go1.25.7, linux/amd64)",
+      "limites": {
+        "nanoCpus": 1000000000,
+        "memoriaBytes": 536870912
+      }
+    },
+    "indices": [
+      {
+        "indexname": "audit_events_action_time_idx",
+        "indexdef": "CREATE INDEX audit_events_action_time_idx ON public.audit_events USING btree (action, occurred_at DESC, event_id DESC)"
+      },
+      {
+        "indexname": "audit_events_actor_time_idx",
+        "indexdef": "CREATE INDEX audit_events_actor_time_idx ON public.audit_events USING btree (actor_type, actor_id, occurred_at DESC, event_id DESC)"
+      },
+      {
+        "indexname": "audit_events_incident_time_idx",
+        "indexdef": "CREATE INDEX audit_events_incident_time_idx ON public.audit_events USING btree (incident_id, occurred_at DESC, event_id DESC)"
+      },
+      {
+        "indexname": "audit_events_incident_version_key",
+        "indexdef": "CREATE UNIQUE INDEX audit_events_incident_version_key ON public.audit_events USING btree (incident_id, incident_version)"
+      },
+      {
+        "indexname": "audit_events_pkey",
+        "indexdef": "CREATE UNIQUE INDEX audit_events_pkey ON public.audit_events USING btree (event_id)"
+      },
+      {
+        "indexname": "audit_events_time_idx",
+        "indexdef": "CREATE INDEX audit_events_time_idx ON public.audit_events USING btree (occurred_at DESC, event_id DESC)"
+      }
+    ],
+    "versionSql": [
+      {
+        "version": "PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit"
+      }
+    ],
+    "versionPrincipal": [
+      {
+        "version": "PostgreSQL 16.10 (Debian 16.10-1.pgdg12+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit"
+      }
+    ]
+  },
+  "inicioProgramado": "2026-12-20T19:34:52.568Z",
+  "k6Efectivo": {
+    "servicio": "carga-k6",
+    "imagenId": "sha256:a5ad6bc089a08d77c3ec49f3db8c6fa7a148e4073efcac44c675dbaf3568d8e1",
+    "memoriaBytes": 536870912,
+    "memoriaSwapBytes": 1073741824,
+    "nanoCpus": 1000000000,
+    "cpuQuota": 0,
+    "cpuPeriod": 0,
+    "cpusetCpus": "",
+    "pidsLimit": null
+  },
+  "muestras": [
+    {
+      "indice": 0,
+      "fase": "calentamiento",
+      "programadoMs": 0,
+      "retrasoInicioMs": 11.344599999996717,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 620.0475000000006,
+      "error": null,
+      "escrituraMs": 116.88699999999517,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 1,
+      "fase": "calentamiento",
+      "programadoMs": 200,
+      "retrasoInicioMs": 4.111099999994622,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 488.38699999999517,
+      "error": null,
+      "escrituraMs": 70.36100000000442,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 2,
+      "fase": "calentamiento",
+      "programadoMs": 400,
+      "retrasoInicioMs": 12.771099999998114,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 347.72239999999874,
+      "error": null,
+      "escrituraMs": 31.720500000003085,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 3,
+      "fase": "calentamiento",
+      "programadoMs": 600,
+      "retrasoInicioMs": 0.3864999999932479,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 122.03450000000157,
+      "error": null,
+      "escrituraMs": 48.9745000000039,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 4,
+      "fase": "calentamiento",
+      "programadoMs": 800,
+      "retrasoInicioMs": 1.866199999996752,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 1042.8953000000038,
+      "error": null,
+      "escrituraMs": 38.62120000000141,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 5,
+      "fase": "calentamiento",
+      "programadoMs": 1000,
+      "retrasoInicioMs": 0.6713999999992666,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 843.9973000000027,
+      "error": null,
+      "escrituraMs": 37.13749999999709,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 6,
+      "fase": "calentamiento",
+      "programadoMs": 1200,
+      "retrasoInicioMs": 9.412399999993795,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 727.1021000000037,
+      "error": null,
+      "escrituraMs": 37.6987999999983,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 7,
+      "fase": "calentamiento",
+      "programadoMs": 1400,
+      "retrasoInicioMs": 0.3948999999993248,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 507.3891000000003,
+      "error": null,
+      "escrituraMs": 91.38550000000396,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 8,
+      "fase": "calentamiento",
+      "programadoMs": 1600,
+      "retrasoInicioMs": 8.79439999999886,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 385.77130000000034,
+      "error": null,
+      "escrituraMs": 44.134600000004866,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 9,
+      "fase": "calentamiento",
+      "programadoMs": 1800,
+      "retrasoInicioMs": 0.20149999999557622,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 990.6595000000016,
+      "error": null,
+      "escrituraMs": 184.0077999999994,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 10,
+      "fase": "medicion",
+      "programadoMs": 2000,
+      "retrasoInicioMs": 0.7139999999999418,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 973.6213999999964,
+      "error": null,
+      "escrituraMs": 56.18280000000232,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 11,
+      "fase": "medicion",
+      "programadoMs": 2200,
+      "retrasoInicioMs": 15.361099999994622,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 838.4421999999977,
+      "error": null,
+      "escrituraMs": 56.27219999999943,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 12,
+      "fase": "medicion",
+      "programadoMs": 2400,
+      "retrasoInicioMs": 4.318599999998696,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 610.3847999999998,
+      "error": null,
+      "escrituraMs": 23.106800000001385,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 13,
+      "fase": "medicion",
+      "programadoMs": 2600,
+      "retrasoInicioMs": 1.9500999999945634,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 459.53190000000177,
+      "error": null,
+      "escrituraMs": 89.73939999999857,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 14,
+      "fase": "medicion",
+      "programadoMs": 2800,
+      "retrasoInicioMs": 0.13009999999485444,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 233.35639999999694,
+      "error": null,
+      "escrituraMs": 37.08849999999802,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 15,
+      "fase": "medicion",
+      "programadoMs": 3000,
+      "retrasoInicioMs": 1.036099999997532,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 118.56459999999788,
+      "error": null,
+      "escrituraMs": 43.98440000000119,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 16,
+      "fase": "medicion",
+      "programadoMs": 3200,
+      "retrasoInicioMs": 0.4660999999905471,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 1050.087599999999,
+      "error": null,
+      "escrituraMs": 90.47209999999905,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 17,
+      "fase": "medicion",
+      "programadoMs": 3400,
+      "retrasoInicioMs": 0.16539999999804422,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 876.2654999999941,
+      "error": null,
+      "escrituraMs": 48.12269999999262,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 18,
+      "fase": "medicion",
+      "programadoMs": 3600,
+      "retrasoInicioMs": 8.31579999999667,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 793.3047999999981,
+      "error": null,
+      "escrituraMs": 47.436900000000605,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 19,
+      "fase": "medicion",
+      "programadoMs": 3800,
+      "retrasoInicioMs": 7.955099999991944,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 620.2675000000017,
+      "error": null,
+      "escrituraMs": 21.436000000001513,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 20,
+      "fase": "medicion",
+      "programadoMs": 4000,
+      "retrasoInicioMs": 15.37170000000333,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 159.8640999999916,
+      "error": null,
+      "escrituraMs": 278.059699999998,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 21,
+      "fase": "medicion",
+      "programadoMs": 4200,
+      "retrasoInicioMs": 5.881200000003446,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 1126.8649000000005,
+      "error": null,
+      "escrituraMs": 164.7231000000029,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 22,
+      "fase": "medicion",
+      "programadoMs": 4400,
+      "retrasoInicioMs": 0.021699999997508712,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 1161.4397000000026,
+      "error": null,
+      "escrituraMs": 63.280999999988126,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 23,
+      "fase": "medicion",
+      "programadoMs": 4600,
+      "retrasoInicioMs": 7.245199999990291,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 977.9616999999998,
+      "error": null,
+      "escrituraMs": 39.064299999998184,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    },
+    {
+      "indice": 24,
+      "fase": "medicion",
+      "programadoMs": 4800,
+      "retrasoInicioMs": 1.04309999999532,
+      "confirmada": true,
+      "confirmadaEnVentana": true,
+      "erroresSondeo": 0,
+      "disponibilidadMs": 895.5426000000007,
+      "error": null,
+      "escrituraMs": 43.8636000000115,
+      "estadoHttp": 200,
+      "identidadCorrecta": true
+    }
+  ],
+  "lecturas": {
+    "rutas": {
+      "global": {
+        "peticiones": 24,
+        "errores": 0,
+        "p95": 68.64999999999998,
+        "p50": 18,
+        "p99": 123.12999999999997,
+        "max": 139,
+        "p95Exitos": 68.64999999999998
+      },
+      "filtrado": {
+        "peticiones": 24,
+        "errores": 0,
+        "p95": 102.54999999999991,
+        "p50": 18.5,
+        "p99": 128.25,
+        "max": 134,
+        "p95Exitos": 102.54999999999991
+      },
+      "cursor": {
+        "peticiones": 24,
+        "errores": 0,
+        "p95": 39.39999999999999,
+        "p50": 15,
+        "p99": 60.78999999999999,
+        "max": 67,
+        "p95Exitos": 39.39999999999999
+      },
+      "detalle": {
+        "peticiones": 24,
+        "errores": 0,
+        "p95": 31.24999999999999,
+        "p50": 12.5,
+        "p99": 88.97999999999996,
+        "max": 106,
+        "p95Exitos": 31.24999999999999
+      },
+      "indicadores": {
+        "peticiones": 22,
+        "errores": 0,
+        "p95": 80.99999999999999,
+        "p50": 26.5,
+        "p99": 132.55999999999995,
+        "max": 146,
+        "p95Exitos": 80.99999999999999
+      }
+    },
+    "duracionRealMs": 14247.976312
+  },
+  "finVentana": {
+    "instanteMs": 5003.49059999999,
+    "duracionConsultasMs": 55.46830000000773,
+    "pendientesOutbox": 4,
+    "originales": 25,
+    "recibidos": 10021,
+    "diferenciaRecuentos": 4,
+    "memoriaNode": {
+      "rss": 229662720,
+      "heapTotal": 207810560,
+      "heapUsed": 144086080,
+      "external": 30905207,
+      "arrayBuffers": 1524754
+    },
+    "cpuNode": {
+      "user": 8531000,
+      "system": 3421000
+    },
+    "desfaseRelojMs": 3.9922000000078697
+  },
+  "cierreVerificado": true,
+  "errorRecorrido": "Operation failed: QueueDeclare; 404 (NOT-FOUND) with message \"NOT_FOUND - no queue 'events' in vhost 'audit'\"",
+  "dictamenFinal": "INCOMPLETO"
+}
