@@ -5,7 +5,7 @@
 - Modelo de IA: Claude Opus 5.6 (`claude-opus-5-6`).
 - Especificación: [Comportamiento y criterios](spec.md).
 - Rama: `feature/302-notificaciones-completas`, creada desde `feature/312-consumidor-idempotente` en `b9da063b`.
-- Estado: implementado y verificado en local; pendiente de probar en un móvil real.
+- Estado: implementado y verificado en local y en un móvil Android real.
 
 ## Mapa de archivos
 
@@ -33,7 +33,7 @@ Rutas relativas a `notification-service/`, salvo las tres últimas filas.
 - [x] Probar el recorrido completo. Criterios 1 a 8.
 - [x] Documentar la activación, los fallos y la arquitectura.
 - [x] Reintentar los recibos temporales y mantener la reserva durante todo el envío, tras la revisión de la PR. Criterios 9 y 10.
-- [ ] Recibir en un móvil Android real un push enviado por el servicio.
+- [x] Recibir en un móvil Android real un push enviado por el servicio.
 
 ## Comprobaciones
 
@@ -49,7 +49,9 @@ Rutas relativas a `notification-service/`, salvo las tres últimas filas.
 
 `verify:registro` comprobó además con PostgreSQL que dos instancias no repiten un envío más largo que la reserva.
 
-Sin comprobar: Expo se sustituyó por un servidor local, así que falta un push automático en un móvil real. El envío manual a un Android ya se probó en #326. Tampoco se ha usado un proveedor SMTP real.
+En `verify:flujo`, Expo se sustituye por un servidor local. Un compañero probó aparte el recorrido real en su Android: el push enviado por el servicio llega y, al tocarlo, se abre la incidencia.
+
+Sin comprobar: no se ha usado un proveedor SMTP real.
 
 ## Decisiones
 

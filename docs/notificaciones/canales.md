@@ -1,6 +1,6 @@
 # Canales de envío de las notificaciones
 
-- Estado: implementado, con los dos canales apagados por defecto. Falta probar el envío automático en un móvil real.
+- Estado: implementado, con los dos canales apagados por defecto. El envío automático se ha probado en un móvil Android real.
 - Fecha: 2026-12-24.
 - Issue: [#309](https://github.com/PulsadorUrbano/urban-pulse/issues/309), dentro de [#302](https://github.com/PulsadorUrbano/urban-pulse/issues/302).
 - Relacionados: [comunicación entre incidencias y notificaciones](comunicacion.md), [ADR 0002 - Dos frontends separados](../adr/0002-two-frontend.md) y [RF14](https://github.com/PulsadorUrbano/urban-pulse/issues/14).
