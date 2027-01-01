@@ -51,7 +51,7 @@ Rutas relativas a `notification-service/`, salvo las tres últimas filas.
 
 En `verify:flujo`, Expo se sustituye por un servidor local. Un compañero probó aparte el recorrido real en su Android: el push enviado por el servicio llega y, al tocarlo, se abre la incidencia.
 
-Prueba manual del 1 de enero de 2027: los tres correos, enviados con `CorreoService` a través de Gmail, llegan a una cuenta real y se ven bien. El recorrido completo solo se ha probado con Mailpit.
+Prueba manual del 1 de enero de 2027: los tres correos, enviados con `CorreoService` a través de Gmail, llegan a una cuenta real y se ven bien. También se probó el recorrido completo con Gmail, el backend y RabbitMQ: el alta llega al personal (administrador y técnico), la asignación solo al técnico y la resolución solo al ciudadano. Validar la incidencia o ponerla en curso no envía nada.
 
 ## Decisiones
 
