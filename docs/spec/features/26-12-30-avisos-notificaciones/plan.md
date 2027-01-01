@@ -51,7 +51,7 @@ Rutas relativas a `notification-service/`, salvo las tres últimas filas.
 
 En `verify:flujo`, Expo se sustituye por un servidor local. Un compañero probó aparte el recorrido real en su Android: el push enviado por el servicio llega y, al tocarlo, se abre la incidencia.
 
-Sin comprobar: no se ha usado un proveedor SMTP real.
+Prueba manual del 1 de enero de 2027: los tres correos, enviados con `CorreoService` a través de Gmail, llegan a una cuenta real y se ven bien. El recorrido completo solo se ha probado con Mailpit.
 
 ## Decisiones
 

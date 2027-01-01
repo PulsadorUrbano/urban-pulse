@@ -96,6 +96,15 @@ docker compose --profile notifications up -d --wait mailpit
 
 Con un proveedor real, las credenciales van en la URL de tu `.env` local, con los caracteres reservados codificados. Si hay credenciales, el servicio exige una conexión cifrada.
 
+Por ejemplo, con una cuenta de Gmail que tenga la verificación en dos pasos y una [contraseña de aplicación](https://myaccount.google.com/apppasswords), escrita sin espacios:
+
+```dotenv
+NOTIFICATIONS_SMTP_URL=smtps://CUENTA%40gmail.com:CONTRASENA@smtp.gmail.com:465
+NOTIFICATIONS_EMAIL_FROM="Urban Pulse <CUENTA@gmail.com>"
+```
+
+No lo actives con los usuarios de prueba: sus direcciones son inventadas y el servicio les escribiría de verdad.
+
 `pnpm verify:correo` requiere Docker: inicia un Mailpit temporal, envía los tres correos con datos inventados, los comprueba y lo retira.
 
 ## Comprobaciones
