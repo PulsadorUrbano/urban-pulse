@@ -54,6 +54,8 @@ Esta decisión no convierte las propuestas relacionadas en funcionalidades dispo
 
 Las siguientes alternativas permiten evaluar la elección registrada; no se dispone de un acta que acredite una comparación histórica del equipo.
 
+El borrador previo del ADR (29 de noviembre de 2026) recoge además una valoración cualitativa de la experiencia del equipo: se tenía mayor familiaridad con Spring Boot, poca con .NET y una experiencia intermedia con Node.js. Según ese borrador, se descartó Spring Boot por la complejidad percibida de la solución para este proyecto y .NET por el esfuerzo de aprendizaje; Node.js se consideró un equilibrio asumible entre aprendizaje y complejidad. Esta valoración documentada en el borrador no sustituye un acta formal ni acredita una comparación de rendimiento entre tecnologías.
+
 - **Express directamente con TypeScript.** Reduce la estructura inicial, pero obliga a acordar y mantener por separado la organización, la inyección de dependencias, la validación y la autorización. NestJS aporta un marco común para los módulos del equipo.
 - **Fastify directamente con TypeScript.** Es una alternativa para una API Node.js, pero también requiere definir esas convenciones. No se han medido diferencias de rendimiento que justifiquen sustituir el adaptador Express actual; un cambio futuro debe comprobar compatibilidad y comportamiento.
 - **Spring Boot con Java.** Permite una API modular y transaccional, pero añade un lenguaje y herramientas distintos de los utilizados en los dos clientes. Se prioriza mantener TypeScript en el proyecto.
