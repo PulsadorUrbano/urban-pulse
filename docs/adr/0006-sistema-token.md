@@ -1,34 +1,40 @@
-# ADR-0006: Estrategia de autenticación por doble token
+# ADR 0006: Estrategia de autenticación (JWT de acceso único)
 
-**Estado**: 
-	Aproved
+- Estado: Aceptado. Actualizado el 2027-01-01: la entrega usa un solo JWT y el doble token queda como mejora futura.
+- Fecha de registro: 2026-10-27.
+- Relacionados: [ADR 0002 - Dos frontends separados](0002-two-frontend.md), [ADR 0003 - Stack del backend](0003-backend-stack.md).
 
-**Contexto**: 
-	Se está desarrollando una aplicación móvil con un único backend y BBDD (Postgres) y se necesita un sistema seguro de autenticación.
+## Contexto
 
-**Opciones consideradas**:
-- Sesiones clásicas con Cookies de sesión (problemas con React Native, penaliza rendimiento backend)
+La aplicación móvil y el panel web comparten un backend y una base de datos PostgreSQL. Hace falta un sistema de autenticación seguro que funcione en los dos.
 
-- Token JWT único de larga sesión (malicioso puede interceptarlo y tener sesión hasta que caduque, aprox 30 días; logout real no existe a no ser que se complique backend, quitando el stateless). Si no queremos tener en cuenta una seguridad importante, es el más fácil de implementar.
+La primera versión de este ADR eligió el doble token: uno de acceso, de corta duración, y otro de renovación (*refresh token*). La [implementación](../../backend/docs/spec/features/26-10-25-auth-ciudadania/spec.md) dejó la renovación fuera del alcance y usa un único JWT. El ADR se actualiza para recoger lo que hace el código.
 
-- BaaS (Deberíamos cambiar stack tecnológico y depender del proveedor, como Supabase)
+## Decisión
 
-- JWT Dual-Token Pattern: El cliente almacena access token (token temporal de 15 mins aprox) y el refresh token (token largo de 30 días por ejemplo) en un sitio seguro dentro del dispositivo. El backend almacena el refresh token. Es muy seguro en aplicaciones de teléfono y eficiente. Es un híbrido entre una sesión clásica y un token JWT
+Usar **un único JWT de acceso**, sin token de renovación:
 
-**Decisión**:
-	JWT Dual-Token Pattern
+- El backend lo firma con HS256 al iniciar sesión y comprueba la firma y la caducidad en cada petición protegida.
+- `JWT_EXPIRES_IN` fija su duración. Los archivos de ejemplo usan 24 horas.
+- La app lo guarda en el almacenamiento seguro del dispositivo (`expo-secure-store`). La web usa `localStorage` si se marca «recordarme» y `sessionStorage` si no.
+- Al caducar, hay que volver a iniciar sesión.
 
-**Consecuencias**:
+## Alternativas consideradas
 
-+ + Seguridad 
-+ + Logout real
-+ + Eficiencia
+- **Doble token (acceso y renovación).** Permite tokens de acceso de unos 15 minutos, sesiones largas y un cierre de sesión real en el servidor. Era la elección inicial. Exige una tabla de tokens en el backend y la renovación automática en los dos clientes, por lo que se deja como mejora futura.
+- **JWT único de larga duración, por ejemplo 30 días.** Evita iniciar sesión a menudo, pero quien robe el token puede usarlo hasta que caduque. Se descarta por seguridad.
+- **Sesiones clásicas con cookies.** Permiten cerrar la sesión en el servidor, pero obligan a guardar su estado y encajan peor con React Native.
+- **Un proveedor externo, como Supabase.** Ahorra desarrollo, pero cambia el stack y crea dependencia del proveedor.
 
-- - Consulta a la BBDD cada X minutos
-- - Crear tabla nueva con tokens apuntando a users en BBDD
-- - Complejidad añadida en el cliente (debe gestionar la renovación automática de Tokens)
+## Consecuencias
 
-JWT Básico - 100%
-JWT doble - etiqueta gris
+Positivas:
 
+- El backend no guarda sesiones ni consulta la base para validar el token.
+- Hay menos piezas que mantener en el backend y en los clientes.
 
+Negativas y riesgos:
+
+- Cerrar sesión borra el token del cliente, pero no lo invalida: una copia robada sirve hasta que caduque.
+- La duración es un equilibrio entre seguridad y comodidad: cuanto más corta, más veces hay que iniciar sesión.
+- Para revocar sesiones o alargarlas sin perder seguridad habrá que implementar el doble token.

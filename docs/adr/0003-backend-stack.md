@@ -2,7 +2,7 @@
 
 - Estado: Propuesto, pendiente de revisión formal; stack ya implementado.
 - Fecha de registro: 2026-11-30.
-- Relacionados: [ADR 0002 - Dos frontends separados](0002-two-frontend.md), [ADR 0006 - Autenticación por doble token](0006-sistema-token.md), [ADR 0007 - Almacenamiento de fotos](0007-almacenamiento-fotos.md), [ADR 0010 - Microservicio de datos externos](0010-microservicio-datos-externos.md).
+- Relacionados: [ADR 0002 - Dos frontends separados](0002-two-frontend.md), [ADR 0006 - Estrategia de autenticación](0006-sistema-token.md), [ADR 0007 - Almacenamiento de fotos](0007-almacenamiento-fotos.md), [ADR 0010 - Microservicio de datos externos](0010-microservicio-datos-externos.md).
 
 ## Contexto
 
@@ -48,7 +48,7 @@ Los límites de responsabilidad son los siguientes:
 - Los servicios usan transacciones de Prisma cuando la modificación de una incidencia debe guardarse junto con su historial. No se añaden capas de repositorio o abstracciones sin una necesidad concreta.
 - Las fotos se integran mediante servicios y el SDK de AWS dentro del módulo de incidencias. La elección de S3 y CloudFront y sus consecuencias corresponden al ADR 0007.
 
-Esta decisión no convierte las propuestas relacionadas en funcionalidades disponibles. En particular, el código actual emite y valida un JWT: no acredita la renovación mediante refresh token descrita en el ADR 0006. Tampoco se da por implementado el microservicio de contexto del ADR 0010, el dashboard propuesto ni la unificación de reportes.
+Esta decisión no convierte las propuestas relacionadas en funcionalidades disponibles. En particular, el código actual emite y valida un único JWT, sin refresh token, como recoge el ADR 0006. Tampoco se da por implementado el microservicio de contexto del ADR 0010, el dashboard propuesto ni la unificación de reportes.
 
 ## Alternativas consideradas
 
