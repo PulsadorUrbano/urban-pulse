@@ -1,110 +1,157 @@
-# Especificación — Unificación de reportes en una incidencia normalizada
+# Especificación — Unificación de incidencias en una principal
 
-- Fecha: 2027-01-01. Estado: propuesta para revisión; no implementada.
+- Fecha: 2027-01-01. Última revisión: 2027-01-02.
+- Estado: decisiones acordadas el 2027-01-02, revisables; implementación en curso según [plan.md](plan.md).
+- Responsable principal: Jose (CodeJose21), autor de la propuesta y de este documento.
+- Participación: Sofía Si Villalba Jiménez (Soviji13), en la revisión del modelo de principal e hijas y de su alcance.
 - Macro-issue: #337. Requisito: #16. Ramas de trabajo según CONTRIBUTING.md.
 - Decisión arquitectónica: [ADR 0008](../../../adr/0008-unificacion-incidencias.md).
-- Plan: [plan.md](plan.md).
-- Base contrastada: esquema Prisma de dev, diseño general, contratos de auditoría v1 y comunicación de notificaciones #302.
 
 ## 1. Objetivo y alcance
 
-Distinguir la aportación original de cada ciudadano (reporte) del problema urbano operativo (incidencia normalizada). Una incidencia puede agrupar múltiples reportes; cada reporte pertenece exactamente a una incidencia activa. El personal municipal resuelve el problema una vez y cada ciudadano conserva acceso al suyo. El servicio de incidencias es propietario exclusivo de estos datos, reglas y transacciones; no se crea un microservicio de duplicados ni se comparten sus tablas con otros servicios.
+Varios ciudadanos pueden reportar el mismo problema urbano. El personal municipal lo gestiona una sola vez, mediante una incidencia **principal** que agrupa a las demás, sus **hijas**. Las hijas siguen existiendo con su ciudadano, fotos, ubicación e historial.
 
-Incluye detección asistida de coincidencias (RF16), confirmación humana, separación corregible, migración, API, web, móvil, mapas, métricas, auditoría y notificaciones. No incluye borrado de originales, fusión automática, reconocimiento visual, entrenamiento de modelos, servicios externos de IA, rediseño global de UI o cambios de infraestructura ajenos. El despliegue no forma parte de este documento.
+Incluye detección asistida de coincidencias, confirmación humana, separación, API, web, mapa y métricas. El servicio de incidencias es el único propietario de estos datos y reglas.
 
-## 2. Estado actual y restricciones
+Fuera de alcance:
 
-En dev, `Incident` tiene `civicId` obligatorio, título, descripción, categoría/activo urbano opcionales, estado, prioridad, asignaciones, localización, fotos e historiales de estado/prioridad/asignación. Las imágenes se suben en una operación aparte, con referencias a S3 y URLs autorizadas. Se deben respetar límites de título/fotos, restricciones de asignación, contratos de permisos y reglas actuales de no borrado. Estado de negocio: reported, validated, rejected, assigned, in_progress, resolved, reopened, closed. Prioridad: low, medium, high. La auditoría usa versión por incidencia y outbox transaccional; su consumidor v1 rechaza acciones/campos/versiones desconocidos. Notificaciones (#302) tiene cola propia e idempotencia por evento; la propuesta vigente de resolución contempla al creador de una incidencia, no múltiples autores.
+- **Microservicio de notificaciones:** no se modifica. Recibe los mismos eventos que hoy.
+- **Microservicio de contexto (AEMET y otras fuentes):** no se modifica. Cada incidencia conserva su contexto.
+- **Auditoría de uniones y separaciones (#341):** se considera necesaria, pero se hará en un plan propio. Véase el apartado 8.
+- Borrado de incidencias, fusión automática, reconocimiento visual, entrenamiento de modelos, servicios externos de IA y despliegue.
 
-## 3. Modelo propuesto (#338)
+## 2. Flujo
 
-| Entidad | Responsabilidad |
+1. El sistema detecta que varias incidencias pueden ser el mismo problema.
+2. La sugerencia aparece en el panel de administración, con sus razones.
+3. Un usuario `admin` o `administrative` la revisa, elige la principal y acepta la unión con un motivo.
+4. Las incidencias se ven como una sola en listados, mapa y métricas. Al abrir la principal se consultan sus hijas.
+5. Los cambios de la principal se aplican también a las hijas, y cada ciudadano sigue la suya como siempre.
+6. Si la unión era un error, el mismo personal separa la hija con un motivo.
+
+## 3. Modelo (#338)
+
+| Elemento | Responsabilidad |
 | --- | --- |
-| Incident (existente) | Mantener UUID operativo, título y descripción de trabajo, categoría, activo, ubicación canónica, estado, prioridad, asignaciones, historiales y versionAuditoria. Añadir ciclo de agrupación independiente ACTIVE / MERGED; no usar rejected para una fusión. |
-| Report (nuevo) | UUID estable, autor, título, descripción, categoría/activo, ubicación y precisión, fecha y procedencia aportadas. Fotos asociadas al reporte. No contiene estado operativo duplicado. |
-| ReportMembership (nuevo) | Relación actual reporte → incidencia, PK/unique por reportId, FK no eliminables. Cada Report tiene una relación obligatoria al confirmar la transacción; preferir FK activa NOT NULL en Report y una tabla de historial si simplifica las invariantes. No mantener dos fuentes de verdad de pertenencia. |
-| ReportAssociationHistory (nuevo) | Registros append-only: reportId, caso anterior/nuevo, actor verificado (o servicio de migración), fecha, motivo, operationId y tipo. Conservar también alta y migración. No modificar historiales anteriores. |
-| GroupingOperation (nuevo) | Identidad de operación y clave de idempotencia asociada a actor, acción, hash de petición y resultado. Registro de cambios de casos absorbidos y separación; permite recuperar resultado si falla respuesta. |
+| `Incident.principalId` (nuevo, opcional) | Apunta a la incidencia principal. Nulo en incidencias sueltas y en principales. |
+| `CambioAgrupacion`, tabla `grouping_changes` (nueva) | Historial de solo adición: incidencia hija, principal, tipo (`union` o `separacion`), actor, motivo y fecha. |
 
-La propuesta mantiene Incident como caso operativo, no renombra las tablas actuales. En la primera fase se conserva el civicId existente como dato histórico, nunca como autorización del caso agrupado; no rellenar autores ficticios en un caso creado por separación. Definir su futura nulabilidad/semántica en migración. Report original mantiene las modificaciones legítimas que permita el contrato vigente (por ejemplo adición de fotos del propietario), no se sobrescribe durante una agrupación. Los datos normalizados del caso no destruyen las aportaciones originales.
+La principal es una de las incidencias existentes. No se crea una incidencia nueva, porque exigiría inventar un ciudadano y generaría otro aviso de alta al personal.
 
-Cada alta crea atómicamente un Report y su Incident inicial; ambos UUID pueden coincidir en espacios de entidades distintos para preservar el identificador de clientes existentes, sin confundir su semántica. Para registros anteriores se propone reportId = UUID Incident existente, conservando el caso y su UUID. No recrear una versión pasada de datos que no esté almacenada: el backfill captura los datos disponibles y mantiene los cambios históricos. Localizaciones originales se copian o se referencian de modo inmutable independiente de la ubicación operativa; no mover archivos S3 ni regenerar fotos. Añadir asociación de foto a Report y conservar referencias y claves de idempotencia históricas hasta retirada autorizada del contrato anterior.
+No hacen falta una entidad `Report`, una tabla de membresías ni una migración de datos: cada incidencia ya conserva la aportación original, y las anteriores a este cambio quedan sueltas.
 
-Invariantes: no reporte huérfano ni vinculado a dos casos activos; caso ACTIVE tiene al menos un reporte; MERGED no tiene miembros activos ni admite mutaciones operativas; nunca borrar caso/reportes/historiales, ni permitir fusiones cíclicas. Una separación crea un nuevo caso (no reactiva un absorbido). Los IDs antiguos de reportes siempre resuelven a su asociación actual; el detalle municipal de caso absorbido devuelve historial y enlaces autorizados a sus destinos actuales, sin cadena de redirección mutable ni escritura sobre otro caso por sorpresa. Impedir acceso al caso destino si está fuera del ámbito. Los registros de auditoría previos siguen ligados a su UUID original.
+Invariantes garantizadas por la base de datos, también con operaciones concurrentes:
 
-## 4. Flujos y reglas de negocio (#340)
+- Una incidencia tiene como máximo una principal y nunca es su propia principal.
+- Solo hay un nivel: una hija no puede tener hijas y una principal con hijas no puede pasar a ser hija.
+- Ni las incidencias ni el historial de agrupación se borran, y el historial no se modifica.
 
-### 4.1 Alta y consulta
-Ciudadano crea reporte con el contrato actual; recibe el identificador estable de reporte y el caso inicial. La carga de fotos sigue autenticada y ligada al reporte aunque este se agrupe entre el alta y la subida. El sistema puede sugerir similares de forma independiente, pero nunca bloquea el alta si falla.
+## 4. Reglas de negocio (#340)
 
-### 4.2 Unificación
-Personal autorizado selecciona caso destino y uno o más candidatos; el MVP ejecuta una fuente por operación. Vista previa muestra reportes, diferencias de estado, prioridad/asignación, ubicaciones y cantidad de fotos, sin revelar contactos. Confirmación requiere motivo y versiones esperadas de ambos casos; transacción revalida autorización/estado, mueve todos los reportes de fuente a destino, registra historial por reporte, marca fuente MERGED, conserva historiales de ambos y registra auditoría. Destino mantiene UUID, título, ubicación, estado y asignación. Regla conservadora propuesta para MVP: solo absorber fuentes reported/validated sin asignación en destinos activos no terminales (reported, validated, assigned, in_progress, reopened); no fusionar casos rechazados, resueltos, cerrados ni fuentes con trabajo en curso/asignaciones. Rechazar si prioridad destino es inferior a la fuente; antes de unir, personal autorizado puede elevarla por la API existente con motivo. Restricción impide perder una prioridad alta silenciosamente. Si activos urbanos conocidos son incompatibles, bloquear; categoría/ubicación discrepantes requieren advertencia explícita. No rebajar automáticamente ninguna prioridad ni trasladar asignaciones. Los casos complejos quedan para posterior revisión del equipo.
+### 4.1 Unión
+
+- La hija debe estar en `reported` o `validated`, sin asignación, sin principal y sin hijas.
+- La principal debe estar en `reported`, `validated`, `assigned` o `in_progress`, y no ser hija de otra. Se excluyen `rejected`, `resolved` y `closed`. También `reopened`, hasta que se vuelva a asignar: una hija solo podría alcanzar ese estado pasando por `resolved`, lo que enviaría un aviso falso.
+- Si la hija está más avanzada que la principal, se rechaza la unión: debe elegirse como principal la más avanzada.
+- Si la hija tiene más prioridad que la principal, se rechaza la unión. Antes hay que elevar la prioridad de la principal con la operación existente.
+- Si ambas tienen un activo urbano conocido y es distinto, se rechaza. Una categoría distinta solo genera una advertencia.
+- Al unirse, la hija se pone al día con el estado, la prioridad y la asignación de la principal. Recorre los estados intermedios, porque la base de datos no permite saltarlos, y cada paso queda en su historial y en auditoría con las acciones v1 existentes.
+
+### 4.2 Cambios en cascada
+
+- Un cambio de estado, prioridad o asignación de la principal se aplica a todas sus hijas en la misma transacción. Cada hija guarda su historial y emite su propio evento v1.
+- Una hija no admite cambios directos de estado, prioridad o asignación: se responde `409` e indica que se gestionan desde la principal.
+- El ciudadano puede seguir añadiendo fotos a su incidencia aunque sea hija.
 
 ### 4.3 Separación
-Personal autorizado selecciona un reporte de un caso con al menos dos reportes, proporciona motivo y confirma versión esperada. Si el caso es activo y no terminal, crear un nuevo Incident con ubicación/categoría/activo/título del reporte, estado reported, sin asignación y prioridad heredada provisionalmente (revisable por reglas existentes). Mover solo el reporte seleccionado; el caso original permanece operativo. El nuevo caso recibe UUID nuevo y evento inicial compatible con el nuevo contrato. No perder fotos, versiones ni trazas anteriores; no prometer deshacer acciones operativas pasadas. No separar último reporte ni casos terminales en MVP. La reasignación a otro caso se puede resolver mediante separación y posterior unión, no una mutación silenciosa.
+
+- La hija vuelve a ser una incidencia suelta y conserva el estado, la prioridad y la asignación que tenga en ese momento. No se deshacen acciones pasadas.
+- Para llevarla a otra principal hay que separarla primero; la unión posterior debe cumplir las reglas de 4.1.
+- La principal no se separa de su grupo: se separan sus hijas.
 
 ### 4.4 Concurrencia y reintentos
-Bloquear filas de casos en orden de UUID y miembros afectados, o serialización equivalente; coordinar también cambios de estado/asignación/prioridad y escritura de imágenes que afecten versiones. Todas las restricciones, historial y outbox se validan/guardan en una única transacción. Precondiciones de versión se basan en versión de agrupación/operativa que cubra cambios relevantes; documentar su incremento independiente de versión de auditoría si procede. Repetir misma clave idempotente/cuerpo devuelve mismo resultado sin nuevas versiones; misma clave y distinto cuerpo devuelve 409. Si una operación concurrente cambió la pertenencia, 409 con instrucción de recargar. Reintento transitorio acotado solo cuando no hubo commit; resultado incierto se reconcilia mediante la clave. Sin llamadas a RabbitMQ, S3 o HTTP en transacción.
+
+- Se bloquean las filas afectadas en orden de UUID, también en los cambios de estado, prioridad y asignación de una principal. Relación, historiales y outbox se guardan en una única transacción, sin llamadas a RabbitMQ, S3 ni HTTP.
+- La petición incluye la versión esperada de las incidencias. Si alguna ha cambiado, se responde `409` e indica que hay que recargar.
+- Repetir una unión ya hecha con la misma principal devuelve el estado actual sin cambios ni eventos nuevos. Por eso no se necesita una tabla de operaciones ni una clave de idempotencia.
 
 ## 5. Detección de similares (#339)
 
-Candidatos de casos ACTIVE no terminales y dentro del ámbito del solicitante. Buscar mediante activo urbano compartido o distancia geográfica + ventana temporal; combinar categoría (si existe), diferencia de fechas y similitud de título/descripción. Propuesta MVP sin servicios externos: búsqueda SQL parametrizada con filtro geográfico (bounding box y distancia exacta), texto normalizado mediante palabras compartidas/trigramas según capacidades verificadas de PostgreSQL, y orden compuesto determinista. No comparar nombres, contactos ni fotos. Trato explícito de valores ausentes: omitir señal no disponible, renormalizar pesos y no asumir coincidencia. Activo conocido distinto impide sugerencia como mismo problema salvo revisión futura.
+Los candidatos son incidencias sin principal y no terminales que cumplan las reglas de unión. Se buscan por activo urbano compartido o por distancia y ventana temporal, combinando categoría (si existe), diferencia de fechas y similitud de título y descripción. La búsqueda es SQL parametrizada, con filtro geográfico, texto normalizado y orden determinista, sin servicios externos. No se comparan nombres, contactos ni fotos. Una señal ausente se omite y se renormalizan los pesos; no se asume coincidencia.
 
-Valores iniciales solo para calibración: 100 m y 7 días, nunca reglas universales; configurar por categoría/activo, acordar con equipo. Priorizar mismo activo, luego distancia, tiempo y relevancia textual; devolver score explicable y razones, no probabilidad de equivalencia. Paginación estable con límite, sin consulta N+1, índices y EXPLAIN con volumen representativo. Medir precisión@k y cobertura por categoría sobre conjunto anotado con positivos/negativos (problemas próximos pero distintos, recurrencias, campos faltantes); acordar umbrales de aceptación antes de activar. Sin unión automática ni dependencia del servicio de candidatos para crear reportes.
+Los valores iniciales son 100 m y 7 días, configurables y solo para calibrar. Cada sugerencia devuelve una puntuación con sus razones, no una probabilidad. Se medirán precisión@k y cobertura sobre un conjunto anotado con positivos y negativos antes de acordar los umbrales definitivos. Un fallo del detector nunca impide crear una incidencia.
 
-## 6. API propuesta y compatibilidad
+## 6. API y compatibilidad
 
-Rutas orientativas a ratificar conforme a los contratos del repositorio. Validar UUID, paginación, límites y propiedades desconocidas; documentar DTO/OpenAPI y respuestas de error (400/401/403/404/409). Para evitar enumeración, ofrecer 404 para recursos no visibles conforme a la política existente.
+Los contratos actuales se mantienen. Rutas nuevas, todas para `admin` y `administrative` salvo que se indique otra cosa:
 
 | Endpoint | Finalidad |
 | --- | --- |
-| POST /incidents (existente) | Alta transaccional de reporte y caso, respuesta anterior compatible más reportId/incidentId cuando permita negociación. |
-| GET /reports/mine | Reportes propios paginados, con resumen de caso actual. |
-| GET /reports/:reportId | Reporte propio o personal autorizado y resumen del caso. |
-| POST /reports/:reportId/images | Incorporación de fotos al reporte; conservar adaptador de POST /incidents/:id/images y sus límites/idempotencia. |
-| GET /incidents/:id/reports | Reportes del caso, paginados; solo personal autorizado. |
-| GET /incidents/:id/duplicate-candidates | Sugerencias dentro del ámbito, razones, paginación. |
-| POST /incidents/:targetId/merge | {sourceIncidentId, expectedTargetVersion, expectedSourceVersion, reason}; Idempotency-Key; devuelve resultado y versiones. |
-| POST /incidents/:id/reports/:reportId/split | {expectedVersion, reason}; Idempotency-Key; devuelve reporte y nuevo caso. |
+| GET /incidents/duplicate-candidates | Sugerencias paginadas para el panel, con razones; filtro opcional por incidencia. |
+| GET /incidents/:id/children | Hijas de una principal, paginadas; personal autorizado según su ámbito actual. |
+| POST /incidents/:id/merge | `{childId, expectedVersion, expectedChildVersion, reason}`; une la hija a la principal. |
+| POST /incidents/:id/children/:childId/split | `{expectedChildVersion, reason}`; separa la hija. |
 
-GET /incidents y el mapa municipal devuelven casos ACTIVE sin duplicados. GET detalle municipal de MERGED es histórico de solo lectura y no acepta PATCH; detalle de ciudadano histórico con ID de su reporte resuelve asociación mediante permiso del reporte, nunca por ser autor del caso destino. Mantener el contrato de Mis incidencias y las URLs móviles actuales mediante adaptadores documentados y pruebas con versiones anteriores, con fecha de retirada posterior acordada. Si GET /incidents/:id cambia de semántica según autenticación, separar claramente DTO/proyección y documentar; nunca entregar el DTO municipal completo a ciudadanía.
+- `GET /incidents` municipal y el mapa devuelven solo incidencias sin principal.
+- El listado de un ciudadano devuelve todas las suyas, sean sueltas, principales o hijas. Sus identificadores y enlaces no cambian.
+- El detalle municipal añade la principal y el número de hijas. El detalle que recibe la ciudadanía no revela que existe un grupo.
 
 ## 7. Seguridad y privacidad
 
-MVP propuesto: admin/administrative autorizados a fusionar/separar dentro del ámbito que ya tengan, department/team/technician solo consulta según su ámbito existente; auditor consulta eventos según permiso y no muta; civic solo su propio reporte y resumen público/permitido del caso. Validar permisos de fuente y destino independientemente en cada petición, no confiar en IDs o roles proporcionados en cuerpo ni en botones de UI. El mapa y las estadísticas filtran ámbito antes de agrupar. No exponer contactos, autores de terceros, descripción original privada, fotos ajenas sin permiso, o listas/contadores que revelen casos fuera de ámbito. URLs firmadas preservan autorización y caducidad; no hacer público S3. Registrar actor real del JWT, motivo obligatorio acotado y correlación; no registrar texto libre personal en logs. Validar sin DEV_MODE.
+- `admin` y `administrative` unen y separan. Los roles `department`, `team` y `technician` solo consultan, dentro de su ámbito actual. `civic` solo accede a sus incidencias.
+- Los permisos se validan en cada petición, no en la interfaz. Para evitar enumeración, un recurso no visible devuelve `404`.
+- Un ciudadano nunca ve autores, fotos, descripciones ni el número de incidencias de otros.
+- El motivo es obligatorio y acotado. No se registran textos libres ni datos personales en los logs.
 
-## 8. Auditoría y notificaciones (#341–#342)
+## 8. Notificaciones y auditoría
 
-Auditoría: acordar contrato v2 o nueva acción compatible únicamente tras desplegar soporte de consumidores, conservando lectura v1 sin reinterpretación. Propuesta: acciones de caso absorbido, membresías movidas y nuevo caso por separación con IDs, actor, motivo, before/after, operationId/correlationId y versión de cada incidencia afectada. Un evento por modificación relevante de caso (o lotes acotados deterministas si membresías superan tamaño), sin exceder 64 KiB; versionar por caso y ordenar bloqueo. Mantener historial de membresía en origen incluso si auditoría cae. Guardar evento y cambios SQL en misma transacción; publicar asincrónicamente con el mecanismo outbox existente, replay idempotente y DLQ; nunca enviar datos de contacto, ubicación precisa, fotos, URLs o payload HTTP. Pruebas de retrocompatibilidad, entrega duplicada/desordenada y consulta histórica de casos absorbidos.
+**Notificaciones.** Cada hija emite su propio `incident.status_changed`, así que el servicio avisa a su ciudadano sin ningún cambio. Si una persona tiene dos incidencias en el mismo grupo recibe dos avisos: es lo esperado, porque hizo dos reportes independientes.
 
-Notificaciones: coordinar #302. La resolución de un caso genera avisos a los distintos ciudadanos con reportes asociados en el momento de la transición, no a los miembros actuales consultados tardíamente. Mantener snapshot mínimo de destinatarios (IDs) en incidencias ligado al eventId, accesible solo por contrato HTTP interno autenticado de notificaciones; no incluirlo en contrato estricto de auditoría. Capturar membresía y evento en la misma transacción, resolver destinatarios sin acceso directo a la DB de incidencias, excluir usuarios no elegibles conforme al contrato. Deduplicar por (eventId, destinatario, canal según contrato) incluso si el mismo autor aportó varios reportes; deep link al caso/reporte autorizado, preferir identificador de reporte propio determinista. No emitir avisos de alta ordinaria al crear por separación ni avisos de resolución para fusiones, no notificar fusión/separación por defecto. Si se amplía esa política, acordar acciones y plantillas sin datos ajenos. Entrega al proveedor puede repetir si cae después del envío: no prometer exactamente una vez.
+La cascada de una asignación emitiría un correo al técnico por cada hija. Se evita en el backend: la consulta interna de destinatarios de `assigned` devuelve una lista vacía si la incidencia es hija. El contrato de esa consulta no cambia. Unir y separar no genera avisos propios.
 
-## 9. Web, móvil y métricas (#343–#344)
+**Auditoría.** Los cambios en cascada ya quedan auditados con las acciones v1. Quién une o separa, cuándo y por qué queda en `grouping_changes` hasta que se aborde #341.
 
-Web: caso operativo único en lista y mapa; mostrar cantidad de reportes, acceso a cada original según rol, candidatos explicados y vista previa antes de unir o separar; motivo, estado de operación, errores, recarga tras 409 y enlace histórico. Mantener orden prioridad/pendientes y colores de clusters por máxima prioridad de casos activos según política vigente. No contar casos absorbidos ni repetir por joins. Móvil: Mis incidencias se centra en aportaciones propias, cada reporte muestra estado/prioridad permitidos del caso relacionado y referencia estable. Si dos reportes propios pertenecen al mismo caso, etiquetarlos como relacionados sin perderlos. Mapa público muestra casos visibles; preservar enlaces de notificaciones y navegación de fotos. Estados loading, vacío, error y ausencia de permiso; accesibilidad y pruebas en móvil y web.
+Aviso para #341: el exchange y la clave `incident.event` también alimentan la cola de notificaciones, que rechaza acciones y versiones desconocidas y las envía a su cola de fallidos. Los eventos nuevos deberán publicarse con otra clave para no afectar a ese servicio.
 
-Métricas separadas: casos activos por estado/prioridad/asignación, reportes recibidos por fecha/autor permitido, reportes por caso y casos absorbidos (auditoría, no carga operativa). Fecha de reporte no equivale a fecha del caso; filtros sobre entidad correcta; evitar doble conteo por joins. Las series históricas distinguen antes/después de migración y no inventan agrupaciones retrospectivas.
+## 9. Web, móvil y métricas (#343 y #344)
+
+- **Web:** panel de sugerencias con razones, elección de principal, motivo y confirmación. La principal muestra cuántas hijas tiene y permite abrirlas y separarlas. Tras un `409` se ofrece recargar.
+- **Datos de contexto:** el detalle de la principal muestra el contexto ya guardado de ella y de sus hijas, sin consultar el servicio externo por cada hija. La web no muestra hoy ese contexto, por lo que es una vista nueva.
+- **Móvil:** «Mis incidencias» no cambia, porque cada hija conserva su identificador y su estado. El mapa muestra una incidencia por grupo.
+- **Métricas:** los casos se cuentan con las incidencias sin principal; las aportaciones, con todas.
 
 ## 10. Migración y operación
 
-Migración expandir–backfill–validar–activar; no resetear Prisma ni DB. Tablas/columnas primero aditivas; conservar FKs, triggers anti-borrado, UUID, imágenes y eventos existentes. Backfill por lote reanudable e idempotente: un Incident original → un Report y asociación original; registrar actor de migración y fecha real del backfill, sin publicar avisos/altas históricas ni fingir eventos previos. Validar recuentos, referencias, checksums de campos relevantes, localizaciones/fotos/historias, casos sin reporte, IDs y consultas; resolver anomalías sin borrar. Coordinar escrituras durante backfill con doble escritura transaccional validada o ventana de mantenimiento acordada; no mezclar versiones incompatibles. Activar agrupación y nuevos eventos mediante flag apagada inicialmente, después de desplegar consumidores compatibles. Copia de datos anonimizada, backup probado y runbook de reanudación. Tras primeras fusiones volver a código antiguo no es rollback seguro: desactivar mutaciones, conservar esquema y datos, aplicar corrección hacia delante o recuperación validada con conciliación de escrituras posteriores; no restaurar ciegamente perdiendo actividad. Retirada de columnas/contratos antiguos fuera de MVP.
+La migración es solo aditiva: una columna opcional y una tabla, sin modificar filas. Se aplica con la aplicación parada, sin doble escritura. Las mutaciones quedan detrás de una opción desactivada por defecto.
 
-## 11. Criterios de aceptación verificables (#345)
+Tras las primeras uniones no es seguro volver a un código que ignore `principalId`, porque mostraría las hijas como casos sueltos y permitiría cambiarlas por separado. En ese caso se desactivan las mutaciones, se conservan los datos y se corrige hacia delante.
+
+## 11. Criterios de aceptación (#345)
 
 | ID | Evidencia esperada |
 | --- | --- |
-| AC01 | Dos ciudadanos crean reportes y se unen: exactamente un caso visible en cola/mapa, dos reportes originales con fotos, autor y fecha conservados. |
-| AC02 | Ambos consultan estado del caso desde su reporte; ciudadano A nunca ve fotos/autor privado de B. |
-| AC03 | Separación crea nuevo caso, mueve solo reporte elegido, conserva historial y deja ambos visibles. |
-| AC04 | Fusión prohibida por estado/asignación/prioridad/ámbito devuelve error sin mutación ni evento; no se borra fuente. |
-| AC05 | Dos uniones concurrentes de misma fuente, transición de estado simultánea y reintento idempotente: una operación válida, ningún huérfano/doble relación y versiones coherentes. |
-| AC06 | Candidatos deterministas, razones, paginación, ámbito y ausencia de coincidencias; fallo del detector no impide alta. |
-| AC07 | Migración reanudable preserva IDs, fotos, localizaciones, históricos y contratos previos; validación en copia representativa. |
-| AC08 | Broker/consumidor caídos no impiden operación; outbox recupera, audit-db ingiere v1/v2, reentregas sin duplicados lógicos, correlación y versiones visibles. |
-| AC09 | Resolver caso agrupado notifica una vez por ciudadano elegible y evento aunque tenga varios reportes; cambio de membresía posterior no cambia snapshot; enlace funcional. |
-| AC10 | Web y móvil presentan conteos correctos, estados y errores; pruebas E2E sin bypass. |
-| AC11 | Rendimiento sobre volumen objetivo documentado (incluida muestra de 50.000 casos), planes SQL, latencia p95 y presupuesto fijados tras baseline; sin regresiones acordadas. |
+| AC01 | Dos ciudadanos crean incidencias y se unen: una visible en listado y mapa municipal, y ambas conservadas con fotos, autor y fecha. |
+| AC02 | Cada ciudadano consulta el estado desde la suya y nunca ve datos de la otra. |
+| AC03 | Separar una hija la devuelve al listado con su estado actual y deja constancia en el historial. |
+| AC04 | Una unión prohibida por estado, asignación, prioridad, activo o permisos no modifica nada ni emite eventos. |
+| AC05 | Uniones concurrentes, cambios de estado simultáneos y reintentos no dejan relaciones contradictorias ni hijas desalineadas. |
+| AC06 | Candidatos deterministas, con razones, paginación y ámbito; un fallo del detector no impide el alta. |
+| AC07 | La migración conserva todos los datos y deja sueltas las incidencias existentes. |
+| AC08 | Con RabbitMQ caído la operación funciona y los eventos v1 de las hijas se publican al recuperarse. |
+| AC09 | Resolver la principal genera un aviso por cada incidencia del grupo a su ciudadano, y asignarla genera un solo correo al técnico, sin cambios en notificaciones. |
+| AC10 | Web y móvil presentan recuentos, estados y errores correctos. |
+| AC11 | Rendimiento medido con 50.000 incidencias, con planes SQL y p95. |
 
-## 12. Decisiones pendientes de aprobación
+## 12. Decisiones
 
-D1 creación inicial por cada reporte y IDs compatibles (propuesta anterior); D2 roles y ámbitos exactos; D3 restricciones conservadoras de estados/priority y separación; D4 scoring y umbrales por categoría; D5 contratos v2 de auditoría/notificaciones y política de avisos; D6 estrategia de migración/ventana, conservación de datos operativos históricos y desactivación; D7 métricas, objetivos de latencia y retirada de adaptadores. La aplicación de cambios de esquema, permisos o despliegue requiere revisión del equipo. No se afirma que estas decisiones estén aprobadas.
+Acordadas el 2027-01-02 entre Jose y Sofía. Pueden modificarse más adelante.
+
+| ID | Decisión |
+| --- | --- |
+| D1 | Principal e hijas son incidencias existentes; se conservan sus identificadores. Sustituye a la separación entre reporte y caso. |
+| D2 | Solo `admin` y `administrative` unen y separan. |
+| D3 | Reglas conservadoras de estado, asignación y prioridad del apartado 4. |
+| D4 | Umbrales iniciales de 100 m y 7 días, pendientes de calibrar. |
+| D5 | Notificaciones y contexto no se modifican; la auditoría de uniones queda fuera de este plan. |
+| D6 | Migración aditiva con la aplicación parada, sin doble escritura. |
+| D7 | Medir primero el rendimiento y fijar después el límite de latencia. |

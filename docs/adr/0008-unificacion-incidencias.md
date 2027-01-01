@@ -1,40 +1,47 @@
-# ADR 0008: Unificación de reportes en una incidencia normalizada
+# ADR 0008: Unificación de incidencias en una principal
 
-- Estado: Propuesto, pendiente de revisión.
+- Estado: Aceptado el 2027-01-02, revisable. Implementación en curso.
 - Fecha de registro: 2026-11-27.
-- Relacionados: [Diseño de unificación de incidencias](../disenyo/disenyo.md#unificación-de-incidencias).
+- Relacionados: [Diseño de unificación de incidencias](../disenyo/disenyo.md#unificación-de-incidencias), [especificación](../spec/features/27-01-01-unificacion-reportes/spec.md).
 
 ## Contexto
 
 Varios ciudadanos pueden reportar un mismo problema. Actualmente cada reporte se guarda como una incidencia con su ciudadano, ubicación e historial. Si se gestionan por separado, se puede trabajar varias veces sobre el mismo problema.
 
-Se necesita una única incidencia normalizada que agrupe los reportes relacionados, manteniendo la trazabilidad de cada uno. La funcionalidad todavía no está implementada.
+Se necesita gestionar el problema una sola vez, manteniendo la trazabilidad de cada reporte y sin obligar a cambiar los microservicios de notificaciones y de contexto.
 
-## Decisión propuesta
+## Decisión
 
-Separar los reportes de los ciudadanos de la incidencia normalizada que gestiona el equipo municipal. Cada reporte conservará sus datos y tendrá como máximo una relación activa con una incidencia normalizada; una incidencia podrá reunir varios reportes.
+Enlazar las incidencias existentes: una es la principal y las demás son sus hijas mediante una referencia opcional. Solo hay un nivel y cada hija tiene como máximo una principal.
 
-Se propone conservar un historial de las uniones y separaciones, incluyendo quién las realiza y cuándo. También se propone que el personal municipal confirme las uniones y pueda corregirlas, pero este flujo está pendiente de validación.
+- El personal `admin` o `administrative` confirma las uniones sugeridas y puede separarlas. Ambas acciones quedan en un historial inmutable.
+- Los cambios de estado, prioridad y asignación de la principal se aplican a las hijas en la misma transacción, y estas no se gestionan por separado.
+- Los listados municipales, el mapa y las métricas muestran solo la principal. Cada ciudadano sigue consultando su propia incidencia.
 
-La adaptación de los registros actuales y el reparto de datos entre ambos conceptos se definirán antes de implementar, conservando los historiales existentes.
+## Cambio respecto a la propuesta inicial
+
+La versión del 2026-11-27 proponía separar los reportes de la incidencia normalizada y descartaba enlazar incidencias, porque obliga a identificar un registro principal y a controlar que no haya relaciones contradictorias. Se cambia de opción porque:
+
+- Cada incidencia ya contiene todo lo que tendría un reporte, así que no hay que migrar datos ni cambiar identificadores.
+- Las hijas siguen emitiendo sus eventos, por lo que los avisos llegan sin modificar notificaciones.
+- La persona que confirma la unión elige la principal, y la base de datos impide las relaciones contradictorias.
 
 ## Alternativas consideradas
 
-- **Borrar los reportes duplicados:** deja un solo registro, pero pierde información y trazabilidad. Además, la base de datos actual impide borrar incidencias.
-- **Enlazar las incidencias actuales entre sí:** permite reutilizar los registros, pero obliga a identificar un registro principal y controlar que no haya relaciones contradictorias.
-- **Separar reportes e incidencia normalizada:** permite conservar cada reporte y gestionar el problema común una sola vez. Requiere cambios en el modelo, el backend y los clientes. Es la alternativa propuesta.
+- **Borrar los reportes duplicados:** pierde información y trazabilidad. Además, la base de datos impide borrar incidencias.
+- **Separar reportes e incidencia normalizada:** distingue mejor ambos conceptos, pero exige nuevas entidades, migrar todos los datos y adaptar clientes y microservicios.
+- **Crear una incidencia nueva como principal:** exigiría inventar un ciudadano y generaría un aviso de alta adicional.
 
 ## Consecuencias
 
 Positivas:
 
-- Se puede gestionar una única incidencia para varios reportes del mismo problema.
-- Se conserva la información aportada por cada ciudadano y la relación con el caso común.
-- El historial permite revisar y corregir uniones equivocadas.
+- La migración es aditiva y los contratos actuales se mantienen.
+- Se conserva la aportación de cada ciudadano y se pueden corregir uniones equivocadas.
 
 Negativas y riesgos:
 
-- Hay que adaptar datos existentes, contratos, permisos, listados y métricas.
-- Las uniones incorrectas pueden mezclar problemas diferentes y requieren un mecanismo de corrección.
-- Habrá que evitar que la consulta de una incidencia muestre datos personales de otros ciudadanos sin autorización.
-- Quedan por decidir el momento de creación de la incidencia normalizada, los roles autorizados y el tratamiento de estados, asignaciones y fotos cuando se unan casos existentes.
+- El estado se repite en cada hija. Toda escritura operativa debe pasar por la cascada para que no se desalineen.
+- Los grupos grandes generan un evento de auditoría por incidencia en cada cambio.
+- Toda consulta que cuente casos debe excluir las hijas.
+- Las uniones y separaciones no aparecen en el servicio de auditoría hasta completar #341.
