@@ -1,73 +1,13 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { cp, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { cp, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../dist/generated/prisma/client.js';
+import { backend, conBaseDesechable } from './base-desechable.mjs';
 
-const ejecutar = promisify(execFile);
-const backend = fileURLToPath(new URL('../', import.meta.url));
 const migracion = '20270102000000_agrupacion_incidencias';
-const base = `agrupacion_${randomUUID().replaceAll('-', '')}`;
-const temporal = await mkdtemp(join(tmpdir(), 'urbanpulse-agrupacion-'));
-const migraciones = join(temporal, 'migraciones');
-const entornoVacio = join(temporal, 'compose.env');
 
-async function compose(...argumentos) {
-  const { stdout } = await ejecutar('docker', [
-    'compose',
-    '--file',
-    join(backend, 'test/auditoria/postgres/compose.yml'),
-    '--project-name',
-    'urbanpulse-agrupacion-verificacion',
-    '--env-file',
-    entornoVacio,
-    ...argumentos,
-  ]);
-  return stdout.trim();
-}
-
-let prisma;
-try {
-  await writeFile(entornoVacio, '');
-  await compose('up', '-d', '--wait', '--wait-timeout', '90', 'postgres');
-  await compose(
-    'exec', '-T', 'postgres', 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
-    '-U', 'outbox_check', '-d', 'outbox_check',
-    '-c', `CREATE DATABASE "${base}"`,
-  );
-  const puerto = (await compose('port', 'postgres', '5432')).match(
-    /^127\.0\.0\.1:(\d+)$/,
-  )?.[1];
-  assert.ok(puerto, 'Puerto local de PostgreSQL no reconocido');
-  const url = `postgresql://outbox_check:outbox_check_password@127.0.0.1:${puerto}/${base}`;
-
-  const configuracion = join(temporal, 'prisma.config.mjs');
-  await writeFile(
-    configuracion,
-    `export default ${JSON.stringify({
-      schema: join(backend, 'prisma/schema.prisma'),
-      migrations: { path: migraciones },
-      datasource: { url },
-    })};`,
-  );
-  const prismaCli = (...argumentos) =>
-    ejecutar(
-      process.execPath,
-      [
-        join(backend, 'node_modules/prisma/build/index.js'),
-        ...argumentos,
-        '--config',
-        configuracion,
-      ],
-      { cwd: backend, env: { ...process.env, DATABASE_URL: url } },
-    );
-
+await conBaseDesechable('agrupacion', async ({ prisma, migraciones, migrar }) => {
   // Primero solo las migraciones anteriores, para comprobar que se conservan los datos.
   const origen = join(backend, 'prisma/migrations');
   for (const nombre of await readdir(origen)) {
@@ -76,11 +16,8 @@ try {
         recursive: true,
       });
   }
-  await prismaCli('migrate', 'deploy');
+  await migrar();
 
-  prisma = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: url }),
-  });
   const ciudadano = randomUUID();
   const admin = randomUUID();
   await prisma.$executeRaw`INSERT INTO users (id, username, email, password, role) VALUES
@@ -105,8 +42,8 @@ try {
   await cp(join(origen, migracion), join(migraciones, migracion), {
     recursive: true,
   });
-  await prismaCli('migrate', 'deploy');
-  await prismaCli('migrate', 'deploy');
+  await migrar();
+  await migrar();
   assert.deepEqual(await leerDatos(), anteriores);
   assert.equal(
     await prisma.incident.count({ where: { principalId: null } }),
@@ -192,11 +129,4 @@ try {
     /grouping_changes_motivo_check/,
   );
   console.log('Correcto: el historial exige motivo y es inmutable.');
-  console.log(`Base de evidencias conservada: ${base}.`);
-} finally {
-  await prisma?.$disconnect();
-  // Retira solo los contenedores de este proyecto aislado; conserva el volumen.
-  await compose('down').finally(() =>
-    rm(temporal, { recursive: true, force: true }),
-  );
-}
+});

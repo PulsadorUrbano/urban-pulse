@@ -45,11 +45,28 @@ Dependencias con trabajo abierto el 2027-01-02: la PR #346 cambia el listado y e
 
 ## 4. Fase 2 — Detección de similares (#339)
 
-- [ ] Crear un conjunto anotado: cercanas pero distintas, mismo activo con otra avería, categoría desconocida, texto corto, terminales y ya agrupadas.
-- [ ] Implementar la preselección SQL, la puntuación con razones, los umbrales configurables y el endpoint paginado.
-- [ ] Medir precisión@k, cobertura, p95 y planes SQL; calibrar y documentar.
-- [ ] Probar que un fallo del detector no impide el alta.
+- [x] Crear un conjunto anotado de 36 parejas (18 duplicadas y 18 distintas): cercanas pero distintas, categoría desconocida, texto corto y sinónimos. Las reglas de estado, activo y agrupación se prueban aparte.
+- [x] Implementar la preselección SQL, la puntuación con razones, los umbrales configurables y el endpoint paginado.
+- [x] Medir precisión, cobertura, p95 y plan SQL.
+- [x] Mantener el detector separado del alta, que no lo utiliza.
+- [ ] Calibrar los umbrales con el equipo y con incidencias reales.
 - Salida: AC06 y AC11.
+
+Medido el 2027-01-02 con `verify:candidatos`, en local y con PostgreSQL 16:
+
+| Puntuación mínima | Precisión | Cobertura |
+| --- | --- | --- |
+| 0.45 | 0.67 | 1.00 |
+| 0.50 (por defecto) | 0.75 | 1.00 |
+| 0.55 | 0.85 | 0.94 |
+| 0.60 | 0.93 | 0.78 |
+| 0.65 | 1.00 | 0.67 |
+
+- Precisión@5 y @10: 1.00; precisión@18: 0.89.
+- Se elige 0.50 porque una persona revisa cada sugerencia: es preferible descartar alguna a no ver un duplicado.
+- Con 50.000 incidencias, unas 15.000 sin asignar: p95 de 1,1 s en la primera página y de 0,7 s al filtrar por incidencia. El coste está en comparar las zonas con muchas incidencias juntas. El límite aceptable queda por acordar (D7).
+
+Límites: el conjunto es ficticio y lo ha escrito la misma parte que eligió los pesos, así que estos valores son optimistas. El fallo más claro son problemas distintos de la misma categoría y muy cercanos, como un banco roto junto a una fuente sin agua.
 
 ## 5. Fase 3 — API de agrupación (#340)
 
