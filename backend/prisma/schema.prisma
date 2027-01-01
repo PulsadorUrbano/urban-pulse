@@ -70,7 +70,14 @@ model Incident {
   cambiosAsignacion CambioAsignacion[]
   images            IncidentImage[]
   seedIncident      SeedIncident?
+  /// Incidencia que agrupa a esta. Nulo si está suelta o es la principal.
+  principalId       String?            @db.Uuid
+  principal         Incident?          @relation("Agrupacion", fields: [principalId], references: [id], onDelete: Restrict)
+  hijas             Incident[]         @relation("Agrupacion")
+  cambiosAgrupacion CambioAgrupacion[] @relation("IncidenciaAgrupada")
+  cambiosComoPrincipal CambioAgrupacion[] @relation("PrincipalAgrupacion")
 
+  @@index([principalId])
   @@index([departmentId])
   @@index([civicId, createdAt, id])
   @@index([categoryId])
@@ -242,6 +249,30 @@ model CambioPrioridad {
   @@map("priority_changes")
 }
 
+enum TipoAgrupacion {
+  union
+  separacion
+}
+
+// Historial de uniones y separaciones. Solo adición, protegido por triggers.
+model CambioAgrupacion {
+  id            String         @id @default(uuid()) @db.Uuid
+  incidenciaId  String         @map("incident_id") @db.Uuid
+  incidencia    Incident       @relation("IncidenciaAgrupada", fields: [incidenciaId], references: [id], onDelete: Restrict)
+  principalId   String         @map("principal_id") @db.Uuid
+  principal     Incident       @relation("PrincipalAgrupacion", fields: [principalId], references: [id], onDelete: Restrict)
+  actorId       String         @map("user_id") @db.Uuid
+  actor         User           @relation("ActorAgrupacion", fields: [actorId], references: [id], onDelete: Restrict)
+  tipo          TipoAgrupacion @map("type")
+  motivo        String         @map("cause")
+  fechaCreacion DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([incidenciaId, fechaCreacion, id])
+  @@index([principalId])
+  @@index([actorId])
+  @@map("grouping_changes")
+}
+
 enum profile_role {
   administrative
   department
@@ -269,6 +300,7 @@ model User {
   teamMemberships        TeamMember[]
   cambiosEstado          CambioEstado[]     @relation("ActorEstado")
   cambiosPrioridad       CambioPrioridad[]  @relation("ActorPrioridad")
+  cambiosAgrupacion      CambioAgrupacion[] @relation("ActorAgrupacion")
   @@map("users")
 }
 

@@ -89,6 +89,8 @@ npm run verify:outbox
 
 El comando compila y ejecuta los servicios sobre un PostgreSQL aislado del proyecto Compose `urbanpulse-outbox-verificacion`, con puerto local dinámico y una base nueva por ejecución. Usa credenciales de prueba y un doble de S3; no utiliza la base habitual, RabbitMQ ni AWS real. Aplica las migraciones anteriores, inserta datos de prueba, aplica la nueva y comprueba su reaplicación; después verifica eventos, versiones, idempotencia y rollback mediante un fallo SQL inyectado. Retira contenedores/red al finalizar y conserva el volumen y la base de evidencias. No ejecutes simultáneamente dos verificaciones con el mismo proyecto.
 
+Con el mismo método, `npm run verify:agrupacion` comprueba la migración de la agrupación de incidencias (#338): datos anteriores conservados, un solo nivel, uniones concurrentes e historial inmutable. Usa el proyecto Compose `urbanpulse-agrupacion-verificacion` y también conserva su volumen. Todavía no hay endpoints que agrupen incidencias; [plan](../docs/spec/features/27-01-01-unificacion-reportes/plan.md).
+
 Al ejecutar automáticamente `docker compose exec/run`, usar siempre `-T`.
 
 Alcance y resultados: [spec](docs/spec/features/26-12-08-outbox-auditoria/spec.md) y [plan](docs/spec/features/26-12-08-outbox-auditoria/plan.md).
