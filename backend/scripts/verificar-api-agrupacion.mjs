@@ -206,16 +206,18 @@ await conBaseDesechable(
 
       const ids = (lista) => lista.map(({ id }) => id).sort();
       assert.deepEqual(ids(await exigir(200, 'GET', '', admin)), [principal]);
-      for (const zoom of [10, 17]) {
-        const { items } = await exigir(
-          200,
-          'GET',
-          `/map?bbox=-4.5,29.9,-4.3,30.1&zoom=${zoom}`,
-          admin,
-        );
-        assert.equal(items.length, 1);
-        assert.equal(items[0].count ?? 1, 1);
-      }
+      for (const usuario of [admin, ana, luis])
+        for (const zoom of [10, 17]) {
+          const { items } = await exigir(
+            200,
+            'GET',
+            `/map?bbox=-4.5,29.9,-4.3,30.1&zoom=${zoom}`,
+            usuario,
+          );
+          assert.equal(items.length, 1);
+          assert.equal(items[0].count ?? 1, 1);
+          assert.ok(!('civicId' in items[0]) && !('principalId' in items[0]));
+        }
       assert.deepEqual(
         ids(await exigir(200, 'GET', `?civicId=${luis.id}`, luis)),
         [hija, segunda].sort(),
