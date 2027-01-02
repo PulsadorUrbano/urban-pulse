@@ -10,3 +10,4 @@ src/generated
 *.tsbuildinfo
 .git
 README.md
+docs

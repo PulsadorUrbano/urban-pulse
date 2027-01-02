@@ -1,14 +1,14 @@
 # Contratos de auditoría
 
 - Responsable: Artina (`artina09`), con asistencia de Codex.
-- Fecha de revisión: 2026-12-13.
+- Fecha de revisión: 2026-12-31.
 - Estado: contrato definido en #247; productor transaccional implementado en #251, publicador en #257 y consumidor en #262, con verificación real completada por Artina según sus planes. Consultas implementadas en #267; verificación real de consultas y regresión del consumidor completadas por Artina según su plan. Su activación y credenciales son explícitas.
 - Referencias: [issue #246](https://github.com/PulsadorUrbano/urban-pulse/issues/246), [spec](../spec/features/08-12-26-infraestructura-auditoria/spec.md), [plan](../spec/features/08-12-26-infraestructura-auditoria/plan.md), [diseño](../disenyo/disenyo.md) y [ADR 0011](../adr/0011-microservicio-auditoria.md).
 - Base revisada para #262: `dev` en `e13ded05`; se conservan los contratos del productor/publicador ya integrados.
 
 ## Alcance e inventario de operaciones
 
-El backend será el productor inicial. Solo las operaciones de negocio confirmadas producirán eventos, guardados junto al cambio en una transacción mediante outbox. Este documento no modifica las rutas existentes ni sus permisos.
+El backend es el productor inicial. Solo las operaciones de negocio confirmadas producen eventos, guardados junto al cambio en una transacción mediante outbox. Este documento no modifica las rutas existentes ni sus permisos.
 
 | Operación existente | Acción del evento | Actor | Contenido que debe conservarse |
 | --- | --- | --- | --- |
@@ -72,7 +72,7 @@ La excepción local `DEV_MODE` no prueba una identidad autenticada. Las pruebas 
 - `eventId` será único en `audit-db`. Un duplicado con el mismo contenido se reconoce sin insertar otro registro ni modificarlo. Mismo UUID con contenido diferente es un conflicto que se conserva para revisión, sin sobrescribir el original.
 - También será única la pareja `(incidentId, incidentVersion)`. Otro UUID para una versión ya registrada es un conflicto del productor, no un duplicado válido. Esta restricción permite detectar asignación incorrecta de versiones.
 - Se permite recibir versión 3 antes de la 2. Guardar la válida sin exigir que el anterior ya exista; los huecos no se rellenan con eventos ficticios. El orden causal por incidencia es `incidentVersion`.
-- La confirmación de consumo se emitirá después del commit en auditoría. Los mensajes inválidos o conflictivos no se descartan ni reintentan indefinidamente en caliente: su recuperación corresponde a las issues de mensajería.
+- La confirmación de consumo se emite después del commit o de conciliar un duplicado idéntico en auditoría. Los mensajes inválidos o conflictivos se conservan en fallidos; los fallos transitorios siguen la política de reintentos y [recuperación implementada](operacion.md#consumidor-y-recuperación).
 
 ### Cambios admitidos
 
@@ -161,13 +161,13 @@ La conexión del productor es opcional, activada mediante `AUDIT_PUBLISHER_ENABL
 
 El consumidor de #262 se activa independientemente con `AUDIT_CONSUMER_ENABLED=true` y la URL AMQP en audit-service. Confirma tras commit o conciliación idéntica. Los transitorios usan la cola durable classic `urbanpulse.audit.retry` (binding `incident.retry`) hasta tres veces con esperas 1/5/30 segundos; inválidos, conflictos y agotados se conservan en `urbanpulse.audit.failed` (binding `incident.failed`). Ambas comparten el exchange existente, sin TTL, DLX ni descarte por capacidad. El cuerpo sigue siendo el original sin sobre JSON; las cabeceras reservadas x-audit-* contienen contador, no-antes, huella de fallo, código seguro y reenvíos, sin datos personales añadidos. Los traslados requieren publisher confirm positivo sin basic.return antes de retirar el original; no se presume que un dead-lettering predeterminado conserve el mensaje. Un resultado incierto puede duplicar entregas, no debe descartarlas.
 
-El [README de auditoría](../../audit-service/README.md#consumidor-y-recuperación) concreta configuración, prefetch, cierre, límites y CLI de inspección/reenvío por huella (una entrega, lote máximo 100 y un ciclo manual por cadena). No se cambian UUID, versión, cuerpo ni occurredAt. Las consultas HTTP protegidas se implementan en #267; el frontend del dashboard corresponde a #273.
+El [manual de operación](operacion.md#consumidor-y-recuperación) concreta configuración, prefetch, cierre, límites y CLI de inspección/reenvío por huella (una entrega, lote máximo 100 y un ciclo manual por cadena). No se cambian UUID, versión, cuerpo ni occurredAt. Las consultas HTTP protegidas se implementaron en #267 y el dashboard web en #273.
 
 Estado de #257 y verificaciones: [plan del publicador](../spec/features/26-12-09-publicador-outbox-auditoria/plan.md).
 
-## Consultas previstas a través del backend
+## Consultas a través del backend
 
-Todas las rutas requieren JWT válido y usuario activo con rol vigente `admin` o `auditor`. El backend verifica los permisos actuales en PostgreSQL y autentica su llamada interna a auditoría; no basta con ocultar el menú web ni con confiar en el rol del token. El mecanismo de autenticación interna se implementará y documentará en #269; no se expone el servicio directamente al navegador. No hay operaciones públicas de escritura, edición o borrado de eventos.
+Todas las rutas requieren JWT válido y usuario activo con rol vigente `admin` o `auditor`. El backend verifica los permisos actuales en PostgreSQL y autentica su llamada interna a auditoría; no basta con ocultar el menú web ni con confiar en el rol del token. La autenticación interna usa Bearer AUDIT_INTERNAL_TOKEN, implementado en #269; no se expone el servicio directamente al navegador. No hay operaciones públicas de escritura, edición o borrado de eventos.
 
 ### Filtros comunes
 
@@ -231,14 +231,13 @@ Las consultas independientes de listado/estadísticas pueden observar nuevas ent
 
 Cuerpo común: `{ "statusCode": 400, "code": "AUDIT_INVALID_QUERY", "message": "Consulta de auditoría no válida.", "correlationId": "UUID" }`. Códigos estables por estado: `AUDIT_INVALID_QUERY`, `AUDIT_UNAUTHENTICATED`, `AUDIT_FORBIDDEN`, `AUDIT_EVENT_NOT_FOUND` y `AUDIT_UNAVAILABLE`. No incluir trazas, SQL, tokens, URL internas ni contenido de eventos en los errores.
 
-## Verificación y dependencias de implementación
+## Implementación y verificación
 
-- #247 entrega este contrato documental, sin instalar dependencias ni ejecutar servicios.
-- #249 lo traducirá a tipos persistentes, columnas, JSONB, unicidad de evento y de versión por incidencia, e índices de consulta.
-- Las issues de outbox implementarán asignación transaccional de versión y captura de los valores anteriores, incluyendo fotos y efectos secundarios; mantener los historiales actuales.
-- Las issues de mensajería comprobarán reentregas idénticas, conflictos, huecos, versiones fuera de orden y conservación de mensajes inválidos.
-- #267 y sus subissues implementarán permisos, autenticación interna, consultas, agregados y OpenAPI; comprobar cursor, días UTC, límites, huecos temporales, vacío y errores con datos conocidos.
-- La cobertura y los retrasos conocidos se conectarán al dashboard al implementar su issue. No presentar disponibilidad del proceso como prueba de cobertura completa del historial.
+Revisión documental: 2027-01-02, PR #349. La arquitectura queda aceptada en el [ADR 0011](../adr/0011-microservicio-auditoria.md); la aceptación operativa del cliente y la retención definitiva se registran por separado.
+
+Productor transaccional, publicación, consumidor, consultas y dashboard están implementados. Los [tipos de eventos v1](../../audit-service/src/contracts/audit-event.ts) son independientes de Prisma; productor y consumidor conservan sus validaciones de frontera.
+
+Los recorridos y sus límites se documentan en [pruebas integradas](pruebas-integradas.md), [carga](carga.md) y [operación](operacion.md). La validación manual completa y la aceptación del cliente se registran por separado; disponibilidad del proceso no acredita cobertura completa.
 
 ## Decisiones de consulta aprobadas en #267
 

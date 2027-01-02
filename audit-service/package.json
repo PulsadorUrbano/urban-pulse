@@ -22,9 +22,9 @@
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify:infra": "node scripts/verificar-infraestructura.mjs",
-    "audit:reenviar": "node dist/cli/reenviar-fallido.js",
-    "verify:consumidor": "npm run build && node scripts/verificar-consumidor.mjs"
+    "verify:infra": "node scripts/verify-infrastructure.mjs",
+    "audit:replay": "node dist/cli/replay-failed.js",
+    "verify:consumer": "npm run build && node scripts/verify-consumer.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

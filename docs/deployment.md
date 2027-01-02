@@ -148,9 +148,9 @@ Con los valores de ejemplo:
 | AMQP local | `127.0.0.1:5672`, vhost `audit` |
 | Administración RabbitMQ | `http://127.0.0.1:15672` |
 
-El healthcheck del contenedor consulta `/health/ready`. Si la base cae, `/health` sigue respondiendo y preparación devuelve `503`; no indica que el historial esté completo ni que exista un consumidor activo. La autenticación de consultas sigue pendiente.
+El healthcheck del contenedor consulta `/health/ready`. Si la base cae, `/health` sigue respondiendo y preparación devuelve `503`; no indica que el historial esté completo ni que exista un consumidor activo. Las consultas internas están implementadas y exigen Bearer `AUDIT_INTERNAL_TOKEN` cuando `AUDIT_QUERY_ENABLED=true`; el backend comprueba además JWT, actividad y rol vigentes, según [consultas de auditoría](#consultas-de-auditoría-267).
 
-Para consumir eventos, configurar además `AUDIT_CONSUMER_ENABLED=true` y `AUDIT_RABBITMQ_URL` con las credenciales del broker, host `rabbitmq` y vhost `audit`. Compose pasa esos valores solo al servicio correspondiente; el backend conserva su activación independiente `AUDIT_PUBLISHER_ENABLED`. Recrear audit-service para aplicar el entorno. El consumidor añade las colas durables retry/failed sin cambiar la cola actual y confirma la conservación antes de retirar mensajes. Desactivar poniendo false y recreando audit-service conserva pendientes. Recuperación y reenvío individual explícito: [README de auditoría](../audit-service/README.md#consumidor-y-recuperación). No borrar volúmenes para recuperar un fallo.
+Para consumir eventos, configurar además `AUDIT_CONSUMER_ENABLED=true` y `AUDIT_RABBITMQ_URL` con las credenciales del broker, host `rabbitmq` y vhost `audit`. Compose pasa la URL AMQP a backend y audit-service; el backend conserva su activación independiente `AUDIT_PUBLISHER_ENABLED`. Recrear los procesos cuya configuración cambie para aplicar el entorno. El consumidor añade las colas durables retry/failed sin cambiar la cola actual y confirma la conservación antes de retirar mensajes. Desactivar poniendo false y recreando audit-service conserva pendientes. Recuperación y reenvío individual explícito: [guía de operación](auditoria/operacion.md#consumidor-y-recuperación). No borrar volúmenes para recuperar un fallo.
 
 Para volver a aplicar migraciones pendientes y revisar los servicios:
 
@@ -225,7 +225,7 @@ Filtros: incidentId, actorType, actorId compatible con tipo, action, from/to UTC
 
 Indicadores: granularity=day|week|month, UTC con semanas desde lunes; ambos extremos temporales o ninguno (últimos 30 días incluyendo hoy), máximo 366 inclusivos; cinco acciones y períodos con ceros. Una sentencia garantiza coherencia de sumas. coverageStartedAt=null porque no existe activación global confirmada; consistency=eventual. Caídas y timeouts son 503, nunca resultados vacíos ficticios.
 
-Verificación nueva, desde backend: `npm run verify:consultas-auditoria`. Requiere dependencias de ambos componentes ya instaladas y Docker accesible; compila audit-service automáticamente, crea proyecto/bases con nombres únicos (PostGIS y PostgreSQL), conserva volúmenes y no usa bases habituales, AWS ni telemetría. Incluye HTTP real de módulos de consultas/autenticación sin arrancar el AppModule con Observe; no demuestra integración externa de telemetría ni recorrido completo #279. Regresión del consumidor, desde audit-service: `npm run verify:consumidor`. No borrar volúmenes para repetir.
+Verificación nueva, desde backend: `npm run verify:consultas-auditoria`. Requiere dependencias de ambos componentes ya instaladas y Docker accesible; compila audit-service automáticamente, crea proyecto/bases con nombres únicos (PostGIS y PostgreSQL), conserva volúmenes y no usa bases habituales, AWS ni telemetría. Incluye HTTP real de módulos de consultas/autenticación sin arrancar el AppModule con Observe; no demuestra integración externa de telemetría ni recorrido completo #279. Regresión del consumidor, desde audit-service: `npm run verify:consumer`. No borrar volúmenes para repetir.
 
 ## Operación de auditoría (#279)
 

@@ -25,10 +25,10 @@ export async function prepararCarga(entorno) {
       })),
     }),
   ]);
-  const { validarEvento } =
-    await import('../../../audit-service/dist/consumo/validacion/validar-evento.js');
-  const { ACCION_PRISMA } =
-    await import('../../../audit-service/dist/consumo/services/persistir-evento.service.js');
+  const { validateEvent: validarEvento } =
+    await import('../../../audit-service/dist/consumer/validation/validate-event.js');
+  const { PRISMA_ACTION: ACCION_PRISMA } =
+    await import('../../../audit-service/dist/consumer/services/event-store.service.js');
   const filas = [];
   const detalles = [];
   const base = Date.now() - 86400000;

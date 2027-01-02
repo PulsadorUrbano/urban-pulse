@@ -22,4 +22,4 @@ limit entero 1..100 (20 por defecto). cursor opaco autenticado de hasta 4096 car
 Solo lectura en audit-db; backend consulta users para autenticar y usa credencial interna independiente. Sin escrituras ni consultas de entidades externas en audit-service. Historial de solo adición, persistente; no se elimina al reiniciar.
 
 - [Spec](../../../../../docs/spec/features/26-12-13-consultas-auditoria/spec.md) y [plan](../../../../../docs/spec/features/26-12-13-consultas-auditoria/plan.md).
-- Código: backend/src/consultas-auditoria/controllers/consultas-auditoria.controller.ts y audit-service/src/consultas/consultas.service.ts.
+- Código: backend/src/consultas-auditoria/controllers/consultas-auditoria.controller.ts y audit-service/src/queries/queries.service.ts.

@@ -351,14 +351,14 @@ export class EntornoIntegrado {
       await import('../../../audit-service/dist/app.module.js')
     ).AppModule;
     this.PrismaAudit = (
-      await import('../../../audit-service/dist/persistencia/prisma.service.js')
+      await import('../../../audit-service/dist/persistence/prisma.service.js')
     ).PrismaService;
     this.TransporteAudit = (
-      await import('../../../audit-service/dist/consumo/services/transporte-consumidor.service.js')
-    ).TransporteConsumidorService;
+      await import('../../../audit-service/dist/consumer/services/consumer-transport.service.js')
+    ).ConsumerTransportService;
     this.huella = (
-      await import('../../../audit-service/dist/consumo/configuracion/metadatos.js')
-    ).huella;
+      await import('../../../audit-service/dist/consumer/config/metadata.js')
+    ).fingerprint;
     this.persistencia = new this.PrismaAudit(this.urlPersistencia);
     await this.iniciarAudit(consumir);
     await this.iniciarBackend({ publicar });
@@ -374,15 +374,15 @@ export class EntornoIntegrado {
 
   async iniciarAudit(consumir, consultar = true) {
     const app = await this.fabricaAudit.create(
-      this.ClaseAudit.configurar(
+      this.ClaseAudit.configure(
         this.urlPersistencia,
-        { habilitado: consumir, url: this.urlRabbit },
+        { enabled: consumir, url: this.urlRabbit },
         {
-          habilitado: consultar,
+          enabled: consultar,
           token: this.secretos.interno,
-          claveCursor: Buffer.from(this.secretos.cursor, 'base64url'),
+          cursorKey: Buffer.from(this.secretos.cursor, 'base64url'),
         },
-        { habilitado: true, token: this.secretos.metricas },
+        { enabled: true, token: this.secretos.metricas },
       ),
       { logger: this.logger, abortOnError: false },
     );
@@ -591,15 +591,15 @@ export class EntornoIntegrado {
     const transporte = new this.TransporteAudit(this.urlRabbit);
     this.transportes.add(transporte);
     try {
-      const sesion = await transporte.abrir();
+      const sesion = await transporte.open();
       const mensajes = [];
       assert.ok(
-        (await sesion.principal.checkQueue('urbanpulse.audit.' + cola))
+        (await sesion.main.checkQueue('urbanpulse.audit.' + cola))
           .messageCount <= 100,
         'El lote de inspección debe abarcar toda la cola aislada',
       );
       for (let i = 0; i < 100; i++) {
-        const mensaje = await sesion.principal.get('urbanpulse.audit.' + cola, {
+        const mensaje = await sesion.main.get('urbanpulse.audit.' + cola, {
           noAck: false,
         });
         if (!mensaje) break;
@@ -610,13 +610,13 @@ export class EntornoIntegrado {
       }
       return mensajes;
     } finally {
-      await transporte.cerrarOrdenado();
+      await transporte.closeGracefully();
       this.transportes.delete(transporte);
     }
   }
   async reenviar(id, confirmar) {
     const args = [
-      join(carpetaAudit, 'dist/cli/reenviar-fallido.js'),
+      join(carpetaAudit, 'dist/cli/replay-failed.js'),
       '--failure-id',
       id,
       ...(confirmar ? ['--confirmar', id] : []),
@@ -690,7 +690,7 @@ export class EntornoIntegrado {
       );
     for (const transporte of this.transportes)
       await limpiar(async () => {
-        if ('cerrarOrdenado' in transporte) await transporte.cerrarOrdenado();
+        if ('closeGracefully' in transporte) await transporte.closeGracefully();
         else transporte.onModuleDestroy();
       });
     for (const app of [...this.aplicaciones].reverse())

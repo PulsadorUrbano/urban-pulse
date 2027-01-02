@@ -3,6 +3,7 @@
 - Responsable: Artina (`artina09`), con asistencia de Codex, modelo GPT-6 (variante exacta no expuesta).
 - Preparación: 2026-12-30. [Plan y evidencia real](../spec/features/26-12-19-validacion-operacion-auditoria/plan.md); [contratos](contratos.md), [observabilidad](observabilidad.md), [integración](pruebas-integradas.md) y [carga local](carga.md).
 - Esta guía describe la implementación disponible. No registra una activación global, una política de retención aprobada ni una aceptación del cliente.
+- Revisión documental: 2027-01-02. El [ADR 0011](../adr/0011-microservicio-auditoria.md) está aceptado como decisión arquitectónica. Los resultados de los ensayos mantienen sus fechas y límites originales; la aceptación del ADR no modifica los pendientes operativos de esta guía.
 
 ## Activación por etapas
 
@@ -59,11 +60,11 @@ docker compose --profile audit exec -T rabbitmq rabbitmqctl list_queues -p audit
 Para un fallido, sustituir `HUELLA` por sus 64 caracteres del log, sin incluir cuerpos sensibles. La primera llamada inspecciona; ejecutar la segunda únicamente tras reparar y revisar la inspección:
 
 ```bash
-docker compose --profile audit exec -T audit-service node dist/cli/reenviar-fallido.js --failure-id HUELLA
-docker compose --profile audit exec -T audit-service node dist/cli/reenviar-fallido.js --failure-id HUELLA --confirmar HUELLA
+docker compose --profile audit exec -T audit-service node dist/cli/replay-failed.js --failure-id HUELLA
+docker compose --profile audit exec -T audit-service node dist/cli/replay-failed.js --failure-id HUELLA --confirmar HUELLA
 ```
 
-La CLI no usa JWT del dashboard: necesita la URL y permisos AMQP del proceso. Conserva cuerpo e identidad, requiere confirm y devuelve las entregas ajenas al cerrar. Examina como máximo 100; salida 2/`NO_ENCONTRADO_EN_LOTE` no demuestra ausencia. Permite un ciclo adicional por cadena y rechaza otro; copias concurrentes pueden repetirse. No usar purga ni editar el evento para sortear un conflicto. Detalles, cierre y límites en [audit-service](../../audit-service/README.md#reenvío-individual-de-fallidos).
+La inspección necesita permisos AMQP del proceso. Consultar los [límites y el cierre del reenvío individual](#reenvío-individual-de-fallidos).
 
 Tras recuperar dependencias, verificar que las operaciones confirmadas se consultan con contenido exacto, que el pendiente se reduce y que una reentrega conserva la primera recepción y no incrementa indicadores. Los huecos por versión son una señal de diagnóstico, no una prueba automática de pérdida o completitud.
 
@@ -142,3 +143,38 @@ El tercer evento pendiente de la copia se publica y consume automáticamente al 
 Los tres recorridos anteriores conservan sus informes INCOMPLETO: conflicto del esquema tiger y comparación del DDL antes de identificar su conversión equivalente. El [plan](../spec/features/26-12-19-validacion-operacion-auditoria/plan.md) registra los puntos de fallo y correcciones limitadas al ensayo. No se repite carga ni se atribuye éxito a esos intentos.
 
 APIs consultadas: [PostgreSQL 16 pg_dump](https://www.postgresql.org/docs/16/app-pgdump.html), [pg_restore](https://www.postgresql.org/docs/16/app-pgrestore.html), [reconstrucción del catálogo](https://www.postgresql.org/docs/16/functions-info.html), [subtransacciones PL/pgSQL](https://www.postgresql.org/docs/16/plpgsql-control-structures.html) y [RabbitMQ backup](https://www.rabbitmq.com/docs/backup).
+
+## Consumidor y recuperación
+
+Configurar `AUDIT_CONSUMER_ENABLED=true` y `AUDIT_RABBITMQ_URL=amqp://usuario:contraseña@127.0.0.1:5672/audit` en el entorno local, codificando caracteres reservados. En Compose se configura en el `.env` raíz con host `rabbitmq`. No usar credenciales de ejemplo en despliegues compartidos. El valor inicial es false; desactivado no abre consumidores, aunque las métricas de colas pueden mantener su propia conexión AMQP. Un broker inaccesible no bloquea el arranque HTTP. La configuración mal formada del consumidor activo sí falla antes de arrancar, sin imprimir la URL.
+
+Consume `urbanpulse.audit.events` y `urbanpulse.audit.retry` con ack manual y prefetch 1 por consumidor, hasta dos procesamientos en vuelo por instancia. Valida UTF-8/JSON sin claves duplicadas y el contrato v1, incluidos tipos exactos, actores, UUID, fechas, cambios y propiedades AMQP. No consulta la base principal ni corrige entradas inválidas. Solo confirma después del commit o de conciliar un duplicado idéntico. `receivedAt` lo asigna SQL al insertar por primera vez y no cambia al repetir.
+
+Las restricciones SQL resuelven duplicados concurrentes. La igualdad compara todo el evento por contenido semántico, sin depender del orden de propiedades; conserva el orden de arrays. UUID alterado o UUID alternativo para incidencia/versión existente se conservan como conflictos sin sobrescribir. Acepta versiones desordenadas; la función interna de huecos calcula intervalos ausentes hasta la máxima observada, sin endpoint ni garantía de cobertura futura.
+
+| Situación | Destino |
+| --- | --- |
+| Error SQL/red transitorio | Retry: hasta tres reintentos, esperando 1, 5 y 30 segundos. |
+| Contrato/transporte inválido o conflicto | Failed directamente. |
+| Reintentos agotados | Failed con código REINTENTOS_AGOTADOS. |
+
+Retry y failed son colas classic durables nuevas, enlazadas al exchange `urbanpulse.audit` por `incident.retry` e `incident.failed`. No se cambian los argumentos de la cola principal. Ninguna usa TTL, DLX ni descarte por capacidad. Los traslados conservan los bytes e identificadores originales y requieren publisher confirm sin basic.return antes del ack del original. Si falla el traslado o queda incierto, el original se recupera al cerrar la sesión; reconecta con espera. Es posible una copia repetida, que debe contrastarse con el original.
+
+La espera de retry se conserva en cabeceras operativas, junto al contador; al reiniciar respeta la fecha, sin depender de un temporizador perdido. Un consumidor espera con la entrega sin ack y no bloquea el principal. El presupuesto es por cadena: caídas entre procesamiento y ack pueden repetir un intento. Los relojes deben estar sincronizados; se admite un margen de 5 segundos sobre la espera máxima de 30. El servicio cierra consumidores y da hasta 5 segundos a operaciones en curso antes de cortar AMQP y después desconectar Prisma. Durabilidad local depende del broker/volumen y su capacidad; no equivale a alta disponibilidad.
+
+### Reenvío individual de fallidos
+
+El log de conservación muestra únicamente código y `failure-id` SHA-256, sin cuerpo ni motivo. Con la misma URL AMQP, desde audit-service/ y tras `npm run build`, sustituir HUELLA por los 64 caracteres del fallo:
+
+```bash
+npm run audit:replay -- --failure-id HUELLA
+npm run audit:replay -- --failure-id HUELLA --confirmar HUELLA
+```
+
+La primera invocación inspecciona; no publica ni confirma entregas. La segunda reenvía una sola entrega coincidente tras reparar la causa, conserva cuerpo/identidad y abre un nuevo ciclo de procesamiento con hasta tres reintentos. Si vuelve a fallar, permanece en failed con reenvíos=1 y la herramienta rechaza un segundo ciclo de esa cadena. Un conflicto seguirá siendo conflicto; no se puede reparar editando el historial ni el cuerpo desde la CLI.
+
+Examina como máximo 100 entregas, mantiene las ajenas sin ack y las devuelve al cerrar. `NO_ENCONTRADO_EN_LOTE` (salida 2) no significa que el fallo no exista: puede estar después del lote o en uso. No hay opción all ni purga ni consumidor automático de failed. Puede cambiar el orden de esa cola. En error de argumentos, presupuesto o transporte sale con código 1; si la confirmación fue incierta no se presume ausencia de publicación y se admiten duplicados. Copias de un mismo fallo pueden ser seleccionadas por invocaciones concurrentes: no hay exclusión global, pero el historial permanece protegido. La herramienta necesita permisos AMQP sobre estas colas/exchange; no usa JWT ni permisos de dashboard.
+
+Al terminar espera el cierre ordenado de los canales (máximo 5 segundos), para que el broker procese el ack del seleccionado o recupere los no confirmados antes de cortar el socket. Si ese cierre falla o vence, puede haber reentrega: el éxito de publicación no equivale a garantía de una única retirada del origen.
+
+Para desactivar, poner `AUDIT_CONSUMER_ENABLED=false` y reiniciar/recrear solo audit-service; no borrar colas ni volúmenes. El productor puede continuar acumulando mensajes. Evidencias y límites en el [plan de #262](../spec/features/26-12-13-consumidor-auditoria/plan.md).

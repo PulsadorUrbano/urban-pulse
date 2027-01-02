@@ -20,4 +20,4 @@ Cache-Control: no-store. Errores 400/401/403/503 con cuerpo común `{statusCode,
 Lectura de audit_events en audit-db; sin tabla de contadores ni escrituras. No resuelve entidades del backend. Los duplicados conciliados por consumidor cuentan una vez. Los filtros se aplican antes de agrupar, sin relación con una página de eventos.
 
 - [Spec](../../../../../docs/spec/features/26-12-13-consultas-auditoria/spec.md) y [plan](../../../../../docs/spec/features/26-12-13-consultas-auditoria/plan.md).
-- Código: backend/src/consultas-auditoria/controllers/consultas-auditoria.controller.ts, audit-service/src/consultas/consultas.service.ts y estadisticas.ts.
+- Código: backend/src/consultas-auditoria/controllers/consultas-auditoria.controller.ts, audit-service/src/queries/queries.service.ts y audit-service/src/queries/statistics.ts.

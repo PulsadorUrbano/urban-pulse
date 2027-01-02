@@ -390,8 +390,8 @@ async function verificar() {
     );
     resultado.restricciones = true;
     let tokenAuditor = await loginRestaurado(auditor);
-    const { reconstruirEvento } =
-      await import('../../audit-service/dist/consumo/services/persistir-evento.service.js');
+    const { reconstructEvent: reconstruirEvento } =
+      await import('../../audit-service/dist/consumer/services/event-store.service.js');
     for (const fila of instantanea.eventos) {
       const detalle = await destino.peticion('/audit/events/' + fila.eventId, {
         token: tokenAuditor,

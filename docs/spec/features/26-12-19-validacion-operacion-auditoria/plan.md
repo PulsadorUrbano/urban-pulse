@@ -3,10 +3,10 @@
 - Desarrolladora responsable: Artina (`artina09`).
 - Asistente de IA: Codex; modelo GPT-6, variante exacta no expuesta.
 - Especificación: [spec.md](spec.md).
-- Issue: [#279](https://github.com/PulsadorUrbano/urban-pulse/issues/279). PR abierta: [#331](https://github.com/PulsadorUrbano/urban-pulse/pull/331), hacia `dev`.
+- Issue: [#279](https://github.com/PulsadorUrbano/urban-pulse/issues/279). PR [#331](https://github.com/PulsadorUrbano/urban-pulse/pull/331) integrada en `dev` el 2027-01-01 mediante squash `f70b183`.
 - Rama creada: `feature/validacion-operacion-auditoria`, base `286ae6ad46e7acc0eaf42485da083643d2f108bd`.
-- Estado: commits #280-#283 y merge con dev confirmados en `421e074`; PR #331 abierta. Correcciones solicitadas por Sofía confirmadas en `c438764` el 2026-12-31. Prueba real de Nginx superada; detalle al final.
-- Última actualización: 2026-12-31.
+- Estado: implementación y correcciones de revisión integradas mediante #331. Prueba real de Nginx superada; evidencias históricas al final. Limpieza y actualización documental en la PR #349, todavía abierta.
+- Última actualización: 2027-01-02. ADR 0011 aceptado por Artina como decisión arquitectónica; pendientes operativos y límites de pruebas conservados.
 
 ## Preparación y base
 

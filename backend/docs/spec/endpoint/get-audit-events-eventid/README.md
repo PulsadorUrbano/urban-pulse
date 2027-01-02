@@ -20,4 +20,4 @@ eventId UUID v4 de evento (normalizar mayúsculas); sin query ni cuerpo. No reso
 Lectura de audit_events en audit-db, sin modificar historial ni receivedAt. Backend valida usuario en users y autentica llamada interna. Sin retención o eliminación nuevas.
 
 - [Spec](../../../../../docs/spec/features/26-12-13-consultas-auditoria/spec.md) y [plan](../../../../../docs/spec/features/26-12-13-consultas-auditoria/plan.md).
-- Código: backend/src/consultas-auditoria/controllers/consultas-auditoria.controller.ts y audit-service/src/consultas/consultas.service.ts.
+- Código: backend/src/consultas-auditoria/controllers/consultas-auditoria.controller.ts y audit-service/src/queries/queries.service.ts.

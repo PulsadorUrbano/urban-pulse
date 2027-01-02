@@ -1,8 +1,9 @@
 # ADR 0011: Microservicio de auditoría con base independiente y comunicación asíncrona
 
-- Estado: Propuesto, pendiente de revisión formal y validación del cliente; implementación técnica disponible.
+- Estado: Aceptado por Artina como decisión de arquitectura el 2027-01-02.
 - Fecha de registro: 2026-11-30.
 - Actualización técnica: 2026-12-30, #279. Responsable: Artina, con asistencia de Codex (GPT-6, variante exacta no expuesta).
+- Revisión documental: 2027-01-02, PR #349; implementación integrada mediante la PR #331 y limpieza en revisión.
 - Relacionados: [Diseño de auditoría](../disenyo/disenyo.md#auditoría), [arquitectura del proyecto](../architecture.md), [unificación de incidencias](0008-unificacion-incidencias.md).
 
 ## Contexto
@@ -51,4 +52,4 @@ Negativas y riesgos:
 - La autenticación interna y los interruptores de publicación/consumo/consulta están implementados. Hay logs seguros y métricas privadas; la conexión al colector común y la retención definitiva siguen pendientes. El ensayo local de #282 verifica 600/600 eventos consultables antes de 5 s y p95 por ruta de 18–34 ms con recursos declarados; estos resultados no demuestran capacidad cloud ni constituyen un SLA.
 - Un backup de definiciones RabbitMQ no conserva mensajes. Restaurar solo audit-db tampoco recupera outbox/versiones/usuarios. Si se pierde un mensaje marcado publicado y no está en la copia del historial, requiere conciliación y reenvío explícito del original; no hay una CLI general de replay desde outbox. El ensayo de #283 restaura ambas bases y un pendiente sobre un broker nuevo; no atribuye restauración física del broker ni permisos SQL de producción. Estado real en el plan.
 
-El ADR queda propuesto, pendiente de revisión técnica y validación del cliente.
+La aceptación de este ADR registra la decisión arquitectónica del proyecto. No acredita una activación global, la aceptación operativa del cliente, una política definitiva de retención ni la integración con el colector común. Esos límites se mantienen en la documentación de operación y en las evidencias originales.

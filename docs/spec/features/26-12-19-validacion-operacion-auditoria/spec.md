@@ -2,8 +2,8 @@
 
 - Desarrolladora responsable: Artina (`artina09`).
 - Asistente de IA: Codex; modelo GPT-6, variante exacta no expuesta.
-- Estado: #280-#283 implementadas y verificadas; merge con dev confirmado en `421e074` y [PR #331](https://github.com/PulsadorUrbano/urban-pulse/pull/331) abierta. Correcciones de revisión del 2026-12-31 confirmadas en `c438764`; validación HTTP de Nginx superada. Evidencias y límites en el plan.
-- Última revisión: 2026-12-31.
+- Estado: #280-#283 implementadas y verificadas; [PR #331](https://github.com/PulsadorUrbano/urban-pulse/pull/331) integrada en `dev` el 2027-01-01 mediante squash `f70b183`, incluidas las correcciones de revisión. Validación HTTP de Nginx superada. Limpieza y revisión documental en la PR #349, abierta. Evidencias y límites en el plan.
+- Última revisión: 2027-01-02; ADR 0011 aceptado como decisión arquitectónica, sin atribuir aceptación operativa del cliente.
 - Rama: `feature/validacion-operacion-auditoria`, desde `origin/dev` en `286ae6ad46e7acc0eaf42485da083643d2f108bd`.
 - Issue: [#279](https://github.com/PulsadorUrbano/urban-pulse/issues/279); subissues [#280](https://github.com/PulsadorUrbano/urban-pulse/issues/280), [#281](https://github.com/PulsadorUrbano/urban-pulse/issues/281), [#282](https://github.com/PulsadorUrbano/urban-pulse/issues/282) y [#283](https://github.com/PulsadorUrbano/urban-pulse/issues/283).
 - Referencias: [plan](plan.md), [diseño final](../../../disenyo/disenyo.md), [ADR 0011](../../../adr/0011-microservicio-auditoria.md), [contratos](../../../auditoria/contratos.md).

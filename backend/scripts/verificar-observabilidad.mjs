@@ -355,15 +355,15 @@ async function verificar() {
       ],
     })(Backend);
     const principal = await iniciar(raiz(Backend, 'audit'));
-    const { ObservabilidadModule: ModuloAudit } =
-      await import('../../audit-service/dist/observabilidad/observabilidad.module.js');
-    const { ObservabilidadService: ObservabilidadAudit } =
-      await import('../../audit-service/dist/observabilidad/observabilidad.service.js');
+    const { ObservabilityModule: ModuloAudit } =
+      await import('../../audit-service/dist/observability/observability.module.js');
+    const { ObservabilityService: ObservabilidadAudit } =
+      await import('../../audit-service/dist/observability/observability.service.js');
     const requireAudit = createRequire(join(audit, 'package.json'));
     const fabricaAudit = requireAudit('@nestjs/core').NestFactory;
     const consumidor = await iniciar(
       raiz(
-        ModuloAudit.configurar({ habilitado: true, token }, urlAmqp),
+        ModuloAudit.configure({ enabled: true, token }, urlAmqp),
         'internal/audit',
         requireAudit('@nestjs/common').UnauthorizedException,
       ),
@@ -420,7 +420,7 @@ async function verificar() {
       correlationId: randomUUID(),
       reason: 'secreto-centinela',
     });
-    consumidor.app.get(ObservabilidadAudit).consumo('duplicado');
+    consumidor.app.get(ObservabilidadAudit).consumer('duplicado');
     await fetch(principal.url + '/audit/events?actorId=secreto-centinela');
     await fetch(
       consumidor.url + '/internal/audit/events?cursor=secreto-centinela',
