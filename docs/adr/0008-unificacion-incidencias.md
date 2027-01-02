@@ -1,6 +1,6 @@
 # ADR 0008: Unificación de incidencias en una principal
 
-- Estado: Aceptado el 2027-01-02, revisable. Implementación en curso.
+- Estado: Aceptado el 2027-01-02, revisable. Implementado y verificado en local; pendiente de activar.
 - Fecha de registro: 2026-11-27.
 - Relacionados: [Diseño de unificación de incidencias](../disenyo/disenyo.md#unificación-de-incidencias), [especificación](../spec/features/27-01-01-unificacion-reportes/spec.md).
 

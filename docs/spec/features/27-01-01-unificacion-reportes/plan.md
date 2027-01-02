@@ -1,7 +1,7 @@
 # Plan de implementación — Unificación de incidencias (#337)
 
 - Fecha: 2027-01-01. Última revisión: 2027-01-02.
-- Estado: decisiones D1-D7 acordadas; en curso.
+- Estado: fases 1-7 hechas y verificadas en local; quedan las comprobaciones del apartado 9 marcadas como pendientes.
 - Responsable principal: Jose (CodeJose21). Participación: Sofía Si Villalba Jiménez (Soviji13).
 - Especificación: [spec.md](spec.md). Requisito #16 y [ADR 0008](../../../adr/0008-unificacion-incidencias.md).
 - Rama integradora creada desde dev: `feature/337-unificacion-reportes`.
@@ -24,7 +24,7 @@ Las subramas `-backend`, `-frontend-web` y `-frontend-mobile` parten de la integ
 
 **No se modifican** `notification-service/` ni `context-service/`. Si una fase lo necesitara, se para y se consulta.
 
-Dependencias con trabajo abierto el 2027-01-02: la PR #346 cambia el listado y el mapa, y la PR #334 cambia la consulta interna de destinatarios. Conviene integrarlas antes de las fases 3 y 5.
+Dependencias con trabajo abierto el 2027-01-02: la PR #346 cambia el listado y el mapa, y la PR #334 cambia la consulta interna de destinatarios. Ambas están ya en `dev` y en estas ramas.
 
 ## 2. Fase 0 — Decisiones y baseline (#337)
 
@@ -32,7 +32,7 @@ Dependencias con trabajo abierto el 2027-01-02: la PR #346 cambia el listado y e
 - [x] Revisar en el código esquema, triggers, estados, asignación, eventos, destinatarios, contexto y mapa.
 - [x] Baseline del backend el 2027-01-01 sobre `0e2cb119`: build y lint correctos (2 avisos previos) y 825 pruebas en 63 archivos.
 - [x] Baseline el 2027-01-02: web, 371 pruebas; móvil, 1415 pruebas; tipos y lint correctos en ambos.
-- [ ] Rendimiento de mapa y listado con 50.000 incidencias, antes de la fase 3.
+- [x] Rendimiento de mapa y listado con 50.000 incidencias: medido en la fase 7 comparando con y sin el filtro de hijas.
 
 ## 3. Fase 1 — Modelo y migración (#338)
 
@@ -40,7 +40,7 @@ Dependencias con trabajo abierto el 2027-01-02: la PR #346 cambia el listado y e
 - [x] Añadir `Incident.principalId`, `CambioAgrupacion` y la migración aditiva con sus triggers.
 - [x] Verificar sobre una base desechable: datos previos conservados, un solo nivel, concurrencia e historial inmutable.
 - [x] Actualizar `database/diagram.dbml` y el README del backend.
-- Comprobado el 2027-01-02: `verify:agrupacion` falló antes de la migración y pasa después; build, lint y 825 pruebas unitarias correctos. Ensayo con 10 incidencias ficticias; falta repetirlo con 50.000 o con una copia de datos.
+- Comprobado el 2027-01-02: `verify:agrupacion` falló antes de la migración y pasa después; build, lint y 825 pruebas unitarias correctos. Ensayo con 10 incidencias ficticias; repetido con 50.000 en la fase 7.
 - Salida: AC07 y las invariantes de la spec. No cambia ningún endpoint.
 
 ## 4. Fase 2 — Detección de similares (#339)
@@ -130,12 +130,45 @@ El endpoint del mapa da un punto por grupo también a la ciudadanía. La app tod
 
 ## 9. Fase 7 — Verificación integral (#345)
 
-- [ ] Recorrer AC01-AC11 en un entorno aislado, con datos ficticios, roles reales y sin DEV_MODE.
+- [x] Recorrer AC01-AC11 en un entorno aislado, con datos ficticios, roles reales y sin DEV_MODE.
+- [x] Recorrer la web con fotos en la unión y en el detalle.
+- [x] Registrar comandos, versión, resultados y defectos, también lo no ejecutado.
+- [x] Actualizar el [diseño](../../../disenyo/disenyo.md), el ADR y la guía de despliegue.
 - [ ] Repetir el recorrido ciudadano en un móvil Android, con el mapa nativo y un aviso push.
-- [ ] Recorrer la web con fotos en la unión y en el detalle.
-- [ ] Probar el envío real de correo y push a destinatarios de prueba, acordado para el final.
-- [ ] Registrar comandos, versión, resultados y defectos, también lo no ejecutado.
-- [ ] Actualizar el [diseño](../../../disenyo/disenyo.md) y el ADR con lo implementado, y abrir la PR a `dev`.
+- [ ] Probar el envío real de correo y push a destinatarios de prueba.
+- [ ] Abrir la PR a `dev`.
+
+Ejecutado el 2027-01-02 en local, sobre `7528bc90` y con `dev` integrado.
+
+| Criterio | Evidencia |
+| --- | --- |
+| AC01 | `verify:agrupacion` y recorrido web: 4 reportes, 3 incidencias en listado y mapa; cada una conserva su foto, autor y fecha. |
+| AC02 | `verify:agrupacion` y app móvil con dos ciudadanos ([nota](../../../../frontend-mobile/docs/2027-01-02-001-incidencias-agrupadas.md)). |
+| AC03, AC04, AC05 | `verify:agrupacion`: separación, uniones prohibidas, permisos por rol, reversión completa y operaciones simultáneas. |
+| AC06 | `verify:candidatos`: orden determinista, paginación y reglas. El alta no utiliza el detector. |
+| AC07 | Migración sobre 50.000 incidencias: misma huella de datos antes y después, y todas sueltas. Tarda 0,5 s. |
+| AC08, AC09 | `verify:avisos-agrupacion`, con el `notification-service` real, RabbitMQ caído y recuperado, y correo y push simulados. |
+| AC10 | Recorridos web y móvil, y sus pruebas. |
+| AC11 | `verify:candidatos` y la tabla siguiente. |
+
+Pruebas: backend 889, notificaciones 162, web 399 y móvil 1415. Compilación y lint del backend y la web correctos, y tipos y lint del móvil y lint de notificaciones. También pasan `verify:outbox`, `verify:publicador` y `verify:flujo`, que cubren lo anterior a este cambio.
+
+Listado y mapa con 50.000 incidencias, 5.000 de ellas hijas. Son 40 repeticiones alternando la misma consulta con y sin el filtro de hijas, con un script temporal, en milisegundos:
+
+| Consulta | p50 sin | p50 con | p95 sin | p95 con |
+| --- | --- | --- | --- | --- |
+| Listado, primera página | 8,2 | 8,7 | 9,5 | 9,9 |
+| Listado filtrado por estado | 6,7 | 6,7 | 10,1 | 11,5 |
+| Mapa de la ciudad, zoom 12 | 37,6 | 36,5 | 42,1 | 40,0 |
+| Mapa de barrio, zoom 15 | 6,2 | 6,7 | 7,6 | 7,9 |
+| Mapa de calle, zoom 17 | 5,4 | 6,0 | 6,5 | 6,9 |
+| Listado de trabajo | 4,9 | 5,3 | 5,3 | 5,6 |
+
+- El filtro no tiene un coste apreciable. El mapa mantiene su índice espacial (`IncidentLocation_mapa_gist_idx`). El listado recorre la tabla y ordena, igual que antes, porque nueve de cada diez incidencias no son hijas.
+- Las sugerencias son la consulta más lenta: p95 de 0,7 s en la primera página y 0,4 s al filtrar por incidencia, con la misma precisión que en la fase 2.
+- No se han encontrado defectos.
+
+Límites: datos ficticios, un solo equipo y sin carga simultánea. No acredita el rendimiento en producción.
 
 ## 10. Activación y recuperación
 

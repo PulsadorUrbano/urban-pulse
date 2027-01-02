@@ -45,6 +45,8 @@ Para la integración entre `backend` y `context-service` (Fase 2), `.env.example
 - `CONTEXT_SERVICE_URL` (`http://context-service:3002` en Compose; `http://127.0.0.1:3002` al ejecutar el backend localmente fuera de Docker).
 - `CONTEXT_SERVICE_TIMEOUT_MS` (`1500` ms por defecto): tiempo máximo de espera por consulta antes de degradar en silencio.
 
+Para unir y separar incidencias duplicadas, `INCIDENT_GROUPING_ENABLED` está en `false` por defecto: se pueden ver las sugerencias, pero no unir. Ponlo en `true` y reinicia el backend cuando el equipo lo apruebe. `DUPLICATES_MAX_DISTANCE_M`, `DUPLICATES_MAX_DAYS` y `DUPLICATES_MIN_SCORE` ajustan las sugerencias. Orden de activación y recuperación en el [plan](spec/features/27-01-01-unificacion-reportes/plan.md#10-activación-y-recuperación).
+
 El `.env` de la raíz configura Compose. `backend/.env` y `context-service/.env` se usan para ejecutar cada servicio o Prisma desde el equipo local. No subas estos archivos al repositorio.
 
 ## Construcción y arranque

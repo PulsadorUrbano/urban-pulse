@@ -1,7 +1,7 @@
 # Especificación — Unificación de incidencias en una principal
 
 - Fecha: 2027-01-01. Última revisión: 2027-01-02.
-- Estado: decisiones acordadas el 2027-01-02, revisables; implementación en curso según [plan.md](plan.md).
+- Estado: decisiones acordadas el 2027-01-02, revisables; implementado y verificado en local según [plan.md](plan.md), con las comprobaciones pendientes que indica.
 - Responsable principal: Jose (CodeJose21), autor de la propuesta y de este documento.
 - Participación: Sofía Si Villalba Jiménez (Soviji13), en la revisión del modelo de principal e hijas y de su alcance.
 - Macro-issue: #337. Requisito: #16. Ramas de trabajo según CONTRIBUTING.md.

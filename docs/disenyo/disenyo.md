@@ -4,14 +4,14 @@
 |---|---|
 | Estado | Borrador, pendiente de revisión y validación del cliente |
 | Autoría | Equipo 13; responsables de las distintas funcionalidades |
-| Fecha / última revisión | 2026-11-30 |
+| Fecha / última revisión | 2026-11-30; unificación revisada el 2027-01-02 |
 | Iteración | Diseño de las funcionalidades de gestión y análisis de incidencias |
 | Revisores | Equipo técnico y cliente; pendientes de aprobación |
 | Referencias | [Arquitectura actual](../architecture.md), [despliegue](../deployment.md), [esquema de datos](../../backend/prisma/schema.prisma) y ADR enlazados en cada decisión |
 
 ## 1. Resumen ejecutivo
 
-Urban Pulse permite a la ciudadanía comunicar incidencias y al personal municipal gestionarlas. Este diseño propone un dashboard con mapa e indicadores, almacenamiento externo de imágenes, unificación de reportes relacionados, un servicio de datos externos y otro de auditoría. La solución combina el backend actual con servicios independientes para contexto y auditoría, cada uno con su propia base de datos. El almacenamiento de imágenes ya está integrado; las demás ampliaciones son propuestas pendientes de revisión. Los principales riesgos son una unión incorrecta de reportes, la dependencia de servicios externos y la complejidad operativa de los nuevos componentes.
+Urban Pulse permite a la ciudadanía comunicar incidencias y al personal municipal gestionarlas. Este diseño propone un dashboard con mapa e indicadores, almacenamiento externo de imágenes, unificación de incidencias duplicadas, un servicio de datos externos y otro de auditoría. La solución combina el backend actual con servicios independientes para contexto y auditoría, cada uno con su propia base de datos. El almacenamiento de imágenes ya está integrado y la unificación está implementada, pendiente de validación del cliente; las demás ampliaciones se describen como propuestas. Los principales riesgos son una unión incorrecta de reportes, la dependencia de servicios externos y la complejidad operativa de los nuevos componentes.
 
 ## 2. Contexto y problema
 
@@ -43,7 +43,7 @@ Urban Pulse permite a la ciudadanía comunicar incidencias y al personal municip
 |---|---|---|---|---|
 | RF-1 | Funcional | Dashboard municipal con mapa, indicadores y filtros | Consultar mapa, listado e indicadores con los mismos filtros y permisos. | Alta |
 | RF-2 | Funcional | Almacenamiento externo de imágenes | Subir una imagen autorizada y recuperarla mediante un enlace temporal. | Alta |
-| RF-3 | Funcional | Unificar reportes relacionados | Asociar dos reportes a una incidencia y consultar la relación en ambos sentidos sin perder sus datos. | Alta |
+| RF-3 | Funcional | Unificar reportes relacionados | Unir dos incidencias bajo una principal y consultar la relación en ambos sentidos desde el panel municipal sin perder sus datos. | Alta |
 | RF-4 | Funcional | Contextualizar con datos abiertos y AEMET | Cargar datos de las fuentes seleccionadas y consultar su contexto y fecha. | Alta |
 | RF-5 | Funcional | Auditar estados, cambios y actores | Consultar el historial y los indicadores como auditor o administrador; denegar el acceso a otros roles. | Alta |
 | RC-1 | Restricción | Independencia de contexto y auditoría | Cada servicio dispone de su propia base de datos. | Alta |
@@ -65,8 +65,9 @@ El diseño añade un servicio que obtiene datos del [portal de Málaga](https://
 | Dashboard | **Propuesta:** mapa e indicadores calculados en servidor | Permite aplicar filtros comunes y acotar los datos enviados. | Requiere nuevas consultas y contratos; [ADR 0009](../adr/0009-arquitectura-dashboard-mapa-indicadores.md). |
 | Imágenes | Cloudinary | Servicio externo ya utilizado previamente. | Capacidad insuficiente para el volumen previsto según la decisión del equipo. |
 | Imágenes | **Elegida:** S3 privado y CloudFront | Almacenamiento externo y enlaces temporales. | Dependencia y costes de AWS; integración existente y [ADR 0007](../adr/0007-almacenamiento-fotos.md). |
-| Reportes | Borrar duplicados o enlazar registros existentes | Menos cambios iniciales en el modelo. | Puede perderse información o resultar ambiguo cuál es el caso principal. |
-| Reportes | **Propuesta:** separar reportes e incidencia normalizada | Conserva el origen de cada reporte y permite gestionar un solo problema. | Requiere adaptar datos y contratos; [ADR 0008](../adr/0008-unificacion-incidencias.md). |
+| Reportes | Borrar duplicados | Un solo registro. | Pierde información; la base de datos impide borrar incidencias. |
+| Reportes | Separar reportes e incidencia normalizada | Distingue mejor ambos conceptos. | Exige migrar todos los datos y adaptar clientes y microservicios. |
+| Reportes | **Elegida:** enlazar las incidencias bajo una principal | Conserva cada reporte, sin migrar datos ni cambiar notificaciones. | El estado se repite en cada hija y debe mantenerse alineado; [ADR 0008](../adr/0008-unificacion-incidencias.md). |
 | Contexto | Integrar las fuentes en el backend principal | Menos servicios que mantener. | No cumple la separación de base de datos del encargo. |
 | Contexto | **Propuesta:** servicio independiente con base propia | Aísla la extracción y normalización de las fuentes. | Añade despliegue y operación; [ADR 0010](../adr/0010-microservicio-datos-externos.md). |
 | Auditoría | Enviar cambios de forma síncrona o publicar tras guardar | Integración inicial sencilla. | Una caída puede bloquear la operación o dejar cambios sin evento. |
@@ -78,7 +79,7 @@ Se comparan las alternativas por trazabilidad, aislamiento, complejidad y coste.
 
 ### 7.1. Visión y diagrama de contenedores
 
-El siguiente diagrama representa la solución prevista. El dashboard, la unificación y los servicios de contexto y auditoría están pendientes de implementación y revisión.
+El siguiente diagrama representa la solución prevista. La unificación vive en el backend y no añade contenedores. El dashboard y los servicios de contexto y auditoría se describen como propuesta.
 
 ```mermaid
 flowchart LR
@@ -113,7 +114,13 @@ El backend recibe imágenes autenticadas mediante `POST /incidents/:id/images`, 
 
 #### Unificación de incidencias
 
-Se propone que el personal autorizado revise los posibles duplicados y relacione los reportes con una incidencia normalizada. Se necesitarán operaciones para consultar la relación en ambos sentidos, unir y separar reportes; sus rutas y formato aún deben definirse. Los reportes y su historial se conservarán. La detección de coincidencias, los permisos y la migración del modelo actual quedan pendientes de decisión. [ADR 0008](../adr/0008-unificacion-incidencias.md).
+El backend sugiere parejas parecidas por cercanía, fecha, categoría y texto, e indica las razones. Una persona con rol `admin` o `administrative` las compara en la web, elige la principal y confirma con un motivo; también puede separarlas. Nada se une de forma automática.
+
+- `GET /incidents/duplicate-candidates`: posibles duplicadas.
+- `POST /incidents/:id/merge` y `POST /incidents/:id/children/:childId/split`: unir y separar.
+- `GET /incidents/:id/children`: hijas de una principal, para el personal municipal.
+
+Los cambios de estado, prioridad y asignación de la principal se aplican a sus hijas. Unir y separar requieren `INCIDENT_GROUPING_ENABLED=true`. Contratos en el [catálogo de endpoints](../../backend/docs/spec/endpoint/README.md); reglas y permisos en la [especificación](../spec/features/27-01-01-unificacion-reportes/spec.md) y el [ADR 0008](../adr/0008-unificacion-incidencias.md).
 
 #### Datos externos
 
@@ -125,18 +132,18 @@ El backend guardará el cambio y su evento pendiente en la misma transacción; u
 
 ### 7.3. Modelo y gestión de datos
 
-- **Incidencias y reportes:** el backend es responsable de las incidencias. La propuesta distingue cada reporte original de la incidencia normalizada y conserva el historial de sus asociaciones. La correspondencia con los registros actuales requiere un plan de migración.
+- **Incidencias y reportes:** el backend es responsable de las incidencias. Cada una puede apuntar a una principal mediante `principalId`, con un solo nivel, y las uniones y separaciones quedan en un historial inmutable. La migración solo añade: las incidencias existentes quedan sueltas.
 - **Imágenes:** la base principal guarda la referencia a cada imagen; el archivo reside en S3. Las URL de acceso son temporales.
 - **Contexto:** la base del servicio almacena las fuentes normalizadas, sus fechas y resultados de extracción. Se decidirán la retención histórica y la posible asociación persistente con incidencias.
 - **Auditoría:** la base independiente conserva eventos con incidencia, acción, actor, fecha y cambios; el historial será de solo adición. La retención queda pendiente.
 
 ### 7.4. Fallos, concurrencia y resiliencia
 
-Si falla la subida de imágenes, el backend intentará limpiar los objetos ya subidos y registrará los fallos de limpieza. La unión o separación de reportes debe actualizar la relación y su historial de forma atómica. Si una fuente externa falla, se conservará su última versión válida, identificándola como desactualizada. Los eventos pendientes de auditoría se reintentarán tras una caída temporal, evitando registrar duplicados. Los límites de recuperación y la gestión de errores prolongados se concretarán antes del despliegue.
+Si falla la subida de imágenes, el backend intentará limpiar los objetos ya subidos y registrará los fallos de limpieza. La unión, la separación y los cambios que se aplican a las hijas se guardan en una sola transacción: si falla una hija, no cambia ninguna. Si una fuente externa falla, se conservará su última versión válida, identificándola como desactualizada. Los eventos pendientes de auditoría se reintentarán tras una caída temporal, evitando registrar duplicados. Los límites de recuperación y la gestión de errores prolongados se concretarán antes del despliegue.
 
 ### 7.5. Seguridad
 
-El backend validará identidad y permisos para consultar o modificar incidencias. La unión de reportes no debe revelar datos personales de otros ciudadanos. S3 permanecerá privado y se emplearán enlaces temporales para las imágenes. Solo auditores y administradores accederán al historial de auditoría; las comunicaciones entre servicios y las credenciales se protegerán con el mecanismo que acuerde el equipo.
+El backend validará identidad y permisos para consultar o modificar incidencias. La ciudadanía solo consulta sus propias incidencias y la respuesta no indica que exista un grupo. S3 permanecerá privado y se emplearán enlaces temporales para las imágenes. Solo auditores y administradores accederán al historial de auditoría; las comunicaciones entre servicios y las credenciales se protegerán con el mecanismo que acuerde el equipo.
 
 ### 7.6. Operación y despliegue
 
@@ -148,7 +155,7 @@ La topología actual usa Docker Compose; se propone añadir los servicios de con
 |---|---|---|---|
 | Mapa e indicadores en servidor | Evita transferir todas las incidencias al navegador. | Nuevas consultas y contratos. | [0009](../adr/0009-arquitectura-dashboard-mapa-indicadores.md) |
 | S3 privado y CloudFront | Almacenamiento externo y acceso temporal. | Dependencia de AWS y sus costes. | [0007](../adr/0007-almacenamiento-fotos.md) |
-| Reportes separados de la incidencia normalizada | Conserva aportaciones y permite gestionar un caso común. | Migración y adaptación de clientes. | [0008](../adr/0008-unificacion-incidencias.md) |
+| Incidencias enlazadas bajo una principal | Conserva aportaciones y permite gestionar un caso común sin cambiar notificaciones. | Toda consulta que cuente casos debe excluir las hijas. | [0008](../adr/0008-unificacion-incidencias.md) |
 | Servicio de contexto con base propia | Aísla la ingesta de fuentes externas. | Más componentes y datos potencialmente desactualizados. | [0010](../adr/0010-microservicio-datos-externos.md) |
 | Auditoría asíncrona con base propia | Conserva actividad ante interrupciones temporales. | Consistencia eventual y operación de mensajería. | [0011](../adr/0011-microservicio-auditoria.md) |
 
@@ -156,7 +163,7 @@ La topología actual usa Docker Compose; se propone añadir los servicios de con
 
 1. Revisar con el cliente alcance, permisos y cuestiones abiertas; acordar contratos y criterios de aceptación.
 2. Completar el dashboard sobre el backend actual y comprobar filtros, indicadores y permisos. Verificar la integración existente de imágenes y su configuración.
-3. Diseñar y migrar las relaciones de reportes e incidencias sin perder datos; adaptar consultas y clientes.
+3. Añadir la relación entre incidencias sin perder datos y adaptar consultas y web. Implementado; activación según el [plan](../spec/features/27-01-01-unificacion-reportes/plan.md).
 4. Implementar los servicios independientes de contexto y auditoría, sus bases, cargas periódicas y comunicación con el backend.
 5. Probar cada flujo, desplegar de forma controlada y documentar cómo desactivar los cambios y recuperar los datos si fuera necesario.
 
@@ -168,31 +175,31 @@ La topología actual usa Docker Compose; se propone añadir los servicios de con
 |---|---|---|
 | RF-1 | Aplicar filtros y comprobar mapa, indicadores, listado y acceso según rol. | Datos de prueba; resultados consistentes y acceso autorizado. |
 | RF-2 | Subir y consultar una imagen; comprobar acceso denegado sin permiso. | Prueba integrada; en AWS real, enlace temporal y configuración de S3/CloudFront. |
-| RF-3 | Unir dos reportes, consultar la relación y corregir una unión. | Base de prueba; reportes e historial conservados. |
+| RF-3 | Unir dos incidencias, consultar la relación y corregir una unión. | Comprobado en local con datos ficticios; [resultados](../spec/features/27-01-01-unificacion-reportes/plan.md). |
 | RF-4 | Cargar una fuente, consultar el contexto y simular una extracción fallida. | Datos de prueba y acceso a fuentes cuando sea posible; última versión válida identificada. |
 | RF-5 y RQ-1 | Generar cambios, consultar como auditor y probar roles no autorizados; interrumpir y recuperar el servicio. | Entorno integrado; eventos completos, actor identificado y reintentos sin duplicados. |
 
-Las pruebas locales no acreditan por sí solas la configuración real de AWS, los límites de las fuentes externas ni el rendimiento de producción. Las pruebas y sus resultados aún están pendientes.
+Las pruebas locales no acreditan por sí solas la configuración real de AWS, los límites de las fuentes externas ni el rendimiento de producción. Salvo donde se enlazan resultados, las pruebas siguen pendientes de registrar aquí.
 
 ## 11. Riesgos, hipótesis y cuestiones abiertas
 
 | ID | Tipo | Descripción e impacto | Acción / responsable propuesto |
 |---|---|---|---|
-| R-1 | Riesgo | Una unión incorrecta relaciona reportes de problemas distintos. | Confirmación municipal y posibilidad de separación; equipo de producto y backend. |
+| R-1 | Riesgo | Una unión incorrecta relaciona reportes de problemas distintos. | Confirmación municipal y posibilidad de separación, ya implementadas; falta calibrar las sugerencias con incidencias reales. |
 | R-2 | Riesgo | AWS deja de estar disponible o supera el presupuesto. | Controlar gasto y acordar copias y recuperación; equipo de infraestructura. |
 | R-3 | Riesgo | Fuentes externas desactualizadas o no disponibles. | Conservar la última carga válida y mostrar su fecha; responsable de contexto. |
 | R-4 | Riesgo | Fallos de mensajería retrasan o impiden ver cambios en auditoría. | Persistir eventos pendientes, reintentar y comprobar recuperación; responsable de auditoría. |
-| Q-1 | Pregunta | ¿Quién puede unir reportes y qué datos ve cada ciudadano? | Acordar permisos y flujo con el cliente. |
+| Q-1 | Pregunta | ¿Quién puede unir reportes y qué datos ve cada ciudadano? | Acordado en el equipo: unen `admin` y `administrative`, y cada ciudadano ve solo lo suyo. Falta validarlo con el cliente. |
 | Q-2 | Pregunta | ¿Qué fuentes y frecuencias satisfacen las necesidades municipales? | Validar selección, condiciones de uso y actualización con el cliente. |
 | Q-3 | Pregunta | ¿Qué datos de auditoría se conservan y durante cuánto tiempo? | Acordar retención, permisos y dashboard con el cliente. |
-| Q-4 | Pregunta | ¿Cómo se migran las incidencias actuales y se identifican sus reportes? | Diseñar y probar la correspondencia antes de la migración; equipo backend. |
+| Q-4 | Pregunta | ¿Cómo se migran las incidencias actuales? | Resuelta: quedan sueltas y no se transforma ningún dato. |
 
 ## 12. Revisión y resultado
 
 - **Comentarios de revisión:** pendientes de recopilar en la revisión técnica y con el cliente.
 - **Resolución:** diseño en borrador; pendiente de validación del cliente.
 - **Decisiones registradas:** ADR [0007](../adr/0007-almacenamiento-fotos.md), [0008](../adr/0008-unificacion-incidencias.md), [0009](../adr/0009-arquitectura-dashboard-mapa-indicadores.md), [0010](../adr/0010-microservicio-datos-externos.md) y [0011](../adr/0011-microservicio-auditoria.md), con el estado indicado en cada uno.
-- **Diferencias tras implementar:** pendiente de documentar para las propuestas aún no implementadas.
+- **Diferencias tras implementar:** la unificación enlaza incidencias en lugar de separar reportes e incidencia normalizada, como se propuso al principio; motivos en el [ADR 0008](../adr/0008-unificacion-incidencias.md). Pendiente de documentar para las propuestas aún no implementadas.
 
 ## Checklist de aprobación
 
