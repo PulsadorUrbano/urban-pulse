@@ -51,6 +51,7 @@ Puerto interno por defecto: 3001; publicado por Compose: 3010, configurable con 
 
 ## Documentación
 
+- [ADR 0011: arquitectura aceptada de auditoría](../docs/adr/0011-microservicio-auditoria.md).
 - [Desarrollo y verificaciones locales](docs/development.md).
 - [Operación, recuperación y copias](../docs/auditoria/operacion.md).
 - [Observabilidad](../docs/auditoria/observabilidad.md).

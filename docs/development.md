@@ -34,10 +34,10 @@ Para contribuir, crea la rama adecuada según [CONTRIBUTING.md](../CONTRIBUTING.
 | Interfaz web | Vite y navegador; API para las solicitudes de autenticación. | [Web](../frontend-web/README.md). |
 | Aplicación ciudadana | Expo, navegador o dispositivo, y backend o mock para los flujos de datos. | [Móvil](../frontend-mobile/README.md). |
 | Aplicación web en contenedores | Docker Compose con PostgreSQL/PostGIS, backend y panel web. | [Despliegue](deployment.md). |
-| Base del microservicio de auditoría | Node.js y PostgreSQL propio; RabbitMQ preparado en Compose. | [Auditoría](../audit-service/README.md) y [perfil Compose](deployment.md#auditoría-opcional). |
+| Microservicio de auditoría y flujo completo | Node.js, PostgreSQL propio y RabbitMQ; backend y web para consultas públicas. | [Auditoría](../audit-service/README.md), [perfil Compose](deployment.md#auditoría-opcional) y [activación](auditoria/operacion.md#activación-por-etapas). |
 | Base del microservicio de notificaciones | Node.js y PostgreSQL propio. | [Notificaciones](../notification-service/README.md) y [perfil Compose](deployment.md#notificaciones-opcional). |
 
-Cada README contiene los comandos de instalación, arranque y calidad de su componente. Si partes de una base de datos vacía en Compose, sigue los [pasos de primera ejecución](deployment.md#primera-ejecución-con-una-base-de-datos-vacía) para aplicar las migraciones antes de iniciar el backend. Para el flujo simulado móvil, inicia su servidor mock antes de utilizarlo. Compose espera a que la base de datos esté saludable para iniciar la API.
+Cada README contiene los comandos de instalación, arranque y calidad de su componente. Si partes de una base de datos vacía en Compose, sigue los [pasos de migración y arranque](deployment.md#construcción-y-arranque) para aplicar las migraciones antes de iniciar el backend. Para el flujo simulado móvil, inicia su servidor mock antes de utilizarlo. Compose espera a que la base de datos esté saludable para iniciar la API.
 
 ## Configuración local
 
@@ -90,7 +90,7 @@ El publicador del backend se verifica desde `backend/` mediante `npm run verify:
 
 El consumidor de #262 se verifica desde `audit-service/` con `npm run verify:consumer`: PostgreSQL/RabbitMQ aislados, proyecto/base nuevos, puertos dinámicos y volúmenes conservados. Comprueba commits/ack, concurrencia, conflictos, huecos, caídas, reintentos, fallidos y reenvío individual, sin conectarse a la base principal. Incluye puntos controlados de fallos diferenciados de cortes/reinicios reales. Configuración y CLI en el [guía de operación](auditoria/operacion.md#consumidor-y-recuperación); procedencia y límites de la evidencia en el [plan de #262](spec/features/26-12-13-consumidor-auditoria/plan.md).
 
-Para auditoría, utiliza los comandos de su [README](../audit-service/README.md). La infraestructura se comprueba desde `audit-service/` con `npm run verify:infra` (equivalente a `pnpm run verify:infra`): construye las imágenes en un proyecto Compose de prueba separado, comprueba migración/reaplicación, duplicados, solo adición, salud y recuperación tras caída de la base, y persistencia de configuración del broker tras reinicio. No prueba todavía el flujo completo de eventos.
+Para auditoría, utiliza los comandos de su [README](../audit-service/README.md). La infraestructura se comprueba desde `audit-service/` con `npm run verify:infra` (equivalente a `pnpm run verify:infra`): construye las imágenes en un proyecto Compose de prueba separado, comprueba migración/reaplicación, duplicados, solo adición, salud y recuperación tras caída de la base, y persistencia de configuración del broker tras reinicio. Su alcance es la infraestructura; el flujo completo dispone del [verificador integrado](auditoria/pruebas-integradas.md), ejecutado desde backend con `npm run verify:auditoria`.
 
 La prueba usa el proyecto `urbanpulse-audit-verificacion` y los puertos locales 43190, 54330, 56730 y 15673. Requiere Docker Desktop disponible desde la terminal. Al finalizar retira los contenedores/red del proyecto de prueba y conserva sus volúmenes para poder inspeccionarlos. No utiliza los volúmenes de la aplicación ni modifica archivos `.env`.
 

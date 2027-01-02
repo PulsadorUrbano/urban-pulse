@@ -3,6 +3,7 @@
 - Responsable: Artina (`artina09`), con asistencia de Codex, modelo GPT-6 (variante exacta no expuesta).
 - Preparación: 2026-12-30. [Plan y evidencia real](../spec/features/26-12-19-validacion-operacion-auditoria/plan.md); [contratos](contratos.md), [observabilidad](observabilidad.md), [integración](pruebas-integradas.md) y [carga local](carga.md).
 - Esta guía describe la implementación disponible. No registra una activación global, una política de retención aprobada ni una aceptación del cliente.
+- Revisión documental: 2027-01-02. El [ADR 0011](../adr/0011-microservicio-auditoria.md) está aceptado como decisión arquitectónica. Los resultados de los ensayos mantienen sus fechas y límites originales; la aceptación del ADR no modifica los pendientes operativos de esta guía.
 
 ## Activación por etapas
 

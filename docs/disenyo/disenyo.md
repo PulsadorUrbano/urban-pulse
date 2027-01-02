@@ -4,19 +4,21 @@
 |---|---|
 | Estado | Borrador, pendiente de revisión y validación del cliente |
 | Autoría | Equipo 13; responsables de las distintas funcionalidades |
-| Fecha / última revisión | 2026-11-30 |
+| Fecha / última revisión | Diseño original: 2026-11-30; actualización de auditoría: 2027-01-02 |
 | Iteración | Diseño de las funcionalidades de gestión y análisis de incidencias |
 | Revisores | Equipo técnico y cliente; pendientes de aprobación |
 | Referencias | [Arquitectura actual](../architecture.md), [despliegue](../deployment.md), [esquema de datos](../../backend/prisma/schema.prisma) y ADR enlazados en cada decisión |
 
 ## 1. Resumen ejecutivo
 
-Urban Pulse permite a la ciudadanía comunicar incidencias y al personal municipal gestionarlas. Este diseño propone un dashboard con mapa e indicadores, almacenamiento externo de imágenes, unificación de reportes relacionados, un servicio de datos externos y otro de auditoría. La solución combina el backend actual con servicios independientes para contexto y auditoría, cada uno con su propia base de datos. El almacenamiento de imágenes ya está integrado; las demás ampliaciones son propuestas pendientes de revisión. Los principales riesgos son una unión incorrecta de reportes, la dependencia de servicios externos y la complejidad operativa de los nuevos componentes.
+**Actualización de auditoría (2027-01-02):** el servicio, outbox, publicación, consumo, consultas y dashboard están implementados. La PR #331 está integrada en `dev`; la limpieza se revisa en la PR #349. Artina acepta el [ADR 0011](../adr/0011-microservicio-auditoria.md) como decisión de arquitectura. Esta actualización no acredita aceptación operativa del cliente ni cambia el estado de aprobación del resto del diseño. Las descripciones de partida de otras funcionalidades se conservan como contexto histórico y deben contrastarse con sus README.
+
+Urban Pulse permite a la ciudadanía comunicar incidencias y al personal municipal gestionarlas. El diseño original plantea un dashboard con mapa e indicadores, almacenamiento externo de imágenes, unificación de reportes relacionados, un servicio de datos externos y otro de auditoría. La solución combina el backend con servicios independientes para contexto y auditoría, cada uno con su propia base de datos. El almacenamiento de imágenes y el flujo de auditoría están implementados; el estado de las demás funcionalidades se consulta en sus documentos vigentes. Los principales riesgos son una unión incorrecta de reportes, la dependencia de servicios externos y la complejidad operativa de los nuevos componentes.
 
 ## 2. Contexto y problema
 
 - **Situación actual:** el backend y PostgreSQL gestionan incidencias, ubicaciones e historiales; la web permite consultar y gestionar incidencias, y el móvil permite comunicarlas. Las imágenes se almacenan en S3 y se consultan mediante CloudFront. Véanse la [arquitectura](../architecture.md), el [contrato de consulta](../../backend/docs/spec/endpoint/get-incidents/README.md) y la [guía de imágenes](../conexion-s3-fotos.md).
-- **Problema:** la web no ofrece todavía el dashboard propuesto; varios ciudadanos pueden comunicar el mismo problema; las incidencias no se enriquecen con datos externos y no existe el servicio independiente de auditoría solicitado.
+- **Problema de partida (2026-11-30):** faltaban el dashboard propuesto, el enriquecimiento con datos externos y el servicio independiente de auditoría; varios ciudadanos podían comunicar el mismo problema. Auditoría resuelve actualmente el registro y análisis de cambios mediante su servicio y dashboard; este diagnóstico original no representa el estado actual de las demás funcionalidades.
 - **Motivación:** proporcionar al personal municipal una visión de las incidencias y de sus cambios, manteniendo trazables las aportaciones ciudadanas y añadiendo contexto territorial y meteorológico.
 
 ## 3. Objetivos, no objetivos y alcance
@@ -70,7 +72,7 @@ El diseño añade un servicio que obtiene datos del [portal de Málaga](https://
 | Contexto | Integrar las fuentes en el backend principal | Menos servicios que mantener. | No cumple la separación de base de datos del encargo. |
 | Contexto | **Propuesta:** servicio independiente con base propia | Aísla la extracción y normalización de las fuentes. | Añade despliegue y operación; [ADR 0010](../adr/0010-microservicio-datos-externos.md). |
 | Auditoría | Enviar cambios de forma síncrona o publicar tras guardar | Integración inicial sencilla. | Una caída puede bloquear la operación o dejar cambios sin evento. |
-| Auditoría | **Propuesta:** evento pendiente transaccional y envío asíncrono | Permite reintentar sin perder el cambio registrado. | Añade infraestructura y retraso entre cambio y consulta; [ADR 0011](../adr/0011-microservicio-auditoria.md). |
+| Auditoría | **Aceptada e implementada:** evento pendiente transaccional y envío asíncrono | Permite reintentar sin perder el cambio registrado. | Añade infraestructura y retraso entre cambio y consulta; [ADR 0011](../adr/0011-microservicio-auditoria.md). |
 
 Se comparan las alternativas por trazabilidad, aislamiento, complejidad y coste. Las elecciones propuestas requieren revisión; los ADR se enlazan como registro de las decisiones, no como prueba de aprobación.
 
@@ -78,10 +80,10 @@ Se comparan las alternativas por trazabilidad, aislamiento, complejidad y coste.
 
 ### 7.1. Visión y diagrama de contenedores
 
-El siguiente diagrama representa la solución prevista. El dashboard, la unificación y los servicios de contexto y auditoría están pendientes de implementación y revisión.
+El siguiente diagrama conserva la solución prevista en el diseño original; el tramo de auditoría está implementado. El estado actual de sus componentes se detalla en [arquitectura](../architecture.md) y en los [diagramas C4](../c4/c4.md).
 
 ```mermaid
-flowchart LR
+flowchart TB
     C[Ciudadanía] --> M[Aplicación móvil]
     U[Personal municipal] --> W[Web municipal]
     M --> B[Backend de incidencias]
@@ -96,7 +98,7 @@ flowchart LR
     Q --> AU[Servicio de auditoría]
     AU --> AD[(Base de auditoría)]
     W -->|consulta autorizada| B
-    B -. consulta de auditoría .-> AU
+    B -->|consulta interna autenticada| AU
 ```
 
 La extracción de contexto se plantea independiente; su integración con el backend se propone como fase posterior. La gestión básica de incidencias no depende de que el servicio de contexto esté disponible.
@@ -121,26 +123,26 @@ Un planificador extraerá y normalizará datos de AEMET y del portal de Málaga.
 
 #### Auditoría
 
-El backend guardará el cambio y su evento pendiente en la misma transacción; un publicador lo enviará mediante RabbitMQ al servicio de auditoría, que lo conservará en su base. La web ofrecerá un dashboard de historial, filtros e indicadores. Las consultas propuestas incluirán `GET /audit/events` y quedarán reservadas a `auditor` y `admin`. El rol auditor, la identidad entre servicios y los contratos definitivos están pendientes. [ADR 0011](../adr/0011-microservicio-auditoria.md).
+El backend guarda el cambio, su versión y su evento v1 en la misma transacción; un publicador lo envía con confirmación mediante RabbitMQ al servicio de auditoría, que conserva el historial inmutable en su propia base. El consumidor confirma tras persistir o conciliar un duplicado idéntico; conserva conflictos y agotados en fallidos. La web ofrece historial con filtros y cursor, detalle e indicadores mediante `GET /audit/events`, `GET /audit/events/:eventId` y `GET /audit/statistics` del backend. Este exige JWT real y rol vigente `auditor` o `admin` de un usuario activo; las consultas internas usan Bearer `AUDIT_INTERNAL_TOKEN`, sin acceso directo desde el navegador. Contrato implementado en [eventos y consultas](../auditoria/contratos.md); decisión aceptada en el [ADR 0011](../adr/0011-microservicio-auditoria.md).
 
 ### 7.3. Modelo y gestión de datos
 
 - **Incidencias y reportes:** el backend es responsable de las incidencias. La propuesta distingue cada reporte original de la incidencia normalizada y conserva el historial de sus asociaciones. La correspondencia con los registros actuales requiere un plan de migración.
 - **Imágenes:** la base principal guarda la referencia a cada imagen; el archivo reside en S3. Las URL de acceso son temporales.
 - **Contexto:** la base del servicio almacena las fuentes normalizadas, sus fechas y resultados de extracción. Se decidirán la retención histórica y la posible asociación persistente con incidencias.
-- **Auditoría:** la base independiente conserva eventos con incidencia, acción, actor, fecha y cambios; el historial será de solo adición. La retención queda pendiente.
+- **Auditoría:** la base independiente conserva eventos con incidencia, acción, actor, fecha y cambios; el historial es de solo adición, con unicidad de evento e incidencia/versión y bloqueo de UPDATE/DELETE/TRUNCATE. La retención definitiva queda pendiente; no hay borrado automático ni importación histórica. La cobertura global permanece desconocida (`coverageStartedAt=null`).
 
 ### 7.4. Fallos, concurrencia y resiliencia
 
-Si falla la subida de imágenes, el backend intentará limpiar los objetos ya subidos y registrará los fallos de limpieza. La unión o separación de reportes debe actualizar la relación y su historial de forma atómica. Si una fuente externa falla, se conservará su última versión válida, identificándola como desactualizada. Los eventos pendientes de auditoría se reintentarán tras una caída temporal, evitando registrar duplicados. Los límites de recuperación y la gestión de errores prolongados se concretarán antes del despliegue.
+Si falla la subida de imágenes, el backend intentará limpiar los objetos ya subidos y registrará los fallos de limpieza. La unión o separación de reportes debe actualizar la relación y su historial de forma atómica. Si una fuente externa falla, se conservará su última versión válida, identificándola como desactualizada. Los eventos pendientes de auditoría se reintentan tras una caída temporal; el consumidor concilia duplicados y conserva fallidos. Los límites de recuperación de auditoría están concretados en la [guía operativa](../auditoria/operacion.md); la continuidad depende de capacidad y persistencia de bases y broker.
 
 ### 7.5. Seguridad
 
-El backend validará identidad y permisos para consultar o modificar incidencias. La unión de reportes no debe revelar datos personales de otros ciudadanos. S3 permanecerá privado y se emplearán enlaces temporales para las imágenes. Solo auditores y administradores accederán al historial de auditoría; las comunicaciones entre servicios y las credenciales se protegerán con el mecanismo que acuerde el equipo.
+El backend validará identidad y permisos para consultar o modificar incidencias. La unión de reportes no debe revelar datos personales de otros ciudadanos. S3 permanecerá privado y se emplearán enlaces temporales para las imágenes. El historial de auditoría exige usuario activo con JWT y rol vigente `auditor` o `admin`; el servicio interno usa un token propio y las métricas otro independiente. El proxy web bloquea `/api/internal` y sus subrutas; el acceso directo al backend debe limitarse en el entorno. HTTP se admite explícitamente en Compose local; fuera de un entorno confiable se requiere transporte protegido. Detalles en [contratos](../auditoria/contratos.md) y [observabilidad](../auditoria/observabilidad.md).
 
 ### 7.6. Operación y despliegue
 
-La topología actual usa Docker Compose; se propone añadir los servicios de contexto y auditoría, sus bases y la mensajería al entorno de desarrollo. Las imágenes utilizan AWS y generan costes que deben controlarse. El despliegue y coste de los servicios nuevos, las copias de seguridad y los procedimientos de recuperación quedan pendientes de revisión. La reversión debe permitir desactivar las funcionalidades nuevas sin borrar los datos existentes.
+La topología usa Docker Compose. Auditoría, su base, RabbitMQ y la tarea de migración están disponibles en el perfil opcional `audit`; publicación, consumo, consultas y métricas se activan por separado. Sus procedimientos de copias coordinadas, restauración SQL y desactivación conservando datos están documentados y ensayados con los límites de la [guía operativa](../auditoria/operacion.md). El despliegue cloud, sus costes, la copia física del broker y los permisos SQL de producción no quedan acreditados por esos ensayos. Las imágenes utilizan AWS y generan costes que deben controlarse.
 
 ## 8. Decisiones y trade-offs
 
@@ -153,6 +155,8 @@ La topología actual usa Docker Compose; se propone añadir los servicios de con
 | Auditoría asíncrona con base propia | Conserva actividad ante interrupciones temporales. | Consistencia eventual y operación de mensajería. | [0011](../adr/0011-microservicio-auditoria.md) |
 
 ## 9. Plan de implementación y migración
+
+El siguiente plan es el original. Las fases de auditoría #246, #251, #257, #262, #267, #273 y #279 están implementadas; queda en revisión la limpieza #332 en la PR #349. Sus resultados y límites se registran en los planes de fase y en las guías enlazadas, sin reescribir las evidencias históricas.
 
 1. Revisar con el cliente alcance, permisos y cuestiones abiertas; acordar contratos y criterios de aceptación.
 2. Completar el dashboard sobre el backend actual y comprobar filtros, indicadores y permisos. Verificar la integración existente de imágenes y su configuración.
@@ -172,7 +176,7 @@ La topología actual usa Docker Compose; se propone añadir los servicios de con
 | RF-4 | Cargar una fuente, consultar el contexto y simular una extracción fallida. | Datos de prueba y acceso a fuentes cuando sea posible; última versión válida identificada. |
 | RF-5 y RQ-1 | Generar cambios, consultar como auditor y probar roles no autorizados; interrumpir y recuperar el servicio. | Entorno integrado; eventos completos, actor identificado y reintentos sin duplicados. |
 
-Las pruebas locales no acreditan por sí solas la configuración real de AWS, los límites de las fuentes externas ni el rendimiento de producción. Las pruebas y sus resultados aún están pendientes.
+Las pruebas locales no acreditan por sí solas la configuración real de AWS, los límites de las fuentes externas ni el rendimiento de producción. Auditoría tiene evidencias de [integración](../auditoria/pruebas-integradas.md), [carga local](../auditoria/carga.md) y [restauración SQL](../auditoria/operacion.md#resultado-verificado-2026-12-30), con sus fechas y límites originales. No se presentan como validación cloud ni como una nueva ejecución de la limpieza.
 
 ## 11. Riesgos, hipótesis y cuestiones abiertas
 
@@ -192,7 +196,7 @@ Las pruebas locales no acreditan por sí solas la configuración real de AWS, lo
 - **Comentarios de revisión:** pendientes de recopilar en la revisión técnica y con el cliente.
 - **Resolución:** diseño en borrador; pendiente de validación del cliente.
 - **Decisiones registradas:** ADR [0007](../adr/0007-almacenamiento-fotos.md), [0008](../adr/0008-unificacion-incidencias.md), [0009](../adr/0009-arquitectura-dashboard-mapa-indicadores.md), [0010](../adr/0010-microservicio-datos-externos.md) y [0011](../adr/0011-microservicio-auditoria.md), con el estado indicado en cada uno.
-- **Diferencias tras implementar:** pendiente de documentar para las propuestas aún no implementadas.
+- **Diferencias tras implementar auditoría:** contratos v1, rol auditor, identidad interna, dashboard y recuperación están concretados en la sección 7.2 y sus guías. El [manual operativo](../auditoria/operacion.md) recoge activación, reintentos 1/5/30 s, reenvío individual, copias coordinadas y desactivación conservando datos. Colector común, retención definitiva, activación global y aceptación operativa del cliente siguen pendientes. Las demás propuestas conservan su estado de revisión propio.
 
 ## Checklist de aprobación
 

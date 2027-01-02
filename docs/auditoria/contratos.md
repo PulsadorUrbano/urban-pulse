@@ -72,7 +72,7 @@ La excepción local `DEV_MODE` no prueba una identidad autenticada. Las pruebas 
 - `eventId` será único en `audit-db`. Un duplicado con el mismo contenido se reconoce sin insertar otro registro ni modificarlo. Mismo UUID con contenido diferente es un conflicto que se conserva para revisión, sin sobrescribir el original.
 - También será única la pareja `(incidentId, incidentVersion)`. Otro UUID para una versión ya registrada es un conflicto del productor, no un duplicado válido. Esta restricción permite detectar asignación incorrecta de versiones.
 - Se permite recibir versión 3 antes de la 2. Guardar la válida sin exigir que el anterior ya exista; los huecos no se rellenan con eventos ficticios. El orden causal por incidencia es `incidentVersion`.
-- La confirmación de consumo se emitirá después del commit en auditoría. Los mensajes inválidos o conflictivos no se descartan ni reintentan indefinidamente en caliente: su recuperación corresponde a las issues de mensajería.
+- La confirmación de consumo se emite después del commit o de conciliar un duplicado idéntico en auditoría. Los mensajes inválidos o conflictivos se conservan en fallidos; los fallos transitorios siguen la política de reintentos y [recuperación implementada](operacion.md#consumidor-y-recuperación).
 
 ### Cambios admitidos
 
@@ -232,6 +232,8 @@ Las consultas independientes de listado/estadísticas pueden observar nuevas ent
 Cuerpo común: `{ "statusCode": 400, "code": "AUDIT_INVALID_QUERY", "message": "Consulta de auditoría no válida.", "correlationId": "UUID" }`. Códigos estables por estado: `AUDIT_INVALID_QUERY`, `AUDIT_UNAUTHENTICATED`, `AUDIT_FORBIDDEN`, `AUDIT_EVENT_NOT_FOUND` y `AUDIT_UNAVAILABLE`. No incluir trazas, SQL, tokens, URL internas ni contenido de eventos en los errores.
 
 ## Implementación y verificación
+
+Revisión documental: 2027-01-02, PR #349. La arquitectura queda aceptada en el [ADR 0011](../adr/0011-microservicio-auditoria.md); la aceptación operativa del cliente y la retención definitiva se registran por separado.
 
 Productor transaccional, publicación, consumidor, consultas y dashboard están implementados. Los [tipos de eventos v1](../../audit-service/src/contracts/audit-event.ts) son independientes de Prisma; productor y consumidor conservan sus validaciones de frontera.
 
