@@ -80,15 +80,24 @@ Límites: el conjunto es ficticio y lo ha escrito la misma parte que eligió los
 
 Comprobado el 2027-01-02 con `verify:agrupacion`, que recorre la API por HTTP con JWT reales, sin DEV_MODE y con PostgreSQL 16: permisos por rol, las 12 combinaciones no permitidas, cascada con un evento v1 por incidencia, reversión completa si falla una hija y 15 rondas de operaciones simultáneas.
 
-Pendiente al integrar: `GET /incidents/worklist`, de la PR #346, tendrá que excluir también las hijas.
+Al integrar `dev` se excluyeron también de `GET /incidents/worklist`, añadido en la PR #346.
 
 ## 6. Fase 4 — Avisos (#342)
 
-- [ ] Resolver un grupo con dos ciudadanos, y con dos incidencias de la misma persona: un aviso por incidencia.
-- [ ] Asignar un grupo: un solo correo al técnico.
-- [ ] Unir una hija a una principal ya asignada: ningún correo adicional al técnico.
-- [ ] Confirmar que `notification-service/` no tiene cambios.
+- [x] Resolver un grupo con dos ciudadanos, y con dos incidencias de la misma persona: un aviso por incidencia.
+- [x] Asignar o reasignar un grupo: un solo correo al técnico.
+- [x] Unir una hija a una principal ya asignada: ningún correo adicional al técnico.
+- [x] Confirmar que `notification-service/` no tiene cambios.
 - Salida: AC08 y AC09.
+
+Comprobado el 2027-01-02 con `verify:avisos-agrupacion`, que ejecuta el backend y el servicio de avisos reales con RabbitMQ, sus dos bases y Mailpit temporales; Expo se sustituye por un servidor local. Con un grupo de cuatro incidencias de dos personas:
+
+- Unir y separar no avisan a nadie, tampoco al unir a una principal ya asignada.
+- Resolver con RabbitMQ caído funciona. Al recuperarse llegan cuatro correos y cuatro push, cada uno con el enlace a la incidencia de quien lo recibe.
+- La incidencia separada vuelve a avisar por su cuenta.
+- Sin la regla de las hijas en el backend, la prueba falla: el técnico recibiría un correo por cada una.
+
+`verify:flujo`, del propio servicio, también pasa. Límite: si se separa una hija antes de que se tramite su asignación, el técnico puede recibir también el correo de esa incidencia, que sigue siendo suya.
 
 ## 7. Fase 5 — Web municipal (#343)
 
