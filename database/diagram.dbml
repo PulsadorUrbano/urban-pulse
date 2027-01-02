@@ -31,6 +31,11 @@ low
   high
 }
 
+Enum TipoAgrupacion {
+  union
+  separacion
+}
+
 Enum profile_role {
 administrative
   department
@@ -44,6 +49,7 @@ administrative
 Table Incident {
   checks {
     `char_length(title) BETWEEN 4 AND 35` [name: 'Incident_title_length_check']
+    `"principalId" <> id` [name: 'Incident_principal_distinta_check']
   }
   id uuid [pk]
   title varchar [not null]
@@ -57,6 +63,7 @@ Table Incident {
   status IncidentStatus [not null]
   priority IncidentPriority [not null]
   createdAt timestamp [not null]
+  principalId uuid
 }
 
 Table Category {
@@ -184,6 +191,20 @@ Table assignment_changes {
   fechaCreacion timestamp [not null]
 }
 
+Table grouping_changes {
+  id uuid [pk]
+  incident_id uuid [not null]
+  principal_id uuid [not null]
+  user_id uuid [not null]
+  type TipoAgrupacion [not null]
+  cause varchar [not null]
+  created_at timestamp [not null]
+}
+
+Ref: Incident.principalId > Incident.id
+Ref: grouping_changes.incident_id > Incident.id
+Ref: grouping_changes.principal_id > Incident.id
+Ref: grouping_changes.user_id > users.id
 Ref: Incident.civicId > citizens.user_id
 Ref: Incident.categoryId > Category.id
 Ref: Incident.urbanAssetId > UrbanAsset.id

@@ -60,7 +60,7 @@ describe('Cambio de estado de incidencias', () => {
       );
 
       expect(actualizada).toEqual({ ...creada, status });
-      await expect(servicio.findOne(creada.id, operador)).resolves.toEqual(
+      await expect(servicio.findOne(creada.id, operador)).resolves.toMatchObject(
         actualizada,
       );
       await expect(
@@ -142,7 +142,7 @@ describe('Cambio de estado de incidencias', () => {
         { id: actor, role: 'admin', ciudadanoId: null },
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
-    await expect(servicio.findOne(creada.id, operador)).resolves.toEqual(
+    await expect(servicio.findOne(creada.id, operador)).resolves.toMatchObject(
       creada,
     );
   });
@@ -169,7 +169,7 @@ describe('Cambio de estado de incidencias', () => {
       status: 503,
       message: 'El almacenamiento de incidencias no está disponible.',
     });
-    await expect(servicio.findOne(creada.id, operador)).resolves.toEqual(
+    await expect(servicio.findOne(creada.id, operador)).resolves.toMatchObject(
       creada,
     );
     await expect(servicio.consultarCambiosEstado(creada.id)).resolves.toEqual([

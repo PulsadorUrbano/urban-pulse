@@ -31,12 +31,13 @@ interface IncidentListViewProps {
   onOpenIncident: (id: string) => void;
   onOpenAssignmentDemo?: () => void;
   onOpenAudit?: () => void;
+  onOpenDuplicates?: () => void;
 }
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5] as const;
 
 export function IncidentListView({
-  active = true, user, token: sessionToken, isDarkMode, onToggleTheme, onLogout, onOpenIncident, onOpenAssignmentDemo, onOpenAudit,
+  active = true, user, token: sessionToken, isDarkMode, onToggleTheme, onLogout, onOpenIncident, onOpenAssignmentDemo, onOpenAudit, onOpenDuplicates,
 }: IncidentListViewProps) {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
@@ -75,6 +76,7 @@ export function IncidentListView({
         onToggleTheme={onToggleTheme}
         onRequestLogout={() => setShowLogoutModal(true)}
         onOpenAudit={onOpenAudit}
+        onOpenDuplicates={onOpenDuplicates}
       />
       <main className="mx-auto w-full max-w-[1440px] px-3 py-2.5 sm:px-5" aria-labelledby="incident-list-title">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">

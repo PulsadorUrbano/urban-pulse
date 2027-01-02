@@ -4,11 +4,18 @@ import { AppHeader } from './components/app-header';
 import { IncidentAssignmentDemo } from './components/incident-assignment-demo';
 import { IncidentValidationView } from './components/incident-validation-view';
 import { LoginView } from './components/login-view';
-import { DashboardAuditoria, IncidentListView } from './components/lazy-views';
+import { DashboardAuditoria, DuplicatesView, IncidentListView } from './components/lazy-views';
 import { PANEL_CLASS } from './constants/incident-styles';
 import { useAuth } from './hooks/use-auth';
 import { useTheme } from './hooks/use-theme';
 import { canReadIncidentDetail, isAdministrativeRole, puedeConsultarAuditoria } from './types/user';
+
+type PanelView = 'auditoria' | 'duplicadas' | null;
+
+function readViewFromUrl(): PanelView {
+  const view = new URLSearchParams(window.location.search).get('vista');
+  return view === 'auditoria' || view === 'duplicadas' ? view : null;
+}
 
 function readIncidentIdFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get('incidencia')?.trim() || null;
@@ -21,37 +28,35 @@ function App() {
   const [incidentId, setIncidentId] = useState<string | null>(readIncidentIdFromUrl);
   const [showAssignmentDemo, setShowAssignmentDemo] = useState(false);
   const [hasEnteredDemo, setHasEnteredDemo] = useState(auth.user?.source === 'mock');
-  const [vistaAuditoria, setVistaAuditoria] = useState(() =>
-    new URLSearchParams(window.location.search).get('vista') === 'auditoria');
+  const [view, setView] = useState<PanelView>(readViewFromUrl);
   useEffect(() => {
     const leerVista = () => {
-      setVistaAuditoria(new URLSearchParams(window.location.search).get('vista') === 'auditoria');
+      setView(readViewFromUrl());
       setIncidentId(readIncidentIdFromUrl());
       setShowAssignmentDemo(false);
     };
     window.addEventListener('popstate', leerVista);
     return () => window.removeEventListener('popstate', leerVista);
   }, []);
-  const navigate = (id: string | null, audit: boolean, replace = false) => {
+  const navigate = (id: string | null, nextView: PanelView, replace = false) => {
     const parametros = new URLSearchParams(window.location.search);
-    if (audit) parametros.set('vista', 'auditoria');
+    if (nextView) parametros.set('vista', nextView);
     else parametros.delete('vista');
-    if (id && !audit) parametros.set('incidencia', id);
+    if (id && !nextView) parametros.set('incidencia', id);
     else parametros.delete('incidencia');
     const url = `${window.location.pathname}${parametros.size ? `?${parametros}` : ''}${window.location.hash}`;
     if (replace) window.history.replaceState(null, '', url);
     else window.history.pushState(null, '', url);
-    setVistaAuditoria(audit);
-    setIncidentId(audit ? null : id);
+    setView(nextView);
+    setIncidentId(nextView ? null : id);
     setShowAssignmentDemo(false);
   };
-  const navegarAuditoria = (abrir: boolean) => navigate(null, abrir);
 
-  const handleBack = () => navigate(null, false);
+  const handleBack = () => navigate(null, null);
 
   const handleLogout = () => {
     auth.logout();
-    navigate(null, false, true);
+    navigate(null, null, true);
     setHasEnteredDemo(false);
     setLogoutNotification('Sesión cerrada y token eliminado del navegador.');
   };
@@ -100,10 +105,10 @@ function App() {
           logoutNotification={logoutNotification}
           onClearLogoutNotification={() => setLogoutNotification(null)}
         />
-      ) : vistaAuditoria || user.role === 'auditor' ? (
+      ) : view === 'auditoria' || user.role === 'auditor' ? (
         user.source === 'backend' && token && puedeConsultarAuditoria(user.role) ? (
           <DashboardAuditoria key={`${user.id}:${user.role}:${token}`} user={user} token={token}
-            onBack={() => navegarAuditoria(false)} onSessionExpired={() => {
+            onBack={handleBack} onSessionExpired={() => {
               handleLogout();
               setLogoutNotification('Tu sesión ha caducado o ya no está activa. Inicia sesión de nuevo.');
             }} {...viewProps} />
@@ -111,10 +116,19 @@ function App() {
           <>
             <AppHeader user={user} isDarkMode={isDarkMode} onToggleTheme={toggleTheme} onRequestLogout={handleLogout} />
             <main className="mx-auto max-w-3xl p-5"><p role="alert">No tienes acceso a auditoría con esta sesión.</p>
-              <button type="button" onClick={() => navegarAuditoria(false)} className="mt-3 underline">Volver al panel</button>
+              <button type="button" onClick={handleBack} className="mt-3 underline">Volver al panel</button>
             </main>
           </>
         )
+      ) : view === 'duplicadas' && token && isAdministrativeRole(user.role) ? (
+        <DuplicatesView
+          key={`${user.id}:${user.role}:${token}`}
+          user={user}
+          token={token}
+          onBack={handleBack}
+          onOpenIncident={(id) => navigate(id, null)}
+          {...viewProps}
+        />
       ) : (
         <>
           <IncidentListView
@@ -122,8 +136,9 @@ function App() {
             active={!selectedIncidentId && !assignmentDemoOpen}
             user={user}
             token={token}
-            onOpenIncident={(id) => { if (canReadIncidentDetail(user.role)) navigate(id, false); }}
-            onOpenAudit={user.source === 'backend' && puedeConsultarAuditoria(user.role) ? () => navegarAuditoria(true) : undefined}
+            onOpenIncident={(id) => { if (canReadIncidentDetail(user.role)) navigate(id, null); }}
+            onOpenAudit={user.source === 'backend' && puedeConsultarAuditoria(user.role) ? () => navigate(null, 'auditoria') : undefined}
+            onOpenDuplicates={token && isAdministrativeRole(user.role) ? () => navigate(null, 'duplicadas') : undefined}
             onOpenAssignmentDemo={
               import.meta.env.DEV && user.source === 'mock' && isAdministrativeRole(user.role) ? () => setShowAssignmentDemo(true) : undefined
             }
@@ -147,6 +162,7 @@ function App() {
                 user={user}
                 token={token}
                 onBack={handleBack}
+                onOpenIncident={(id) => navigate(id, null)}
                 {...viewProps}
               />
             )

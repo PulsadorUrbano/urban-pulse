@@ -131,3 +131,7 @@ La aplicación móvil existente no consume automáticamente este endpoint; su mi
 - [Unitarias del servicio](../../../../test/incidents/services/mapa-incidencias.service.spec.ts).
 
 Revisión 2027-01-01: cada cluster incluye `priority`, máxima prioridad (high > medium > low) de los miembros filtrados y autorizados, con independencia de su estado. Los consumidores antiguos pueden ignorar el campo adicional.
+
+## Agrupación (#340)
+
+El mapa no muestra ni cuenta las incidencias hijas: cada grupo es un punto, el de su principal. [Especificación](../../../../../docs/spec/features/27-01-01-unificacion-reportes/spec.md).

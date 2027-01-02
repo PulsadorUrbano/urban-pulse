@@ -16,3 +16,7 @@ Errores: 400 UUID inválido; 401 JWT inválido; 403 rol o perfil no permitido; 4
 - [Servicio](../../../../src/incidents/incidents.service.ts).
 
 > Excepción local: con `DEV_MODE=true` y `NODE_ENV=development` se omiten JWT, rol y propiedad, usando las identidades de desarrollo. Las validaciones y las escrituras reales se mantienen. Véase [especificación de DEV_MODE](../../features/26-11-29-swagger-dev-mode/spec.md).
+
+## Agrupación (#340)
+
+El personal municipal que accede por su ámbito recibe además `principalId` (UUID o null), `childrenCount` y `version`, que se envía al unir o separar y cambia con cada evento, unión o separación de la incidencia. La ciudadanía no recibe estos campos. [Especificación](../../../../../docs/spec/features/27-01-01-unificacion-reportes/spec.md).

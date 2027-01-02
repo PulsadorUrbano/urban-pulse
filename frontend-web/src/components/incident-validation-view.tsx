@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  Layers,
   LogOut,
   MapPin,
   RefreshCw,
@@ -29,13 +30,16 @@ import {
 import { useIncidentValidation } from '../hooks/use-incident-validation';
 import { canEditAssignment } from '../types/assignment';
 import { canAssignIncident, isAdministrativeRole, type SessionUser } from '../types/user';
+import { formatDateTime } from '../utils/format-date';
+import { getIncidentStatusActions } from '../utils/incident-status-actions';
 import { AppHeader } from './app-header';
 import { IncidentAssignmentView } from './incident-assignment-view';
-import { getIncidentStatusActions } from '../utils/incident-status-actions';
-import { IncidentStatusAction } from './incident-status-action';
 import { IncidentGallery } from './incident-gallery';
+import { IncidentGroupNotice, IncidentGroupSection } from './incident-group-section';
+import { IncidentStatusAction } from './incident-status-action';
 import { LogoutModal } from './logout-modal';
 import { ResolutionForm } from './resolution-form';
+import { UrbanContextList } from './urban-context-list';
 
 interface IncidentValidationViewProps {
   incidentId: string | null;
@@ -45,13 +49,7 @@ interface IncidentValidationViewProps {
   onToggleTheme: () => void;
   onLogout: () => void;
   onBack?: () => void;
-}
-
-function formatDate(isoDate: string): string {
-  const date = new Date(isoDate);
-  return Number.isNaN(date.getTime())
-    ? isoDate
-    : date.toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
+  onOpenIncident?: (id: string) => void;
 }
 
 function ValidationShell({
@@ -114,13 +112,14 @@ function ValidationShell({
 }
 
 export function IncidentValidationView({
-  incidentId, user, token, isDarkMode, onToggleTheme, onLogout, onBack,
+  incidentId, user, token, isDarkMode, onToggleTheme, onLogout, onBack, onOpenIncident,
 }: IncidentValidationViewProps) {
   const validation = useIncidentValidation(incidentId, user.source === 'backend' ? token : null);
   const { incident, loading, loadError, outcome, reset } = validation;
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [assignmentSaving, setAssignmentSaving] = useState(false);
   const [statusSaved, setStatusSaved] = useState(false);
+  const [splitTitle, setSplitTitle] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [copiedCivicId, setCopiedCivicId] = useState(false);
   const assignmentToken = user.source === 'backend' && canAssignIncident(user.role) ? token : null;
@@ -216,8 +215,11 @@ export function IncidentValidationView({
   const priorityClass = hasAssignedPriority
     ? `${BADGE_BASE_CLASS} justify-self-start ${PRIORITY_BADGE_CLASSES[incident.priority]}`
     : `${NEUTRAL_BADGE_CLASS} justify-self-start`;
-  const statusActions = token ? getIncidentStatusActions(user, incident) : [];
-  const hasAdminPanel = Boolean(administrativeToken || (assignmentToken && canEditAssignment(incident.status)) || statusActions.length);
+  // Una incidencia hija sigue a su principal: el backend rechaza cualquier cambio directo.
+  const isChild = Boolean(incident.principalId);
+  const childrenCount = incident.childrenCount ?? 0;
+  const statusActions = token && !isChild ? getIncidentStatusActions(user, incident) : [];
+  const hasAdminPanel = !isChild && Boolean(administrativeToken || (assignmentToken && canEditAssignment(incident.status)) || statusActions.length);
 
   return (
     <ValidationShell
@@ -246,13 +248,19 @@ export function IncidentValidationView({
                   <span>Prioridad {PRIORITY_LABELS[incident.priority].toLowerCase()}</span>
                 </span>
               )}
+              {childrenCount > 0 && (
+                <span className={NEUTRAL_BADGE_CLASS}>
+                  <Layers className="h-3 w-3 text-zinc-500 dark:text-zinc-400" aria-hidden="true" />
+                  <span>Agrupa {childrenCount} {childrenCount === 1 ? 'incidencia más' : 'incidencias más'}</span>
+                </span>
+              )}
               <span className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">
                 <Tag className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
                 <span>{incident.category ?? 'Sin categoría'}</span>
               </span>
               <span className="inline-flex items-center gap-1 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
                 <Calendar className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-                <span>{formatDate(incident.createdAt)}</span>
+                <span>{formatDateTime(incident.createdAt)}</span>
               </span>
             </div>
           </div>
@@ -272,6 +280,14 @@ export function IncidentValidationView({
         </div>
       </section>
 
+      {incident.principalId && (
+        <IncidentGroupNotice principalId={incident.principalId} onOpenIncident={onOpenIncident} />
+      )}
+      {splitTitle && (
+        <p role="status" className={`${ALERT_CLASSES.emerald} mb-3`}>
+          «{splitTitle}» se ha separado y vuelve a gestionarse por su cuenta.
+        </p>
+      )}
       {statusSaved && !statusActions.length && <p role="status" className={`${ALERT_CLASSES.emerald} mb-3`}>Estado actualizado correctamente.</p>}
       {/* Bloque principal simétrico: evidencia y descripción a la izquierda; gestión técnica a la derecha */}
       <div
@@ -326,6 +342,29 @@ export function IncidentValidationView({
         )}
       </div>
 
+      {token && childrenCount > 0 && (
+        <IncidentGroupSection
+          // Los cambios de la principal se aplican también a sus hijas: hay que volver a leerlas.
+          key={[incident.status, incident.priority, incident.departmentId, incident.teamId, incident.technicianId].join()}
+          principalId={incident.id}
+          token={token}
+          canSplit={administrativeToken !== null}
+          disabled={assignmentSaving || validation.submitting}
+          onOpenIncident={onOpenIncident}
+          onSplit={(title) => { setSplitTitle(title); reset(); }}
+          onLogout={onLogout}
+        />
+      )}
+
+      {incident.urbanContext && (
+        <section className={`${PANEL_CLASS} mt-4 px-5 py-4`} aria-labelledby="urban-context-heading">
+          <h2 id="urban-context-heading" className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+            Contexto al registrarla
+          </h2>
+          <UrbanContextList context={incident.urbanContext} />
+        </section>
+      )}
+
       {/* Ficha completa de datos del expediente a todo el ancho, en 3 filas simétricas de 2 columnas */}
       <section className={`${PANEL_CLASS} mt-4 overflow-hidden`}>
         <div className="border-b border-zinc-200/80 bg-zinc-50/70 px-5 py-3 dark:border-zinc-800 dark:bg-zinc-950/50">
@@ -359,7 +398,7 @@ export function IncidentValidationView({
             <div className="grid grid-cols-[140px_minmax(0,1fr)] items-center gap-3 px-5 py-3">
               <dt className="font-medium text-zinc-500 dark:text-zinc-400">Fecha de registro</dt>
               <dd className="font-medium tabular-nums text-zinc-900 dark:text-zinc-100">
-                {formatDate(incident.createdAt)}
+                {formatDateTime(incident.createdAt)}
               </dd>
             </div>
           </div>

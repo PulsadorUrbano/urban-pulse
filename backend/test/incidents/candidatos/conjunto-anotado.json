@@ -1,0 +1,578 @@
+[
+  {
+    "duplicada": true,
+    "nota": "Mismo problema con otras palabras",
+    "metros": 12,
+    "horas": 5,
+    "primera": {
+      "categoria": "alumbrado",
+      "titulo": "Farola apagada",
+      "descripcion": "La farola de la esquina no enciende"
+    },
+    "segunda": {
+      "categoria": "alumbrado",
+      "titulo": "Farola sin luz",
+      "descripcion": "No enciende la farola de la esquina"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "",
+    "metros": 8,
+    "horas": 20,
+    "primera": {
+      "categoria": "pavimentos",
+      "titulo": "Bache en la calzada",
+      "descripcion": "Hay un bache profundo en la calzada"
+    },
+    "segunda": {
+      "categoria": "pavimentos",
+      "titulo": "Bache enorme",
+      "descripcion": "Un bache muy profundo en mitad de la calle"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "",
+    "metros": 15,
+    "horas": 10,
+    "primera": {
+      "categoria": "residuos",
+      "titulo": "Contenedor desbordado",
+      "descripcion": "El contenedor está desbordado desde ayer"
+    },
+    "segunda": {
+      "categoria": "residuos",
+      "titulo": "Contenedor lleno de basura",
+      "descripcion": "Basura fuera del contenedor, está lleno"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "",
+    "metros": 20,
+    "horas": 3,
+    "primera": {
+      "categoria": "agua_saneamiento",
+      "titulo": "Fuga de agua",
+      "descripcion": "Fuga de agua en la acera"
+    },
+    "segunda": {
+      "categoria": "agua_saneamiento",
+      "titulo": "Sale agua de la acera",
+      "descripcion": "Sale mucha agua por la acera, parece una fuga"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "Sin descripción",
+    "metros": 10,
+    "horas": 48,
+    "primera": {
+      "categoria": "mobiliario",
+      "titulo": "Banco roto",
+      "descripcion": null
+    },
+    "segunda": {
+      "categoria": "mobiliario",
+      "titulo": "Banco del parque roto",
+      "descripcion": null
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "Categoría desconocida",
+    "metros": 18,
+    "horas": 8,
+    "primera": {
+      "categoria": "alumbrado",
+      "titulo": "Farola fundida",
+      "descripcion": "Está fundida desde el lunes"
+    },
+    "segunda": {
+      "categoria": null,
+      "titulo": "Farola fundida en la calle",
+      "descripcion": null
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "Ambas sin categoría",
+    "metros": 10,
+    "horas": 30,
+    "primera": {
+      "categoria": null,
+      "titulo": "Socavón en la acera",
+      "descripcion": "Se ha hundido la acera"
+    },
+    "segunda": {
+      "categoria": null,
+      "titulo": "Socavón peligroso en la acera",
+      "descripcion": "La acera se ha hundido y es peligroso"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "",
+    "metros": 25,
+    "horas": 12,
+    "primera": {
+      "categoria": "senalizacion",
+      "titulo": "Semáforo averiado",
+      "descripcion": "El semáforo está en ámbar todo el rato"
+    },
+    "segunda": {
+      "categoria": "senalizacion",
+      "titulo": "Semáforo no funciona",
+      "descripcion": "No funciona el semáforo, siempre en ámbar"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "",
+    "metros": 30,
+    "horas": 24,
+    "primera": {
+      "categoria": "zonas_verdes",
+      "titulo": "Árbol caído",
+      "descripcion": "Un árbol caído bloquea el paso"
+    },
+    "segunda": {
+      "categoria": "zonas_verdes",
+      "titulo": "Árbol caído en la acera",
+      "descripcion": "Ha caído un árbol y bloquea la acera"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "Categorías distintas",
+    "metros": 14,
+    "horas": 6,
+    "primera": {
+      "categoria": "limpieza",
+      "titulo": "Basura en la calle",
+      "descripcion": "Hay bolsas de basura en la acera"
+    },
+    "segunda": {
+      "categoria": "residuos",
+      "titulo": "Basura acumulada en la calle",
+      "descripcion": "Bolsas de basura acumuladas en la acera"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "Categorías distintas",
+    "metros": 10,
+    "horas": 15,
+    "primera": {
+      "categoria": "accesibilidad",
+      "titulo": "Rampa rota",
+      "descripcion": "La rampa para sillas está rota"
+    },
+    "segunda": {
+      "categoria": "pavimentos",
+      "titulo": "Rampa de la acera rota",
+      "descripcion": "La rampa de sillas de ruedas está rota"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "Texto corto y más lejos",
+    "metros": 60,
+    "horas": 100,
+    "primera": {
+      "categoria": "pavimentos",
+      "titulo": "Bache",
+      "descripcion": null
+    },
+    "segunda": {
+      "categoria": "pavimentos",
+      "titulo": "Bache grande",
+      "descripcion": "Hay un bache en el cruce"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "Sinónimos",
+    "metros": 35,
+    "horas": 40,
+    "primera": {
+      "categoria": "limpieza",
+      "titulo": "Pintadas en la fachada",
+      "descripcion": "Han pintado la fachada del colegio"
+    },
+    "segunda": {
+      "categoria": "limpieza",
+      "titulo": "Grafitis en el muro",
+      "descripcion": "El muro del colegio está lleno de grafitis"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "",
+    "metros": 22,
+    "horas": 2,
+    "primera": {
+      "categoria": "agua_saneamiento",
+      "titulo": "Alcantarilla atascada",
+      "descripcion": "No traga agua y huele mal"
+    },
+    "segunda": {
+      "categoria": "agua_saneamiento",
+      "titulo": "Alcantarilla atascada",
+      "descripcion": "Huele mal y se desborda"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "",
+    "metros": 18,
+    "horas": 70,
+    "primera": {
+      "categoria": "mobiliario",
+      "titulo": "Papelera arrancada",
+      "descripcion": "Han arrancado la papelera"
+    },
+    "segunda": {
+      "categoria": "mobiliario",
+      "titulo": "Papelera arrancada del suelo",
+      "descripcion": "La papelera está tirada en el suelo"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "",
+    "metros": 12,
+    "horas": 90,
+    "primera": {
+      "categoria": "senalizacion",
+      "titulo": "Señal de stop caída",
+      "descripcion": "La señal de stop está en el suelo"
+    },
+    "segunda": {
+      "categoria": "senalizacion",
+      "titulo": "Señal caída",
+      "descripcion": "Hay una señal en el suelo"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "Mismo apagón visto desde dos puntos",
+    "metros": 40,
+    "horas": 60,
+    "primera": {
+      "categoria": "alumbrado",
+      "titulo": "Varias farolas apagadas",
+      "descripcion": "Toda la calle está a oscuras"
+    },
+    "segunda": {
+      "categoria": "alumbrado",
+      "titulo": "Calle a oscuras",
+      "descripcion": "No funciona ninguna farola, calle a oscuras"
+    }
+  },
+  {
+    "duplicada": true,
+    "nota": "",
+    "metros": 45,
+    "horas": 130,
+    "primera": {
+      "categoria": "zonas_verdes",
+      "titulo": "Césped seco",
+      "descripcion": "El riego no funciona y el césped está seco"
+    },
+    "segunda": {
+      "categoria": "zonas_verdes",
+      "titulo": "Jardín seco sin riego",
+      "descripcion": "El jardín está seco, no riegan"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "Cercanas y distintas",
+    "metros": 8,
+    "horas": 5,
+    "primera": {
+      "categoria": "alumbrado",
+      "titulo": "Farola apagada",
+      "descripcion": "La farola no enciende"
+    },
+    "segunda": {
+      "categoria": "pavimentos",
+      "titulo": "Bache en la calzada",
+      "descripcion": "Hay un bache profundo"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "",
+    "metros": 12,
+    "horas": 10,
+    "primera": {
+      "categoria": "residuos",
+      "titulo": "Contenedor quemado",
+      "descripcion": "Han quemado el contenedor"
+    },
+    "segunda": {
+      "categoria": "alumbrado",
+      "titulo": "Farola rota",
+      "descripcion": "La farola está rota"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "Misma categoría, otro problema",
+    "metros": 15,
+    "horas": 12,
+    "primera": {
+      "categoria": "mobiliario",
+      "titulo": "Banco roto",
+      "descripcion": "El banco tiene la madera rota"
+    },
+    "segunda": {
+      "categoria": "mobiliario",
+      "titulo": "Fuente sin agua",
+      "descripcion": "La fuente no echa agua"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "",
+    "metros": 70,
+    "horas": 100,
+    "primera": {
+      "categoria": "pavimentos",
+      "titulo": "Loseta suelta",
+      "descripcion": "Una loseta se mueve al pisar"
+    },
+    "segunda": {
+      "categoria": "pavimentos",
+      "titulo": "Bordillo roto",
+      "descripcion": "El bordillo está partido"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "",
+    "metros": 20,
+    "horas": 4,
+    "primera": {
+      "categoria": "agua_saneamiento",
+      "titulo": "Fuga de agua",
+      "descripcion": "Sale agua de una tubería"
+    },
+    "segunda": {
+      "categoria": "limpieza",
+      "titulo": "Basura en la acera",
+      "descripcion": "Bolsas de basura en la acera"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "",
+    "metros": 30,
+    "horas": 50,
+    "primera": {
+      "categoria": "senalizacion",
+      "titulo": "Semáforo averiado",
+      "descripcion": "No cambia a verde"
+    },
+    "segunda": {
+      "categoria": "senalizacion",
+      "titulo": "Paso de peatones borrado",
+      "descripcion": "La pintura no se ve"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "",
+    "metros": 55,
+    "horas": 80,
+    "primera": {
+      "categoria": "zonas_verdes",
+      "titulo": "Árbol caído",
+      "descripcion": "Un árbol bloquea el paso"
+    },
+    "segunda": {
+      "categoria": "zonas_verdes",
+      "titulo": "Columpio roto en el parque",
+      "descripcion": "El columpio tiene una cadena rota"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "Dos farolas distintas",
+    "metros": 85,
+    "horas": 120,
+    "primera": {
+      "categoria": "alumbrado",
+      "titulo": "Farola apagada",
+      "descripcion": "La farola del portal 3 no enciende"
+    },
+    "segunda": {
+      "categoria": "alumbrado",
+      "titulo": "Farola parpadea",
+      "descripcion": "La luz del portal 40 parpadea"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "Dos baches distintos",
+    "metros": 90,
+    "horas": 140,
+    "primera": {
+      "categoria": "pavimentos",
+      "titulo": "Bache en la calzada",
+      "descripcion": "Bache junto al cruce"
+    },
+    "segunda": {
+      "categoria": "pavimentos",
+      "titulo": "Bache en el carril bici",
+      "descripcion": "Bache en el carril bici de la otra acera"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "Categoría genérica",
+    "metros": 25,
+    "horas": 30,
+    "primera": {
+      "categoria": "otros",
+      "titulo": "Ruido por las noches",
+      "descripcion": "Mucho ruido de madrugada"
+    },
+    "segunda": {
+      "categoria": "otros",
+      "titulo": "Perros sueltos",
+      "descripcion": "Hay perros sin correa"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "",
+    "metros": 40,
+    "horas": 90,
+    "primera": {
+      "categoria": "limpieza",
+      "titulo": "Pintadas en la fachada",
+      "descripcion": "Han pintado la pared"
+    },
+    "segunda": {
+      "categoria": "limpieza",
+      "titulo": "Excrementos de perro",
+      "descripcion": "Hay excrementos en la acera"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "Ambas sin categoría",
+    "metros": 20,
+    "horas": 20,
+    "primera": {
+      "categoria": null,
+      "titulo": "Coche abandonado",
+      "descripcion": "Lleva meses sin moverse"
+    },
+    "segunda": {
+      "categoria": null,
+      "titulo": "Cable colgando",
+      "descripcion": "Cuelga un cable de la fachada"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "",
+    "metros": 35,
+    "horas": 40,
+    "primera": {
+      "categoria": null,
+      "titulo": "Ratas en la plaza",
+      "descripcion": "Se ven ratas por la noche"
+    },
+    "segunda": {
+      "categoria": "mobiliario",
+      "titulo": "Banco roto",
+      "descripcion": "Falta una tabla"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "",
+    "metros": 65,
+    "horas": 110,
+    "primera": {
+      "categoria": "residuos",
+      "titulo": "Contenedor desbordado",
+      "descripcion": "El contenedor está lleno"
+    },
+    "segunda": {
+      "categoria": "residuos",
+      "titulo": "Muebles abandonados",
+      "descripcion": "Han dejado un sofá en la acera"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "",
+    "metros": 50,
+    "horas": 60,
+    "primera": {
+      "categoria": "accesibilidad",
+      "titulo": "Ascensor público averiado",
+      "descripcion": "No funciona el ascensor"
+    },
+    "segunda": {
+      "categoria": "accesibilidad",
+      "titulo": "Rampa muy inclinada",
+      "descripcion": "La rampa no cumple la pendiente"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "",
+    "metros": 75,
+    "horas": 150,
+    "primera": {
+      "categoria": "agua_saneamiento",
+      "titulo": "Alcantarilla sin tapa",
+      "descripcion": "Falta la tapa"
+    },
+    "segunda": {
+      "categoria": "agua_saneamiento",
+      "titulo": "Fuente pública con fuga",
+      "descripcion": "Gotea la fuente"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "Dos papeleras distintas",
+    "metros": 80,
+    "horas": 20,
+    "primera": {
+      "categoria": "mobiliario",
+      "titulo": "Papelera rota",
+      "descripcion": "La papelera está partida"
+    },
+    "segunda": {
+      "categoria": "mobiliario",
+      "titulo": "Papelera llena",
+      "descripcion": "No han vaciado la papelera"
+    }
+  },
+  {
+    "duplicada": false,
+    "nota": "",
+    "metros": 18,
+    "horas": 15,
+    "primera": {
+      "categoria": "zonas_verdes",
+      "titulo": "Arbusto invade la acera",
+      "descripcion": "No se puede pasar"
+    },
+    "segunda": {
+      "categoria": "limpieza",
+      "titulo": "Cristales en el suelo",
+      "descripcion": "Hay cristales rotos"
+    }
+  }
+]

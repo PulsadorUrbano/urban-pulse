@@ -108,3 +108,28 @@ it('no ofrece una acción técnica sin equipo activo conocido en el expediente',
   useIncidentValidation.mockReturnValue({ incident: { ...incident, status: 'assigned', technicianId: user.id }, loading: false });
   expect(renderDetail({ ...user, role: 'technician' })).not.toContain('Poner en curso');
 });
+
+it('una hija remite a su principal y no ofrece ninguna gestión', () => {
+  useIncidentValidation.mockReturnValue({
+    incident: { ...incident, status: 'validated', principalId: 'principal', childrenCount: 0, version: 2 }, loading: false,
+  });
+  const detail = renderDetail();
+  expect(detail).toContain('se gestiona desde su principal');
+  expect(detail).not.toContain('Validar incidencia');
+  expect(detail).not.toContain('assignment-heading');
+});
+
+it('una principal muestra su contexto y su grupo sin perder la gestión', () => {
+  useIncidentValidation.mockReturnValue({
+    incident: {
+      ...incident, status: 'reported', principalId: null, childrenCount: 2, version: 2,
+      urbanContext: { weather: 'Lluvia', traffic: null, mobility: null, environment: null, demography: null },
+    },
+    loading: false,
+  });
+  const detail = renderDetail();
+  expect(detail).toContain('Agrupa 2 incidencias más');
+  expect(detail).toContain('id="group-heading"');
+  expect(detail).toContain('Meteorología (AEMET)');
+  expect(detail).toContain('Validar incidencia');
+});

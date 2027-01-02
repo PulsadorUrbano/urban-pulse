@@ -57,6 +57,10 @@ export interface Incident {
   createdAt: string;
   urbanContext?: ResumenContextoUrbano | null;
   externalContext?: ContextoExternoIncidencia | null;
+  /** Solo en el detalle municipal: la ciudadanía no debe saber que existe un grupo. */
+  principalId?: string | null;
+  childrenCount?: number;
+  version?: number;
 }
 
 export type CambioAsignacionIncidencia = Partial<

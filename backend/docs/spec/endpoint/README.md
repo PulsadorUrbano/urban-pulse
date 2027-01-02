@@ -45,6 +45,11 @@ Al añadir, modificar o retirar un endpoint, actualizar su carpeta en el mismo c
 
 - [Listado operativo por ámbito](get-incidents-worklist/README.md): GET /incidents/worklist, paginado y ordenado por trabajo pendiente y prioridad.
 
+- [Sugerir incidencias duplicadas](get-incidents-duplicate-candidates/README.md): GET /incidents/duplicate-candidates, solo administración.
+- [Unir una incidencia a una principal](post-incidents-id-merge/README.md): POST /incidents/:id/merge, solo administración.
+- [Separar una hija](post-incidents-id-children-childid-split/README.md): POST /incidents/:id/children/:childId/split, solo administración.
+- [Consultar las hijas de una principal](get-incidents-id-children/README.md): GET /incidents/:id/children, personal municipal según su ámbito.
+
 - [Consultar el mapa municipal](get-incidents-map/README.md): GET /incidents/map, ventana y filtros con JWT, agrupación en servidor y visibilidad por ámbito municipal. Implementación en rama, pendiente de integración y despliegue.
 
 - [Consultar opciones de asignación](get-incidents-assignment-options/README.md): GET /incidents/assignment-options, operadores autenticados.
