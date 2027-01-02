@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { IncidentAccessError } from '../../services/incident.service';
 import { useIncidentList } from '../../hooks/use-incident-list';
 import type { IncidentPageFilters, IncidentSummary } from '../../types/incident';
 import { createHookHarness, deferred, flushPromises } from './hook-harness';
@@ -10,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('react', () => ({
   useState: mocks.useState, useMemo: mocks.useMemo, useEffect: mocks.useEffect,
 }));
-vi.mock('../../services/incident.service', () => ({ fetchIncidentPage: mocks.fetchIncidentPage }));
+vi.mock('../../services/incident.service', async (original) => ({ ...await original<typeof import('../../services/incident.service')>(), fetchIncidentPage: mocks.fetchIncidentPage }));
 
 type Page = { items: IncidentSummary[]; nextCursor: string | null };
 const incident = (id: string): IncidentSummary => ({
@@ -43,7 +44,7 @@ describe('consulta paginada por prioridad y categoría', () => {
     result = harness.render(() => useIncidentList('token', filters));
     expect(result.loading).toBe(true);
     expect(result.items.map(({ id }) => id)).toEqual(['a']);
-    expect(mocks.fetchIncidentPage).toHaveBeenLastCalledWith('token', 'segunda', filters);
+    expect(mocks.fetchIncidentPage).toHaveBeenLastCalledWith('token', 'segunda', filters, expect.any(AbortSignal));
     await flushPromises();
     result = harness.render(() => useIncidentList('token', filters));
     expect(result.items.map(({ id }) => id)).toEqual(['a', 'b']);
@@ -65,7 +66,7 @@ describe('consulta paginada por prioridad y categoría', () => {
     expect(result.loading).toBe(true);
     expect(mocks.fetchIncidentPage).toHaveBeenLastCalledWith('token', undefined, {
       priority: 'low', categoryId: undefined,
-    });
+    }, expect.any(AbortSignal));
     pending.resolve({ items: [incident('b')], nextCursor: null });
     await flushPromises();
     result = harness.render(() => useIncidentList('token', { priority: 'low' }));
@@ -87,7 +88,7 @@ describe('consulta paginada por prioridad y categoría', () => {
     mocks.fetchIncidentPage.mockResolvedValueOnce({ items: [incident('b')], nextCursor: null });
     let result = harness.render(() => useIncidentList('token', after));
     expect(result.items).toEqual([]);
-    expect(mocks.fetchIncidentPage).toHaveBeenLastCalledWith('token', undefined, expect.objectContaining(after));
+    expect(mocks.fetchIncidentPage).toHaveBeenLastCalledWith('token', undefined, expect.objectContaining(after), expect.any(AbortSignal));
     await flushPromises();
     result = harness.render(() => useIncidentList('token', after));
     expect(result.items.map(({ id }) => id)).toEqual(['b']);
@@ -144,7 +145,7 @@ describe('consulta paginada por prioridad y categoría', () => {
     harness.render(() => useIncidentList('token', filters));
     expect(mocks.fetchIncidentPage).toHaveBeenLastCalledWith('token', 'segunda', {
       priority: 'medium', categoryId: undefined,
-    });
+    }, expect.any(AbortSignal));
     await flushPromises();
     result = harness.render(() => useIncidentList('token', filters));
     expect(result.items.map(({ id }) => id)).toEqual(['a', 'b']);
@@ -158,7 +159,7 @@ describe('consulta paginada por prioridad y categoría', () => {
     harness.render(() => useIncidentList('token'));
     expect(mocks.fetchIncidentPage).toHaveBeenLastCalledWith('token', undefined, {
       priority: undefined, categoryId: undefined,
-    });
+    }, expect.any(AbortSignal));
   });
 
   it('reiniciar vuelve a la primera página incluso con los mismos filtros de servidor', async () => {
@@ -179,7 +180,7 @@ describe('consulta paginada por prioridad y categoría', () => {
     expect(result.loading).toBe(true);
     expect(mocks.fetchIncidentPage).toHaveBeenLastCalledWith('token', undefined, {
       priority: undefined, categoryId: undefined,
-    });
+    }, expect.any(AbortSignal));
     await flushPromises();
     result = harness.render(() => useIncidentList('token'));
     expect(result.items.map(({ id }) => id)).toEqual(['c']);
@@ -231,4 +232,14 @@ describe('consulta paginada por prioridad y categoría', () => {
     const result = harness.render(() => useIncidentList('token'));
     expect(result.items).toEqual([]);
   });
+});
+
+it('borra los datos ya cargados si la pagina siguiente pierde el acceso', async () => {
+  mocks.fetchIncidentPage.mockResolvedValueOnce({ items: [incident('a')], nextCursor: 'segunda' });
+  harness.render(() => useIncidentList('token')); await flushPromises();
+  const result = harness.render(() => useIncidentList('token'));
+  mocks.fetchIncidentPage.mockRejectedValueOnce(new IncidentAccessError(403, 'Acceso denegado'));
+  result.loadMore(); harness.render(() => useIncidentList('token')); await flushPromises();
+  const denied = harness.render(() => useIncidentList('token'));
+  expect(denied.items).toEqual([]); expect(denied.hasMore).toBe(false); expect(denied.accessStatus).toBe(403);
 });

@@ -65,11 +65,11 @@ it('distingue una categoría nula de un nombre todavía no disponible', () => {
 
 it('consolida agrupaciones demasiado cercanas en pantalla conservando el total y el bbox combinado', () => {
   const nearA: IncidentMapCluster = {
-    type: 'cluster', id: 'a', latitude: 36.72, longitude: -4.42, count: 100,
+    type: 'cluster', id: 'a', priority: 'low', latitude: 36.72, longitude: -4.42, count: 100,
     bbox: [-4.43, 36.71, -4.41, 36.73],
   };
   const nearB: IncidentMapCluster = {
-    type: 'cluster', id: 'b', latitude: 36.721, longitude: -4.419, count: 50,
+    type: 'cluster', id: 'b', priority: 'high', latitude: 36.721, longitude: -4.419, count: 50,
     bbox: [-4.425, 36.715, -4.405, 36.735],
   };
   const farC: IncidentMapCluster = {
@@ -84,6 +84,7 @@ it('consolida agrupaciones demasiado cercanas en pantalla conservando el total y
   expect(merged).toMatchObject({
     type: 'cluster',
     count: 150,
+    priority: 'high',
     bbox: [-4.43, 36.71, -4.405, 36.735],
   });
 });
@@ -92,7 +93,7 @@ it('agrupa pines solapados a nivel de calle priorizando la severidad dominante y
   const base: Omit<IncidentMapPoint, 'id' | 'priority' | 'latitude' | 'longitude'> = {
     type: 'point', title: 'Incidencia', status: 'reported', categoryId: null, createdAt: '2026-11-30T10:00:00Z',
   };
-  const p1: IncidentMapPoint = { ...base, id: 'p1', priority: 'high', latitude: 36.72, longitude: -4.42 };
+  const p1: IncidentMapPoint = { ...base, id: 'p1', status: 'resolved', priority: 'high', latitude: 36.72, longitude: -4.42 };
   const p2: IncidentMapPoint = { ...base, id: 'p2', priority: 'low', latitude: 36.7201, longitude: -4.4201 };
   const pFar: IncidentMapPoint = { ...base, id: 'p3', priority: 'medium', latitude: 36.75, longitude: -4.45 };
   const project = (lat: number, lng: number) => ({ x: lng * 10000, y: lat * 10000 });

@@ -42,7 +42,7 @@ export function IndicadoresAuditoriaVista({ recurso, granularidad, alCambiar, al
           <line x1="0" y1="105" x2={Math.max(120, datos.series.length * 12)} y2="105" className="stroke-zinc-300 dark:stroke-zinc-700" />
           {datos.series.map((periodo, i) => <rect key={periodo.start} x={i * 12 + 2}
             y={105 - periodo.count / maximo * 100} width="8" height={periodo.count / maximo * 100}
-            className="fill-blue-700 dark:fill-blue-400"><title>{periodo.start}: {periodo.count} operaciones</title></rect>)}
+            className="fill-blue-700 dark:fill-blue-400"><title>{`${periodo.start}: ${periodo.count} operaciones`}</title></rect>)}
         </svg>
       </figure>
       <details className="text-xs" open={datos.series.length <= 7}>

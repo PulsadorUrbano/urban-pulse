@@ -37,6 +37,7 @@ export interface IncidentMapCluster {
   latitude: number;
   longitude: number;
   count: number;
+  priority?: IncidentPriority;
   bbox: IncidentMapBounds;
 }
 

@@ -34,6 +34,7 @@ export interface AgrupacionMapaIncidencias {
   latitude: number;
   longitude: number;
   count: number;
+  priority: IncidentPriority;
   bbox: LimitesMapa;
 }
 

@@ -53,13 +53,15 @@ export function ResolutionForm({ incident, validation }: ResolutionFormProps) {
     handleSubmit,
     submitting,
     submitError,
+    requiresReload,
+    reset,
   } = validation;
 
   // El formulario solo se ofrece mientras la incidencia está pendiente, o para reintentar
   // la prioridad si la validación quedó a medias en esta misma sesión.
   const canResolve =
     incident.status === 'reported' ||
-    (incident.status === 'validated' && decision === 'validate' && submitError !== null);
+    incident.status === 'validated';
 
   const trimmedLength = justification.trim().length;
   const meetsMinLength = trimmedLength >= MIN_JUSTIFICATION_LENGTH;
@@ -67,7 +69,7 @@ export function ResolutionForm({ incident, validation }: ResolutionFormProps) {
   return (
     <div className={`${PANEL_CLASS} flex flex-1 flex-col p-4 sm:p-5`}>
       <h2 className="mb-3 text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-        Resolución técnica
+        {incident.status === 'validated' ? 'Prioridad de incidencia' : 'Validación administrativa'}
       </h2>
 
       {!canResolve ? (
@@ -81,6 +83,7 @@ export function ResolutionForm({ incident, validation }: ResolutionFormProps) {
               type="button"
               aria-pressed={decision === 'validate'}
               onClick={() => handleDecisionSelect('validate')}
+              disabled={submitting || requiresReload}
               className={`up-pressable inline-flex h-9 items-center justify-center gap-1.5 rounded border px-3 text-xs font-semibold ${
                 decision === 'validate'
                   ? 'border-emerald-700/70 bg-white text-zinc-900 shadow-sm dark:border-emerald-500/70 dark:bg-zinc-900 dark:text-zinc-100'
@@ -91,13 +94,13 @@ export function ResolutionForm({ incident, validation }: ResolutionFormProps) {
                 className={`h-4 w-4 ${decision === 'validate' ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-500 dark:text-zinc-400'}`}
                 aria-hidden="true"
               />
-              <span>Proceder</span>
+              <span>{incident.status === 'validated' ? 'Cambiar prioridad' : 'Proceder'}</span>
             </button>
 
             <button
               type="button"
               aria-pressed={decision === 'reject'}
-              disabled={incident.status !== 'reported'}
+              disabled={incident.status !== 'reported' || submitting || requiresReload}
               onClick={() => handleDecisionSelect('reject')}
               className={`up-pressable inline-flex h-9 items-center justify-center gap-1.5 rounded border px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
                 decision === 'reject'
@@ -115,7 +118,7 @@ export function ResolutionForm({ incident, validation }: ResolutionFormProps) {
 
           {!decision && (
             <p className="mt-3 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-              Selecciona si procede tramitar la incidencia o descartarla para desplegar el formulario de resolución.
+              {incident.status === 'validated' ? 'Consulta la prioridad guardada y corrígela si procede, sin repetir la validación.' : 'Selecciona si procede tramitar la incidencia o descartarla.'}
             </p>
           )}
 
@@ -222,20 +225,20 @@ export function ResolutionForm({ incident, validation }: ResolutionFormProps) {
                 {submitError && (
                   <div role="alert" className={`${ALERT_CLASSES.red} mt-3`}>
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-400" aria-hidden="true" />
-                    <p className="font-medium">{submitError}</p>
+                    <div><p className="font-medium">{submitError}</p>{requiresReload && <button type="button" className="mt-2 underline" onClick={reset}>Recargar incidencia</button>}</div>
                   </div>
                 )}
 
                 <button
                   type="button"
                   onClick={() => void handleSubmit()}
-                  disabled={submitting || !decision}
+                  disabled={submitting || requiresReload || !decision || !meetsMinLength}
                   className={`${BTN_PRIMARY_CLASS} mt-3 h-9 w-full px-4 text-xs`}
                 >
                   {submitting
                     ? 'Procesando…'
                     : decision === 'validate'
-                      ? 'Confirmar validación'
+                      ? (incident.status === 'validated' ? 'Guardar prioridad' : 'Confirmar validación')
                       : 'Confirmar descarte'}
                 </button>
               </div>

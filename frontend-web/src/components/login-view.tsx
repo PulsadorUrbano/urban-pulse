@@ -66,7 +66,7 @@ export function LoginView({
       <AppHeader
         isDarkMode={isDarkMode}
         onToggleTheme={onToggleTheme}
-        extraActions={
+        extraActions={import.meta.env.DEV ? (
           <button
             type="button"
             onClick={() => setShowTechModal(true)}
@@ -76,7 +76,7 @@ export function LoginView({
             <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" aria-hidden="true" />
             <span className="hidden sm:inline">Inspección técnica</span>
           </button>
-        }
+        ) : undefined}
       />
 
       <main className="my-auto flex flex-1 items-center justify-center p-4 sm:p-6">
@@ -201,7 +201,7 @@ export function LoginView({
               />
             )}
 
-            <DemoAccounts onSelect={handleSelectDemoUser} />
+            {import.meta.env.DEV && <DemoAccounts onSelect={handleSelectDemoUser} />}
           </div>
         </div>
       </main>
@@ -210,7 +210,7 @@ export function LoginView({
         <span>© 2026 Ayuntamiento de Málaga · Pulsador Urbano</span>
       </footer>
 
-      {showTechModal && <TechnicalConsole auth={auth} onClose={() => setShowTechModal(false)} />}
+      {import.meta.env.DEV && showTechModal && <TechnicalConsole auth={auth} onClose={() => setShowTechModal(false)} />}
     </div>
   );
 }

@@ -65,22 +65,26 @@ it.each(['admin', 'administrative'] as const)('carga el listado con el token par
   expect(mapPanel).toHaveBeenCalled();
 });
 
-it.each(['department', 'team', 'technician', 'analyst'] as const)(
-  'restringe el listado global para el rol %s aunque tenga token',
+it.each(['department', 'team', 'technician'] as const)(
+  'carga el listado operativo sin depender del zoom para %s',
   (role) => {
     const list = renderList(role);
-
-    expect(useIncidentList).toHaveBeenCalledExactlyOnceWith(null, {
+    expect(useIncidentList).toHaveBeenCalledExactlyOnceWith('token-prueba', {
       priority: undefined, categoryId: undefined,
-    });
-    expect(useIncidentCategories).toHaveBeenCalledExactlyOnceWith(false);
-    expect(list).toContain('El listado de incidencias está disponible para administración');
-    expect(list).not.toContain('Farola apagada');
-    expect(list).not.toContain('Cargar más');
-    expect(useMapIncidents).toHaveBeenCalledWith(expect.objectContaining({ role }), null, null, {});
-    expect(mapPanel).not.toHaveBeenCalled();
+    }, true);
+    expect(list).toContain('Listado de trabajo');
+    expect(list).toContain('Farola apagada');
+    expect(useMapIncidents).toHaveBeenCalledWith(expect.objectContaining({ role }), 'token-prueba', null, {});
+    expect(mapPanel.mock.calls.at(-1)?.[0].onOpenIncident).toEqual(expect.any(Function));
   },
 );
+
+it('conserva el mapa sin listado operativo para el analista', () => {
+  const list = renderList('analyst');
+  expect(useIncidentList).toHaveBeenCalledExactlyOnceWith(null, { priority: undefined, categoryId: undefined });
+  expect(list).not.toContain('Farola apagada');
+  expect(mapPanel.mock.calls.at(-1)?.[0].onOpenIncident).toBeUndefined();
+});
 
 it('muestra los selectores de prioridad y categoría con las opciones del catálogo', () => {
   const list = renderList('admin');

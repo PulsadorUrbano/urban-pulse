@@ -1,5 +1,5 @@
 import { MAP_POINTS_ZOOM, MAX_MAP_ZOOM } from '../constants/map';
-import type { IncidentCategory, IncidentPriority, IncidentStatus } from '../types/incident';
+import type { IncidentCategory, IncidentPriority } from '../types/incident';
 import type {
   IncidentMapBounds, IncidentMapCluster, IncidentMapPoint, IncidentMapViewport,
 } from '../types/incident-map';
@@ -93,6 +93,7 @@ export function consolidateMapClusters(
     lngSum: number;
     bbox: IncidentMapBounds;
     screen: ScreenPoint;
+    priority?: IncidentPriority;
   }[] = [];
   const minDistSq = minDistancePx * minDistancePx;
 
@@ -109,6 +110,7 @@ export function consolidateMapClusters(
       target.latSum += cluster.latitude * cluster.count;
       target.lngSum += cluster.longitude * cluster.count;
       target.count = nextCount;
+      if (cluster.priority && (!target.priority || priorityValue(cluster.priority) > priorityValue(target.priority))) target.priority = cluster.priority;
       target.bbox = [
         Math.min(target.bbox[0], cluster.bbox[0]),
         Math.min(target.bbox[1], cluster.bbox[1]),
@@ -120,6 +122,7 @@ export function consolidateMapClusters(
       groups.push({
         id: cluster.id,
         count: cluster.count,
+        priority: cluster.priority,
         latSum: cluster.latitude * cluster.count,
         lngSum: cluster.longitude * cluster.count,
         bbox: [...cluster.bbox],
@@ -135,23 +138,19 @@ export function consolidateMapClusters(
     latitude: group.latSum / group.count,
     longitude: group.lngSum / group.count,
     bbox: group.bbox,
+    ...(group.priority ? { priority: group.priority } : {}),
   }));
 
   return [...points, ...mergedClusters];
 }
 
-function priorityRank(status: IncidentStatus, priority: IncidentPriority): number {
-  if (status === 'resolved') return 1;
-  if (status === 'closed' || status === 'rejected') return 0;
-  if (priority === 'high') return 4;
-  if (priority === 'medium') return 3;
-  return 2;
+function priorityValue(priority: IncidentPriority): number {
+  return priority === 'high' ? 3 : priority === 'medium' ? 2 : 1;
 }
 
-function resolveGroupTone(urgentCount: number, mediumCount: number, resolvedCount: number, total: number): PointGroupTone {
+function resolveGroupTone(urgentCount: number, mediumCount: number): PointGroupTone {
   if (urgentCount > 0) return 'high';
   if (mediumCount > 0) return 'medium';
-  if (resolvedCount === total) return 'resolved';
   return 'low';
 }
 
@@ -206,7 +205,7 @@ export function clusterDensePoints(
 
   // Ordenamos por prioridad para que los centroides y representantes privilegien incidencias urgentes.
   const sorted = [...points].sort(
-    (a, b) => priorityRank(b.status, b.priority) - priorityRank(a.status, a.priority),
+    (a, b) => priorityValue(b.priority) - priorityValue(a.priority),
   );
   const groups: {
     points: IncidentMapPoint[];
@@ -257,10 +256,8 @@ export function clusterDensePoints(
 
     for (const pt of group.points) {
       if (pt.status === 'resolved') resolvedCount += 1;
-      else if (pt.status !== 'closed' && pt.status !== 'rejected') {
-        if (pt.priority === 'high') urgentCount += 1;
-        else if (pt.priority === 'medium') mediumCount += 1;
-      }
+      if (pt.priority === 'high') urgentCount += 1;
+      else if (pt.priority === 'medium') mediumCount += 1;
     }
 
     return {
@@ -273,7 +270,7 @@ export function clusterDensePoints(
       urgentCount,
       mediumCount,
       resolvedCount,
-      dominantTone: resolveGroupTone(urgentCount, mediumCount, resolvedCount, total),
+      dominantTone: resolveGroupTone(urgentCount, mediumCount),
     };
   });
 

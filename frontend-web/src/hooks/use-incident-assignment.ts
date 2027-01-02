@@ -16,7 +16,7 @@ import {
 } from '../types/assignment';
 import type { IncidentDetail } from '../types/incident';
 
-export type AssignmentMode = { token: string } | { demoOptions: AssignmentOptions };
+export type AssignmentMode = { token: string; departmentLocked?: boolean } | { demoOptions: AssignmentOptions };
 
 function selectionOf(incident: IncidentDetail): AssignmentSelection {
   return {
@@ -73,6 +73,7 @@ export function useIncidentAssignment(
   onSavingChange?: (saving: boolean) => void,
 ) {
   const token = 'token' in mode ? mode.token : null;
+  const departmentLocked = 'token' in mode && mode.departmentLocked === true;
   const demoOptions = 'demoOptions' in mode ? mode.demoOptions : null;
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [catalog, setCatalog] = useState<{
@@ -87,6 +88,8 @@ export function useIncidentAssignment(
   const [saveError, setSaveError] = useState<Error | null>(null);
   const [saved, setSaved] = useState(false);
   const savingRef = useRef(false);
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
 
   useEffect(() => {
     if (!token) return;
@@ -103,16 +106,18 @@ export function useIncidentAssignment(
   }, [token, catalogAttempt]);
 
   const currentCatalog = catalog?.token === token && catalog.attempt === catalogAttempt ? catalog : null;
-  const options = demoOptions ?? currentCatalog?.options ?? null;
+  const rawOptions = demoOptions ?? currentCatalog?.options ?? null;
+  const options = departmentLocked && rawOptions ? scopeAssignmentOptions(rawOptions, incident.departmentId) : rawOptions;
   const catalogError = currentCatalog?.error ?? null;
   const error = saveError ?? catalogError;
   const conflict = saveError instanceof AssignmentConflictError;
+  const requiresReload = saveError !== null;
   const accessStatus = error instanceof AssignmentAccessError ? error.status : null;
   const teams = options?.teams.filter((team) => team.departmentId === selection.departmentId) ?? [];
   const technicians = options?.technicians.filter((technician) => technician.teamId === selection.teamId) ?? [];
   const patch = buildAssignmentPatch(incident, selection, comments);
   const canSave = Boolean(
-    !disabled && !saving && !conflict && accessStatus === null && canEditAssignment(incident.status)
+    !disabled && !saving && !saveError && !conflict && accessStatus === null && canEditAssignment(incident.status)
     && options && isValidSelection(selection, options) && hasAssignmentFields(patch),
   );
 
@@ -127,16 +132,16 @@ export function useIncidentAssignment(
       const updated = token
         ? await saveBackendAssignment(incident.id, patch, token)
         : await saveDemoAssignment(patch);
+      if (!active.current) return;
       setSelection(selectionOf(updated));
       setComments('');
       onSaved(updated);
       setSaved(true);
     } catch (error) {
-      setSaveError(normalizeError(error));
+      if (active.current) setSaveError(normalizeError(error));
     } finally {
       savingRef.current = false;
-      setSaving(false);
-      onSavingChange?.(false);
+      if (active.current) { setSaving(false); onSavingChange?.(false); }
     }
   };
 
@@ -146,12 +151,12 @@ export function useIncidentAssignment(
   };
 
   return {
-    options, selection, comments, teams, technicians, saving, canSave, saved, save, conflict, accessStatus,
+    options, selection, comments, teams, technicians, saving, canSave, saved, save, conflict, accessStatus, requiresReload, departmentLocked,
     loading: Boolean(token && !currentCatalog),
     catalogError,
-    error: saveError ? `${saveError.message} No se ha guardado la asignación.` : catalogError?.message,
+    error: saveError ? `${saveError.message} Recarga la incidencia para comprobar el resultado.` : catalogError?.message,
     retryCatalog: () => setCatalogAttempt((attempt) => attempt + 1),
-    setDepartment: (id: string | null) => updateSelection((current) => changeDepartment(current, id)),
+    setDepartment: (id: string | null) => { if (!departmentLocked) updateSelection((current) => changeDepartment(current, id)); },
     setTeam: (id: string | null) => updateSelection((current) => changeTeam(current, id)),
     setTechnician: (id: string | null) => updateSelection((current) => ({ ...current, technicianId: id })),
     setComments: (text: string) => {
@@ -159,6 +164,12 @@ export function useIncidentAssignment(
       setSaved(false);
     },
   };
+}
+
+export function scopeAssignmentOptions(options: AssignmentOptions, departmentId: string | null): AssignmentOptions {
+  const teams = options.teams.filter((team) => team.departmentId === departmentId);
+  return { departments: options.departments.filter((department) => department.id === departmentId),
+    teams, technicians: options.technicians.filter((technician) => teams.some((team) => team.id === technician.teamId)) };
 }
 
 function normalizeError(error: unknown): Error {

@@ -21,6 +21,7 @@ import {
   isBackendUnavailable,
   isRecord,
   readJson,
+  readResponseText,
   RequestTimeoutError,
 } from './http';
 
@@ -34,6 +35,13 @@ export class IncidentNotFoundError extends Error {
   constructor(message = 'La incidencia solicitada no existe.') {
     super(message);
     this.name = 'IncidentNotFoundError';
+  }
+}
+
+export class IncidentAccessError extends Error {
+  constructor(readonly status: 401 | 403, message: string) {
+    super(message);
+    this.name = 'IncidentAccessError';
   }
 }
 
@@ -126,14 +134,15 @@ function isIncidentSummary(value: unknown): value is IncidentSummary {
     && typeof value.id === 'string'
     && typeof value.title === 'string'
     && INCIDENT_STATUSES.some((status) => status === value.status)
-    && typeof value.createdAt === 'string';
+    && typeof value.createdAt === 'string'
+    && (value.priority === undefined || INCIDENT_PRIORITIES.some((priority) => priority === value.priority));
 }
 
 function isIncidentSummaryList(value: unknown): value is IncidentSummary[] {
   return Array.isArray(value) && value.every(isIncidentSummary);
 }
 
-export async function fetchIncidentPage(token: string, cursor?: string, filters: IncidentPageFilters = {}): Promise<{
+export async function fetchIncidentPage(token: string, cursor?: string, filters: IncidentPageFilters = {}, signal?: AbortSignal, worklist = false): Promise<{
   items: IncidentSummary[];
   nextCursor: string | null;
 }> {
@@ -146,14 +155,19 @@ export async function fetchIncidentPage(token: string, cursor?: string, filters:
   if (filters.priority) parameters.set('priority', filters.priority);
   if (filters.categoryId) parameters.set('categoryId', filters.categoryId);
   const query = parameters.size ? `?${parameters}` : '';
-  const response = await sendToBackend(`${incidentsEndpoint()}${query}`, {
-    method: 'GET',
+  const response = await sendToBackend(`${incidentsEndpoint()}${worklist ? '/worklist' : ''}${query}`, {
+    method: 'GET', signal,
     headers: bearerHeader(token),
   });
+  if (response.status === 401 || response.status === 403) {
+    throw new IncidentAccessError(response.status, await buildBackendRejectionMessage(response, 'Acceso denegado.'));
+  }
   if (!response.ok) {
     throw new Error(await buildBackendRejectionMessage(response, 'No se pudo cargar el listado de incidencias.'));
   }
-  const items = await readJson(response, isIncidentSummaryList, 'GET /incidents');
+  const items = await readJson(response, (value): value is IncidentSummary[] =>
+    isIncidentSummaryList(value) && (!worklist || value.every((item) => item.priority !== undefined)),
+  worklist ? 'GET /incidents/worklist' : 'GET /incidents');
   return { items, nextCursor: response.headers.get('X-Next-Cursor') || null };
 }
 
@@ -178,12 +192,15 @@ export async function fetchIncidentCategories(): Promise<IncidentCategory[]> {
 }
 
 // Obtiene el detalle de una incidencia (GET /incidents/:id).
-export async function fetchIncidentById(id: string, token: string): Promise<IncidentDetail> {
+export async function fetchIncidentById(id: string, token: string, signal?: AbortSignal): Promise<IncidentDetail> {
   const response = await sendToBackend(`${incidentsEndpoint()}/${encodeURIComponent(id)}`, {
-    method: 'GET',
+    method: 'GET', signal,
     headers: bearerHeader(token),
   });
 
+  if (response.status === 401 || response.status === 403) {
+    throw new IncidentAccessError(response.status, await buildBackendRejectionMessage(response, 'Acceso a incidencia denegado.'));
+  }
   if (response.status === 404) throw new IncidentNotFoundError();
   if (!response.ok) {
     throw new Error(await buildBackendRejectionMessage(response, 'No se pudo obtener la incidencia.'));
@@ -204,9 +221,12 @@ async function patchIncident(
     body: JSON.stringify(body),
   });
 
+  if (response.status === 401 || response.status === 403) {
+    throw new IncidentAccessError(response.status, await buildBackendRejectionMessage(response, 'Acceso a incidencia denegado.'));
+  }
   if (response.status === 404) throw new IncidentNotFoundError();
   if (response.status === 409) {
-    const backendMessage = extractBackendErrorMessage(await response.text());
+    const backendMessage = extractBackendErrorMessage(await readResponseText(response));
     throw new IncidentConflictError(backendMessage ?? genericMessage);
   }
   if (!response.ok) {
@@ -215,7 +235,7 @@ async function patchIncident(
   return readJson(response, isIncidentDetail, `PATCH /incidents/:id/${path}`);
 }
 
-// Valida o rechaza una incidencia con motivo (PATCH /incidents/:id/status).
+// Cambia el estado de una incidencia con motivo (PATCH /incidents/:id/status).
 export function changeIncidentStatus(id: string, input: ChangeIncidentStatusInput, token: string): Promise<IncidentDetail> {
   return patchIncident(id, 'status', input, token, 'No se pudo cambiar el estado de la incidencia.');
 }

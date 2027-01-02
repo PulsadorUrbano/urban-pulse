@@ -17,7 +17,7 @@ import {
   readJson,
   RequestTimeoutError,
 } from './http';
-import { BackendUnavailableError } from './incident.service';
+import { BackendUnavailableError, IncidentAccessError } from './incident.service';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -50,6 +50,7 @@ function isMapCluster(value: unknown): value is IncidentMapCluster {
     && typeof value.id === 'string' && value.id.length > 0
     && isCoordinate(value.latitude, 90) && isCoordinate(value.longitude, 180)
     && typeof value.count === 'number' && Number.isSafeInteger(value.count) && value.count > 0
+    && (value.priority === undefined || (typeof value.priority === 'string' && Object.hasOwn(PRIORITY_LABELS, value.priority)))
     && isMapBounds(value.bbox);
 }
 
@@ -100,6 +101,7 @@ export async function fetchMapIncidents(
   if (!response.ok) {
     const message = await buildBackendRejectionMessage(response, 'No se pudo cargar el mapa de incidencias.');
     signal?.throwIfAborted();
+    if (response.status === 401 || response.status === 403) throw new IncidentAccessError(response.status, message);
     throw new Error(message);
   }
 

@@ -20,7 +20,7 @@ import {
   readJson,
 } from './http';
 import { clearSession, loadSession, saveSession } from './session-storage.service';
-import { getTokenExpirationDate, isTokenExpired, isUserRole } from './token.service';
+import { decodeToken, getTokenExpirationDate, isTokenExpired, isUserRole } from './token.service';
 
 const INVALID_CREDENTIALS_MESSAGE = 'Usuario o contraseña incorrectos.';
 const LOGIN_GENERIC_ERROR_MESSAGE = 'No se pudo iniciar sesión. Inténtalo de nuevo más tarde.';
@@ -194,7 +194,12 @@ export function getCurrentSession(): CurrentSession | null {
   const stored = loadSession();
   if (!stored) return null;
   const isMockOutsideDevelopment = stored.token.source === 'mock' && !import.meta.env.DEV;
-  if (isMockOutsideDevelopment || isTokenExpired(stored.token.accessToken)) {
+  const decoded = decodeToken(stored.token.accessToken);
+  if (isMockOutsideDevelopment || !canUseWebPanel(stored.user.role) || stored.user.source !== stored.token.source
+    || isMockToken(stored.token.accessToken) !== (stored.token.source === 'mock')
+    || !decoded.payload || decoded.payload.userId !== stored.user.id
+    || (stored.token.source === 'backend' && (!decoded.header || !decoded.signature || decoded.header.alg === 'none' || decoded.payload.exp === undefined))
+    || isTokenExpired(stored.token.accessToken)) {
     clearSession();
     return null;
   }
@@ -215,12 +220,12 @@ export async function validateBackendSession(accessToken: string): Promise<Backe
 // se cierra la sesión; sin conexión se confía en la sesión guardada. Una sesión
 // simulada se descarta en cuanto el backend responde, igual que en use-session.ts
 // del móvil: esa identidad ya no sirve.
-export async function restoreSession(): Promise<CurrentSession | null> {
+export async function restoreSession(onOffline?: () => void): Promise<CurrentSession | null> {
   const current = getCurrentSession();
   if (!current) return null;
 
   if (current.token.source === 'mock') {
-    const reachability = await validateBackendSession(current.token.accessToken);
+    const reachability = await validateBackendSession(current.token.accessToken).catch(() => 'invalid');
     const vigente = getCurrentSession();
     if (JSON.stringify(vigente) !== JSON.stringify(current)) return vigente;
     if (reachability === 'unknown') return current;
@@ -228,19 +233,21 @@ export async function restoreSession(): Promise<CurrentSession | null> {
     return null;
   }
 
-  const me = await fetchCurrentUser(current.token.accessToken);
+  const me = await fetchCurrentUser(current.token.accessToken).catch((): CurrentUserResult => ({ status: 'error', httpStatus: 200 }));
   // Otra pestaña puede cerrar o sustituir la sesión durante la petición.
   const vigente = getCurrentSession();
   if (JSON.stringify(vigente) !== JSON.stringify(current)) return vigente;
-  if (me.status === 'invalid') {
+  if (me.status === 'invalid' || me.status === 'error'
+    || (me.status === 'ok' && (!canUseWebPanel(me.dto.role) || me.dto.userId !== current.user.id))) {
     clearSession();
     return null;
   }
   if (me.status === 'ok') {
     const refreshed: CurrentSession = { ...current, user: toBackendUser(me.dto) };
-    saveSession(refreshed);
+    if (JSON.stringify(refreshed) !== JSON.stringify(current)) saveSession(refreshed);
     return refreshed;
   }
+  onOffline?.();
   return current;
 }
 

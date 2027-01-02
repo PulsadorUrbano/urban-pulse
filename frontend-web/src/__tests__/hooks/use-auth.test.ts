@@ -34,10 +34,13 @@ it('logout desde otra pestaña invalida la sesión sin que una restauración tar
   pendiente.resolve(sesion); await flushPromises();
   expect(render().user).toBeNull();
 });
-it('cambiar de usuario en otra pestaña reemplaza la identidad y no reacciona a claves ajenas', () => {
+it('cambiar de usuario en otra pestaña revalida la identidad y no reacciona a claves ajenas', async () => {
   dobles.actual.mockReturnValue(sesion); dobles.restaurar.mockReturnValue(new Promise(() => {}));
   const render = () => arnes.render(() => useAuth()); render();
   dobles.actual.mockReturnValue({ ...sesion, user: { ...sesion.user, id: 'otra-cuenta' } });
   sincronizar({ key: 'urban_pulse_theme' }); expect(render().user?.id).toBe('cuenta');
-  sincronizar({ key: SESSION_STORAGE_KEY }); expect(render().user?.id).toBe('otra-cuenta');
+  dobles.restaurar.mockResolvedValue({ ...sesion, user: { ...sesion.user, id: 'otra-cuenta' } });
+  sincronizar({ key: SESSION_STORAGE_KEY }); expect(render().user).toBeNull();
+  expect(render().isRestoringSession).toBe(true);
+  await flushPromises(); expect(render().user?.id).toBe('otra-cuenta');
 });

@@ -25,6 +25,8 @@ export interface LoginAttempt {
 export function useAuth() {
   const [session, setSession] = useState<CurrentSession | null>(() => getCurrentSession());
   const [isRestoringSession, setIsRestoringSession] = useState(true);
+  const [restoreBlocked, setRestoreBlocked] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -34,26 +36,36 @@ export function useAuth() {
   // Revalida la sesión guardada contra el backend al montar.
   useEffect(() => {
     let active = true;
+    let generation = 0;
+    const revalidate = () => {
+      const attempt = ++generation;
+      setIsRestoringSession(true);
+      setRestoreBlocked(false);
+      void restoreSession(() => { if (active && attempt === generation) setRestoreBlocked(true); })
+        .then((restored) => {
+          if (active && attempt === generation) setSession(restored);
+        })
+        .catch(() => {
+          if (active && attempt === generation) setSession(null);
+        })
+        .finally(() => {
+          if (active && attempt === generation) setIsRestoringSession(false);
+        });
+    };
     const sincronizar = (event: StorageEvent) => {
       if (event.key !== SESSION_STORAGE_KEY && event.key !== null) return;
-      active = false;
-      setSession(getCurrentSession());
-      setIsRestoringSession(false);
       setValidationResult(null);
+      setSession(null);
+      if (getCurrentSession()) revalidate();
+      else { generation++; setIsRestoringSession(false); setRestoreBlocked(false); }
     };
     window.addEventListener('storage', sincronizar);
-    restoreSession()
-      .then((restored) => {
-        if (active) setSession(restored);
-      })
-      .finally(() => {
-        if (active) setIsRestoringSession(false);
-      });
+    revalidate();
     return () => {
       active = false;
       window.removeEventListener('storage', sincronizar);
     };
-  }, []);
+  }, [restoreAttempt]);
 
   const login = useCallback(async (input: LoginUserInput): Promise<LoginAttempt> => {
     setLoading(true);
@@ -75,6 +87,7 @@ export function useAuth() {
   const logout = useCallback(() => {
     logoutRequest();
     setSession(null);
+    setRestoreBlocked(false);
     setNotice(null);
     setValidationResult(null);
   }, []);
@@ -97,6 +110,8 @@ export function useAuth() {
     token: session?.token ?? null,
     isAuthenticated: session !== null,
     isRestoringSession,
+    restoreBlocked,
+    retryRestore: () => setRestoreAttempt((attempt) => attempt + 1),
     loading,
     error,
     notice,
