@@ -1,7 +1,7 @@
 # ADR 0005: Stack del frontend móvil (React Native con Expo)
 
 - Estado: Aceptado.
-- Fecha de registro: 2026-10-27.
+- Fecha de registro: 2026-10-27. Actualizado el 2027-01-01 con las piezas añadidas durante el desarrollo.
 - Relacionados: [ADR 0002 - Dos frontends separados](0002-two-frontend.md).
 
 ## Contexto
@@ -33,8 +33,13 @@ Construir el frontend móvil con este stack, reflejado en
 | Lenguaje | TypeScript 6 con modo estricto | Tipado de componentes, hooks y estructuras de datos para detectar errores durante el desarrollo. |
 | Navegación | Expo Router | Rutas basadas en archivos dentro de `src/app/`, con layouts y componentes de pestañas específicos para móvil y web. |
 | Ejecución web | React Native Web | Permite comprobar parte de la aplicación desde el navegador sin mantener otra implementación de la interfaz móvil. |
-| Apariencia | Componentes temáticos, hooks de tema y estilos de React Native | El proyecto organiza colores y estilos mediante `src/constants/theme.ts`, hooks y componentes reutilizables como `ThemedText` y `ThemedView`. |
+| Apariencia | NativeWind (Tailwind CSS), con estilos de React Native donde hace falta | Estilos mediante clases de utilidad, junto a los colores de `src/constants/theme.ts` y componentes reutilizables. |
 | Recursos visuales | Expo Image, Expo Font y Expo Symbols | Integración de imágenes, tipografías y símbolos mediante módulos del ecosistema Expo. |
+| Mapa | React Native Maps y Supercluster | Mapa nativo y agrupación de incidencias cercanas. |
+| Avisos push | Expo Notifications | Avisos en Android con una compilación propia. En iOS se usa el correo, como explica el documento de [canales](../notificaciones/canales.md). |
+| Almacenamiento seguro | Expo Secure Store | Guarda la sesión en el dispositivo. |
+| Validación | Zod | Comprueba los datos de los formularios. |
+| Pruebas | Jest y React Native Testing Library | Pruebas unitarias de servicios, hooks, componentes y pantallas. |
 | Interacción y animaciones | React Native Gesture Handler, Reanimated y Worklets | Soporte para gestos y animaciones en la interfaz móvil. |
 
 La configuración de la aplicación se mantiene en `app.json`, incluidos
@@ -47,9 +52,6 @@ dentro de `src/`.
 Consulta el [README del frontend móvil](../../frontend-mobile/README.md) para instalar las dependencias con pnpm, iniciar Expo y ejecutar las comprobaciones.
 
 ## Alternativas consideradas
-
-Las siguientes alternativas deben confirmarse con el equipo antes
-de aceptar este ADR:
 
 - **Desarrollo nativo con Kotlin y Swift.** Ofrece control directo sobre
   cada plataforma, pero exige mantener dos implementaciones y herramientas
@@ -85,8 +87,9 @@ Negativas y riesgos:
 - Algunas piezas necesitan implementaciones específicas por plataforma,
   como reflejan los archivos `.web.tsx` existentes.
 - El simulador iOS requiere macOS y Xcode.
-- El manifiesto revisado no define un script ni un framework de pruebas
-  automatizadas. Lint y TypeScript aportan comprobaciones estáticas;
-  la estrategia de pruebas queda pendiente.
-- La selección del stack no implica que la geolocalización, la captura
-  de evidencias o la integración completa con el backend estén implementadas.
+- Los avisos push no funcionan en Expo Go: necesitan una compilación
+  propia de Android.
+- El mapa necesita una clave de Google Maps en la compilación propia
+  de Android. Sin ella, la app muestra un aviso en lugar del mapa.
+- Las pruebas automatizadas no sustituyen a las pruebas manuales en
+  dispositivos, sobre todo en el mapa y los avisos.

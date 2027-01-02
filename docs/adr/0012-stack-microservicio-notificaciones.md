@@ -1,13 +1,13 @@
 # ADR 0012: Stack del microservicio de notificaciones (NestJS con TypeScript)
 
-- Estado: Propuesto, pendiente de revisión del equipo.
+- Estado: Aceptado; el servicio ya usa este stack.
 - Fecha de registro: 2026-12-24.
 - Issue: [#305](https://github.com/PulsadorUrbano/urban-pulse/issues/305), dentro de [#302](https://github.com/PulsadorUrbano/urban-pulse/issues/302).
 - Relacionados: [ADR 0003 - Stack del backend](0003-backend-stack.md), [ADR 0010 - Microservicio de datos externos](0010-microservicio-datos-externos.md), [ADR 0011 - Microservicio de auditoría](0011-microservicio-auditoria.md).
 
 ## Contexto
 
-El requisito [RF14](https://github.com/PulsadorUrbano/urban-pulse/issues/14) pide notificar los cambios relevantes mediante canales configurables. Esta función se implementará en un microservicio propio, que todavía no existe, y antes de inicializarlo hay que elegir su lenguaje y su framework.
+El requisito [RF14](https://github.com/PulsadorUrbano/urban-pulse/issues/14) pide notificar los cambios relevantes mediante canales configurables. Esta función se implementa en un microservicio propio, `notification-service`. Este ADR recoge la elección de su lenguaje y su framework, hecha antes de inicializarlo.
 
 Condiciones de partida:
 
@@ -30,11 +30,11 @@ Desarrollar el microservicio de notificaciones con **NestJS y TypeScript sobre N
 
 El motivo principal es la coherencia con el resto del sistema: el equipo conoce el stack y `audit-service` sirve de referencia para el consumo de mensajes, la configuración, las pruebas y la imagen Docker.
 
-Este ADR solo decide el lenguaje y el framework. Quedan fuera:
+Este ADR solo decide el lenguaje y el framework. El resto está documentado aparte:
 
-- La conexión con el servicio de incidencias y su diagrama, que corresponden a [#303](https://github.com/PulsadorUrbano/urban-pulse/issues/303).
-- La inicialización del proyecto y sus dependencias, que corresponden a [#304](https://github.com/PulsadorUrbano/urban-pulse/issues/304).
-- Los canales de envío, sus proveedores y la persistencia, pendientes de decidir.
+- [Comunicación entre incidencias y notificaciones](../notificaciones/comunicacion.md): RabbitMQ, outbox y consumidor idempotente.
+- [Canales de envío](../notificaciones/canales.md): correo por SMTP y push con Expo.
+- [README del servicio](../../notification-service/README.md): configuración y comprobaciones.
 
 ## Alternativas consideradas
 
@@ -51,6 +51,6 @@ Positivas:
 
 Negativas y riesgos:
 
-- `amqplib`, la librería que usan los servicios actuales, no gestiona por sí sola la reconexión ni los reintentos: si se elige RabbitMQ, habrá que implementarlos y probarlos.
+- `amqplib`, la librería que usan los servicios actuales, no gestiona por sí sola la reconexión ni los reintentos: el servicio los implementa y los prueba.
 - No existe un paquete compartido entre servicios. Reutilizar código de `audit-service` implica copiarlo y adaptarlo, con riesgo de que las copias diverjan.
-- Compartir stack no resuelve el contrato de datos. Los [eventos actuales](../auditoria/contratos.md) identifican a quien realiza el cambio, pero no incluyen al ciudadano que creó la incidencia ni datos de contacto. La forma de obtener el destinatario debe decidirse en #303.
+- Compartir stack no resuelve el contrato de datos. Los [eventos actuales](../auditoria/contratos.md) identifican a quien realiza el cambio, pero no incluyen al ciudadano que creó la incidencia ni datos de contacto. Por eso los destinatarios se piden al backend.
