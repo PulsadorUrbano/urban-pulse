@@ -117,7 +117,7 @@ Aviso para #341: el exchange y la clave `incident.event` también alimentan la c
 
 - **Web:** panel de sugerencias con razones, elección de principal, motivo y confirmación. La principal muestra cuántas hijas tiene y permite abrirlas y separarlas. Tras un `409` se ofrece recargar.
 - **Datos de contexto:** el detalle de la principal muestra el contexto ya guardado de ella y de sus hijas, sin consultar el servicio externo por cada hija. La web no muestra hoy ese contexto, por lo que es una vista nueva.
-- **Móvil:** «Mis incidencias» no cambia, porque cada hija conserva su identificador y su estado. El mapa muestra una incidencia por grupo.
+- **Móvil:** «Mis incidencias» no cambia, porque cada hija conserva su identificador y su estado. El endpoint del mapa devuelve una incidencia por grupo; el mapa actual de la app usa las incidencias propias y las muestra todas.
 - **Métricas:** los casos se cuentan con las incidencias sin principal; las aportaciones, con todas.
 
 ## 10. Migración y operación

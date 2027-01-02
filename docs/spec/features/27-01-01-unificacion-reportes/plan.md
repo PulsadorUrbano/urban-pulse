@@ -31,7 +31,7 @@ Dependencias con trabajo abierto el 2027-01-02: la PR #346 cambia el listado y e
 - [x] Acordar D1-D7.
 - [x] Revisar en el código esquema, triggers, estados, asignación, eventos, destinatarios, contexto y mapa.
 - [x] Baseline del backend el 2027-01-01 sobre `0e2cb119`: build y lint correctos (2 avisos previos) y 825 pruebas en 63 archivos.
-- [ ] Baseline de web y móvil, antes de sus fases.
+- [x] Baseline el 2027-01-02: web, 371 pruebas; móvil, 1415 pruebas; tipos y lint correctos en ambos.
 - [ ] Rendimiento de mapa y listado con 50.000 incidencias, antes de la fase 3.
 
 ## 3. Fase 1 — Modelo y migración (#338)
@@ -119,14 +119,19 @@ La lista de hijas incluye ahora su contexto guardado, sin consultar el servicio 
 
 ## 8. Fase 6 — Móvil (#344)
 
-- [ ] Comprobar que «Mis incidencias», el detalle, las fotos y los enlaces de los avisos funcionan con una hija sin cambios.
-- [ ] Comprobar que el mapa muestra una incidencia por grupo y no revela datos ajenos.
-- [ ] Corregir solo lo que falle.
+- [x] Comprobar que «Mis incidencias», el detalle, las fotos y los enlaces de los avisos funcionan con una hija sin cambios.
+- [x] Comprobar que el mapa muestra una incidencia por grupo y no revela datos ajenos.
+- [x] Corregir solo lo que falle.
 - Salida: AC02 y AC10.
+
+Comprobado el 2027-01-02 con la app en su versión web, el backend real, una base temporal y dos ciudadanos. No ha hecho falta cambiar la app: cada persona ve solo lo suyo, la hija conserva identificador, estado y fotos, y nada revela el grupo. El detalle está en la [nota de sesión](../../../../frontend-mobile/docs/2027-01-02-001-incidencias-agrupadas.md).
+
+El endpoint del mapa da un punto por grupo también a la ciudadanía. La app todavía no lo usa: su mapa muestra las incidencias propias, así que dos reportes propios del mismo grupo son dos puntos.
 
 ## 9. Fase 7 — Verificación integral (#345)
 
 - [ ] Recorrer AC01-AC11 en un entorno aislado, con datos ficticios, roles reales y sin DEV_MODE.
+- [ ] Repetir el recorrido ciudadano en un móvil Android, con el mapa nativo y un aviso push.
 - [ ] Recorrer la web con fotos en la unión y en el detalle.
 - [ ] Probar el envío real de correo y push a destinatarios de prueba, acordado para el final.
 - [ ] Registrar comandos, versión, resultados y defectos, también lo no ejecutado.
