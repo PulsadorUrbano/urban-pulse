@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { IncidentAccessError } from '../services/incident.service';
 import { fetchMapIncidents } from '../services/incident-map.service';
 import type {
   IncidentMapFilters,
@@ -7,7 +8,7 @@ import type {
   IncidentMapResponse,
   IncidentMapViewport,
 } from '../types/incident-map';
-import { isAdministrativeRole, type SessionUser } from '../types/user';
+import { canViewIncidentMap, type SessionUser } from '../types/user';
 
 const MAP_DEBOUNCE_MS = 300;
 
@@ -30,6 +31,7 @@ interface MapResult {
   request: MapRequest;
   data: IncidentMapResponse | null;
   error: string | null;
+  accessStatus?: 401 | 403;
 }
 
 export function useMapIncidents(
@@ -41,7 +43,7 @@ export function useMapIncidents(
   const userId = user?.id ?? null;
   const role = user?.role ?? null;
   const source = user?.source ?? null;
-  const activeToken = user?.source === 'backend' && isAdministrativeRole(user.role) && token?.trim() ? token : null;
+  const activeToken = user?.source === 'backend' && canViewIncidentMap(user.role) && token?.trim() ? token : null;
   const session = useMemo(
     () => ({ userId, role, source, token: activeToken }),
     [userId, role, source, activeToken],
@@ -87,7 +89,7 @@ export function useMapIncidents(
         .catch((error: unknown) => {
           if (!active || controller.signal.aborted) return;
           setResult({
-            request, data: null,
+            request, data: null, accessStatus: error instanceof IncidentAccessError ? error.status : undefined,
             error: error instanceof Error ? error.message : 'No se pudo cargar el mapa de incidencias.',
           });
         });
@@ -113,5 +115,5 @@ export function useMapIncidents(
     if (canQuery && !loading && error !== null) setRefresh((value) => value + 1);
   }, [canQuery, loading, error]);
 
-  return { data: current?.data ?? null, loading, error, reload, retry };
+  return { data: current?.data ?? null, loading, error, accessStatus: current?.accessStatus ?? null, reload, retry };
 }

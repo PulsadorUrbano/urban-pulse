@@ -55,7 +55,7 @@ export function IncidentMapStatus({ data, loading, error, onRetry, tileError, on
         <div role="alert" className={`${ALERT_CLASSES.red} pointer-events-auto max-w-md py-2 shadow-sm`}>
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-700 dark:text-red-400" aria-hidden="true" />
           <div className="min-w-0 flex-1">
-            <p className="font-medium">No se ha podido cargar el fondo del mapa. Puedes seguir usando el listado.</p>
+            <p className="font-medium">No se ha podido cargar el fondo del mapa. Puedes consultar los puntos visibles si hay datos disponibles.</p>
             <button type="button" onClick={onRetryTiles} className="mt-1 font-semibold underline">
               Reintentar mapa base
             </button>

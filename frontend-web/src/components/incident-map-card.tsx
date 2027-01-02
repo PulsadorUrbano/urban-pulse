@@ -15,7 +15,7 @@ export type IncidentMapCardData = Pick<IncidentDetail, 'id' | 'title' | 'status'
 interface IncidentMapCardProps {
   incident: IncidentMapCardData;
   onClose: () => void;
-  onOpenIncident: (id: string) => void;
+  onOpenIncident?: (id: string) => void;
 }
 
 export function IncidentMapCard({ incident, onClose, onOpenIncident }: IncidentMapCardProps) {
@@ -53,14 +53,14 @@ export function IncidentMapCard({ incident, onClose, onOpenIncident }: IncidentM
             {PRIORITY_LABELS[incident.priority]}
           </span>
         </div>
-        <button
+        {onOpenIncident && <button
           type="button"
           onClick={() => onOpenIncident(incident.id)}
           className={`${BTN_PRIMARY_CLASS} h-7 gap-1 px-2.5 text-xs`}
         >
           <span>Abrir expediente</span>
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        </button>}
       </div>
     </section>
   );

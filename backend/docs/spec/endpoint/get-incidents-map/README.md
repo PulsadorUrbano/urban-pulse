@@ -83,6 +83,7 @@ Solicitud ilustrativa: `GET /incidents/map?bbox=-4.50,36.65,-4.30,36.85&zoom=12&
       "latitude": 36.718,
       "longitude": -4.419,
       "count": 24,
+      "priority": "high",
       "bbox": [-4.425, 36.710, -4.410, 36.725]
     }
   ],
@@ -128,6 +129,8 @@ La aplicación móvil existente no consume automáticamente este endpoint; su mi
 - [Servicio](../../../../src/incidents/services/mapa-incidencias.service.ts).
 - [Tipos de respuesta](../../../../src/incidents/types/mapa-incidencias.ts).
 - [Unitarias del servicio](../../../../test/incidents/services/mapa-incidencias.service.spec.ts).
+
+Revisión 2027-01-01: cada cluster incluye `priority`, máxima prioridad (high > medium > low) de los miembros filtrados y autorizados, con independencia de su estado. Los consumidores antiguos pueden ignorar el campo adicional.
 
 ## Agrupación (#340)
 

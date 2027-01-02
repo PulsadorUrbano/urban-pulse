@@ -1,6 +1,6 @@
 # Comunicación entre incidencias y notificaciones
 
-- Estado: diseño propuesto, pendiente de implementar.
+- Estado: implementado y verificado con el backend real; apagado por defecto.
 - Fecha: 2026-12-24.
 - Issue: [#303](https://github.com/PulsadorUrbano/urban-pulse/issues/303), dentro de [#302](https://github.com/PulsadorUrbano/urban-pulse/issues/302).
 - Relacionados: [ADR 0012 - Stack de notificaciones](../adr/0012-stack-microservicio-notificaciones.md), [ADR 0011 - Microservicio de auditoría](../adr/0011-microservicio-auditoria.md) y [contratos de los eventos](../auditoria/contratos.md).
@@ -17,7 +17,7 @@ Los avisos muestran el título de la incidencia, nunca el nombre de la persona q
 
 ## Cómo se comunican
 
-La comunicación es asíncrona mediante **RabbitMQ**. Notificaciones tendrá una cola duradera propia, enlazada al exchange que ya usa el backend, y recibirá así una copia de cada evento sin quitársela a auditoría.
+La comunicación es asíncrona mediante **RabbitMQ**. Notificaciones tiene una cola duradera propia, enlazada al exchange que ya usa el backend, y recibe así una copia de cada evento sin quitársela a auditoría.
 
 ```mermaid
 sequenceDiagram
@@ -74,4 +74,4 @@ Con una llamada HTTP desde incidencias, si notificaciones no responde el aviso s
 - El publicador del backend debe estar activado (`AUDIT_PUBLISHER_ENABLED`), que hoy es opcional.
 - Los eventos publicados antes de crear la cola no llegarán a notificaciones.
 - Si el servicio cae entre enviar un aviso y marcarlo como enviado, ese aviso puede repetirse.
-- Avisar a todo el personal de cada alta puede generar mucho ruido. Se tendrá en cuenta al elegir el canal de envío, pendiente de decidir en [#309](https://github.com/PulsadorUrbano/urban-pulse/issues/309).
+- Avisar a todo el personal de cada alta puede generar mucho ruido. El correo es su único canal; ver los [riesgos](canales.md#riesgos).

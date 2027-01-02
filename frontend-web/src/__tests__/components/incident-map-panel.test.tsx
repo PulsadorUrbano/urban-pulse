@@ -51,7 +51,7 @@ it('actualiza una selección vigente y resuelve su categoría con el catálogo r
   render();
   selectPoint();
   const updated: IncidentMapResponse = {
-    ...points, items: [{ ...points.items[0], title: 'Farola reparada', status: 'resolved' }],
+    ...points, items: [{ ...points.items[0], title: 'Farola reparada', status: 'resolved' as const }],
   };
   const markup = render({
     data: updated, categories: [{ id: 'cat-1', name: 'Alumbrado', createdAt: '2026-11-30' }],

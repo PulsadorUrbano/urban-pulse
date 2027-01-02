@@ -16,13 +16,15 @@ interface IncidentGalleryProps {
 export function IncidentGallery({ title, images, onRefreshImages, embedded = false }: IncidentGalleryProps) {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [isZoomed, setIsZoomed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const safeIndex = images.length > 0 ? Math.min(selectedImageIndex, images.length - 1) : 0;
   const currentImage = images[safeIndex];
   const currentImageUrl = currentImage ? resolveBackendAssetUrl(currentImage.url) : null;
-  const lightboxOpen = isZoomed && Boolean(currentImageUrl);
+  const imageFailed = Boolean(currentImageUrl && failedUrl === currentImageUrl);
+  const lightboxOpen = isZoomed && Boolean(currentImageUrl) && !imageFailed;
   const hasMultipleImages = images.length > 1;
 
   useDialogDismiss(lightboxOpen, () => setIsZoomed(false), {
@@ -46,6 +48,11 @@ export function IncidentGallery({ title, images, onRefreshImages, embedded = fal
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [lightboxOpen, images.length]);
+
+  const handleImageError = () => {
+    setFailedUrl(currentImageUrl);
+    setIsZoomed(false);
+  };
 
   const showPrevious = () => {
     if (!hasMultipleImages) return;
@@ -71,7 +78,7 @@ export function IncidentGallery({ title, images, onRefreshImages, embedded = fal
               <span className="font-normal tabular-nums text-zinc-500 dark:text-zinc-400">({images.length})</span>
             )}
           </h3>
-          {currentImageUrl && (
+          {currentImageUrl && !imageFailed && (
             <button
               type="button"
               onClick={() => setIsZoomed(true)}
@@ -83,14 +90,18 @@ export function IncidentGallery({ title, images, onRefreshImages, embedded = fal
           )}
         </div>
 
-        {currentImageUrl ? (
+        {imageFailed ? (
+          <div role="alert" className="flex flex-col items-center gap-2 p-6 text-sm text-zinc-600 dark:text-zinc-400">
+            <p>No se pudo cargar la imagen.</p>
+            {onRefreshImages && <button type="button" className={`${BTN_SECONDARY_CLASS} px-3 py-1`} onClick={onRefreshImages}>Renovar enlace de la imagen</button>}
+          </div>
+        ) : currentImageUrl ? (
           <div className="up-img-outline relative h-64 w-full bg-zinc-100 dark:bg-zinc-950 sm:h-72">
             <img
               src={currentImageUrl}
               alt={`Evidencia de la incidencia ${title}`}
-              onError={onRefreshImages}
-              onClick={() => setIsZoomed(true)}
-              className="absolute inset-0 h-full w-full cursor-zoom-in object-contain p-2.5"
+              onError={handleImageError}
+              className="absolute inset-0 h-full w-full object-contain p-2.5"
             />
           </div>
         ) : (
@@ -168,6 +179,7 @@ export function IncidentGallery({ title, images, onRefreshImages, embedded = fal
             <img
               src={currentImageUrl}
               alt="Evidencia ampliada"
+              onError={handleImageError}
               className="h-full w-full object-contain drop-shadow-2xl"
             />
             {hasMultipleImages && (

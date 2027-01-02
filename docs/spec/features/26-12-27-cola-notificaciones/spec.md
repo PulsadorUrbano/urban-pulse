@@ -12,7 +12,7 @@
 
 Notificaciones recibe su propia copia de cada evento del backend, sin quitársela a auditoría y sin perderla si algo falla.
 
-- El consumidor está apagado por defecto y **no debe activarse hasta #312**, que guardará los eventos. Si se activa antes, los eventos no se pierden: acaban en la cola de fallidos.
+- El consumidor está apagado por defecto y **no debe activarse hasta #313**, que generará los avisos. Si se activa antes, los eventos no se pierden: acaban en la cola de fallidos.
 - Fuera de alcance: guardar eventos y detectar duplicados (#312), generar avisos (#313) y cambiar el publicador o los eventos del backend.
 
 ## Colas

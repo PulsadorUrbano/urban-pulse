@@ -98,6 +98,7 @@ export interface CursorIncidencias {
   pagina: number;
   civicId: string | null;
   filtros: FiltrosListadoIncidencias;
+  ordenTrabajo?: number;
 }
 
 export interface PaginaIncidencias {

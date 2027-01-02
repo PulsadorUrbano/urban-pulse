@@ -1,4 +1,11 @@
-import { Controller, Get, Query, SetMetadata, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Query,
+  Res,
+  SetMetadata,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -6,6 +13,11 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
+import {
+  ListarIncidenciasPipe,
+  type ConsultaListadoIncidencias,
+} from '../listar-incidencias.pipe.js';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard.js';
 import { UsuarioIncidenciasActual } from '../decorators/usuario-incidencias-actual.decorator.js';
 import { AccesoIncidenciasGuard } from '../guards/acceso-incidencias.guard.js';
@@ -19,6 +31,24 @@ import type { UsuarioIncidencias } from '../types/usuario-incidencias.js';
 @Controller('incidents')
 export class MapaIncidenciasController {
   constructor(private readonly mapa: MapaIncidenciasService) {}
+
+  @Get('worklist')
+  @UseGuards(JwtAuthGuard, AccesoIncidenciasGuard)
+  @SetMetadata('rolesIncidencias', ['department', 'team', 'technician'])
+  @ApiOperation({
+    summary:
+      'Listado operativo paginado: pendientes primero, prioridad descendente',
+  })
+  async trabajo(
+    @Query(new ListarIncidenciasPipe()) consulta: ConsultaListadoIncidencias,
+    @UsuarioIncidenciasActual() usuario: UsuarioIncidencias,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const pagina = await this.mapa.consultarTrabajo(consulta, usuario);
+    if (pagina.nextCursor)
+      response.setHeader('X-Next-Cursor', pagina.nextCursor);
+    return pagina.items;
+  }
 
   @Get('map')
   @UseGuards(JwtAuthGuard, AccesoIncidenciasGuard)

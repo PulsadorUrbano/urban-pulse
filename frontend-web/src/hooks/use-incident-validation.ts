@@ -4,6 +4,7 @@ import {
   changeIncidentPriority,
   changeIncidentStatus,
   fetchIncidentById,
+  IncidentAccessError,
 } from '../services/incident.service';
 import type {
   IncidentDetail,
@@ -29,11 +30,12 @@ export function useIncidentValidation(incidentId: string | null, token: string |
   // se deriva sin actualizar estado de forma síncrona dentro del efecto.
   const [reloadKey, setReloadKey] = useState(0);
   const lastImageRefresh = useRef<{ key: string; at: number } | null>(null);
-  const requestKey = incidentId ? `${incidentId}#${reloadKey}` : null;
+  const requestKey = incidentId && token ? JSON.stringify([incidentId, token, reloadKey]) : null;
   const [loaded, setLoaded] = useState<{
     key: string;
     incident: IncidentDetail | null;
     error: string | null;
+    accessStatus?: 401 | 403;
   } | null>(null);
 
   const [decision, setDecision] = useState<ValidationDecision | null>(null);
@@ -43,22 +45,29 @@ export function useIncidentValidation(incidentId: string | null, token: string |
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [mutationAccess, setMutationAccess] = useState<401 | 403 | null>(null);
+  const [requiresReload, setRequiresReload] = useState(false);
+  const mutationLock = useRef(false);
+  const activeMutation = useRef(true);
+  useEffect(() => { activeMutation.current = true; return () => { activeMutation.current = false; }; }, []);
   const [outcome, setOutcome] = useState<ValidationOutcome | null>(null);
 
   useEffect(() => {
     if (!incidentId || !requestKey || !token) return;
     let active = true;
-    fetchIncidentById(incidentId, token)
+    const controller = new AbortController();
+    fetchIncidentById(incidentId, token, controller.signal)
       .then((incidentDetail) => {
         if (active) setLoaded({ key: requestKey, incident: incidentDetail, error: null });
       })
       .catch((error: unknown) => {
         if (active) {
-          setLoaded({ key: requestKey, incident: null, error: messageOf(error, 'No se pudo cargar la incidencia.') });
+          setLoaded({ key: requestKey, incident: null, error: messageOf(error, 'No se pudo cargar la incidencia.'), accessStatus: error instanceof IncidentAccessError ? error.status : undefined });
         }
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [incidentId, requestKey, token]);
 
@@ -78,12 +87,15 @@ export function useIncidentValidation(incidentId: string | null, token: string |
   );
 
   const handleDecisionSelect = useCallback((action: ValidationDecision) => {
+    if (requiresReload || mutationLock.current || (incident?.status === 'validated' && action !== 'validate')) return;
     setDecision(action);
+    if (incident?.status === 'validated') setSelectedPriority(incident.priority);
     setSubmitError(null);
-  }, []);
+  }, [incident, requiresReload]);
 
   const handleSubmit = useCallback(async () => {
-    if (!incident || !decision) return;
+    if (!incident || !decision || requiresReload || mutationLock.current
+      || (incident.status !== 'reported' && !(incident.status === 'validated' && decision === 'validate'))) return;
     const cause = justification.trim();
 
     if (cause.length < MIN_JUSTIFICATION_LENGTH) {
@@ -101,6 +113,7 @@ export function useIncidentValidation(incidentId: string | null, token: string |
       return;
     }
 
+    mutationLock.current = true;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -109,6 +122,8 @@ export function useIncidentValidation(incidentId: string | null, token: string |
           status: 'rejected',
           cause: `${rejectReason}: ${cause}`,
         }, token);
+        if (!activeMutation.current) return;
+        if (rejected.id !== incident.id || rejected.status !== 'rejected') throw new Error('Respuesta de estado inesperada.');
         setIncident(rejected);
         setOutcome('rejected');
         return;
@@ -118,6 +133,8 @@ export function useIncidentValidation(incidentId: string | null, token: string |
       let current = incident;
       if (current.status === 'reported') {
         current = await changeIncidentStatus(current.id, { status: 'validated', cause }, token);
+        if (!activeMutation.current) return;
+        if (current.id !== incident.id || current.status !== 'validated') throw new Error('Respuesta de estado inesperada.');
         setIncident(current);
       }
       try {
@@ -125,23 +142,37 @@ export function useIncidentValidation(incidentId: string | null, token: string |
           priority: selectedPriority,
           cause,
         }, token);
+        if (!activeMutation.current) return;
+        if (prioritized.id !== incident.id || prioritized.priority !== selectedPriority) throw new Error('Respuesta de prioridad inesperada.');
         setIncident(prioritized);
         setOutcome('validated');
+        setDecision(null);
+        setJustification('');
       } catch (priorityError) {
+        if (!activeMutation.current) return;
+        if (priorityError instanceof IncidentAccessError) setMutationAccess(priorityError.status);
+        setRequiresReload(true);
         setSubmitError(
-          `La incidencia se ha validado, pero no se pudo asignar la prioridad: ${messageOf(priorityError, 'error desconocido')}. Vuelve a confirmar para reintentarlo.`,
+          `La incidencia está validada, pero no se pudo confirmar la prioridad: ${messageOf(priorityError, 'error desconocido')}. Recarga para comprobar la prioridad antes de reintentar.`,
         );
       }
     } catch (statusError) {
+      if (!activeMutation.current) return;
+      if (statusError instanceof IncidentAccessError) setMutationAccess(statusError.status);
+      setRequiresReload(true);
       setSubmitError(messageOf(statusError, 'No se pudo registrar la resolución.'));
     } finally {
-      setSubmitting(false);
+      mutationLock.current = false;
+      if (activeMutation.current) setSubmitting(false);
     }
-  }, [decision, incident, justification, rejectReason, selectedPriority, setIncident, token]);
+  }, [decision, incident, justification, rejectReason, selectedPriority, setIncident, token, requiresReload]);
 
   // Vuelve a cargar la incidencia y limpia el formulario.
   const reset = useCallback(() => {
+    if (mutationLock.current) return;
     lastImageRefresh.current = null;
+    setRequiresReload(false);
+    setMutationAccess(null);
     setDecision(null);
     setRejectReason(null);
     setJustification('');
@@ -151,7 +182,7 @@ export function useIncidentValidation(incidentId: string | null, token: string |
   }, []);
 
   const refreshImages = useCallback(() => {
-    if (!incidentId || !token) return;
+    if (!incidentId || !token || mutationLock.current) return;
     const key = `${incidentId}#${token}`;
     const now = Date.now();
     if (lastImageRefresh.current?.key === key && now - lastImageRefresh.current.at < IMAGE_REFRESH_COOLDOWN_MS) return;
@@ -163,6 +194,8 @@ export function useIncidentValidation(incidentId: string | null, token: string |
     incident,
     loading,
     loadError,
+    accessStatus: mutationAccess ?? (isCurrent ? loaded.accessStatus : null),
+    requiresReload,
     decision,
     handleDecisionSelect,
     selectedPriority,

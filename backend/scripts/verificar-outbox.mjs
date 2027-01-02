@@ -177,7 +177,9 @@ async function verificar() {
       adapter: new PrismaPg({ connectionString: url }),
     });
     const auditoria = new OutboxAuditoriaService();
-    const servicio = new IncidentsService(prisma, auditoria);
+    // Sin dirección: la verificación no debe llamar al proveedor real.
+    const geocodificador = { resolver: async () => null };
+    const servicio = new IncidentsService(prisma, geocodificador, auditoria);
     const ciudadano = { id: ciudadanoId, role: 'civic', ciudadanoId };
     const operador = { id: adminId, role: 'admin', ciudadanoId: null };
     const eliminadasS3 = [];

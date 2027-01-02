@@ -2,6 +2,7 @@ import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
 
+import { PRIORITY_LABELS } from '../constants/incident-labels';
 import { resolveMapPinClass } from '../constants/incident-styles';
 import {
   INITIAL_MAP_CENTER, INITIAL_MAP_ZOOM, MAP_MAX_BOUNDS, MAX_MAP_ZOOM, MIN_MAP_ZOOM,
@@ -227,9 +228,12 @@ export function useIncidentMapCanvas(
 
       if (item.type === 'cluster') {
         const tier = resolveClusterTier(item.count);
+        const priority = item.priority ? ` · Prioridad máxima: ${PRIORITY_LABELS[item.priority]}` : '';
         label = `Ampliar grupo de ${item.count} ${item.count === 1 ? 'incidencia' : 'incidencias'}`;
         tooltip = `Zona con ${item.count.toLocaleString('es-ES')} ${item.count === 1 ? 'incidencia' : 'incidencias'} · Pulsa para acercar`;
-        html = `<span class="${tier.className}">${formatClusterCount(Number(item.count))}</span>`;
+        label += priority;
+        tooltip += priority;
+        html = `<span class="${tier.className}${item.priority ? ` up-cluster--${item.priority}` : ''}">${formatClusterCount(Number(item.count))}</span>`;
         iconSize = [tier.size, tier.size];
         iconAnchor = [tier.size / 2, tier.size / 2];
       } else if (item.type === 'point-group') {

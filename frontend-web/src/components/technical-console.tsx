@@ -70,7 +70,6 @@ export function TechnicalConsole({ auth, onClose }: TechnicalConsoleProps) {
   const accessToken = token?.accessToken ?? null;
   const parsedToken = accessToken ? decodeToken(accessToken) : null;
   const sessionInfo = session?.session ?? null;
-  const tokenParts = accessToken ? accessToken.split('.') : [];
   const storageRows: readonly [string, string][] = [
     ['Clave', 'urban_pulse_session_meta'],
     ['Dónde', sessionInfo?.storage ?? '—'],
@@ -151,11 +150,11 @@ export function TechnicalConsole({ auth, onClose }: TechnicalConsoleProps) {
               {accessToken ? (
                 <>
                   <div className="break-all rounded-md border border-zinc-800 bg-zinc-900 p-3 font-mono text-xs leading-relaxed dark:bg-zinc-950">
-                    <span className="font-semibold text-red-400">{tokenParts[0]}</span>
+                    <span className="font-semibold text-red-400">[cabecera]</span>
                     <span className="text-zinc-400">.</span>
-                    <span className="font-semibold text-amber-400">{tokenParts[1]}</span>
+                    <span className="font-semibold text-amber-400">[contenido]</span>
                     <span className="text-zinc-400">.</span>
-                    <span className="font-semibold text-emerald-400">{tokenParts[2]}</span>
+                    <span className="font-semibold text-emerald-400">[firma oculta]</span>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-zinc-700 dark:text-zinc-300">

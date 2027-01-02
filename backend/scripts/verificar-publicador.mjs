@@ -464,6 +464,8 @@ async function verificar() {
     await prisma.$executeRaw`INSERT INTO citizens(user_id, created_at) VALUES (${ciudadanoId}::uuid, now())`;
     const negocio = new IncidentsService(
       aplicacion.get(PrismaService),
+      // Sin dirección: la verificación no debe llamar al proveedor real.
+      { resolver: async () => null },
       aplicacion.get(OutboxAuditoriaService),
     );
     const incidencia = await negocio.create(

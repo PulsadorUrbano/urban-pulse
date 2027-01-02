@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  buildAssignmentPatch, changeDepartment, changeTeam, isValidSelection,
+  buildAssignmentPatch, changeDepartment, changeTeam, isValidSelection, scopeAssignmentOptions,
 } from '../../hooks/use-incident-assignment';
 import { loadMockAssignment, MOCK_INCIDENT_ID } from '../../mocks/assignment-mock';
 import { canEditAssignment } from '../../types/assignment';
@@ -85,4 +85,12 @@ describe('selección jerárquica de asignación', () => {
     expect(isValidSelection({ departmentId, teamId: options.teams[1].id, technicianId: null }, options)).toBe(false);
     expect(isValidSelection({ departmentId, teamId, technicianId: options.technicians[1].id }, options)).toBe(false);
   });
+});
+
+it('limita el catalogo al departamento actualmente asignado y excluye equipos y tecnicos ajenos', () => {
+  const scoped = scopeAssignmentOptions(options, departmentId);
+  expect(scoped.departments.map((department) => department.id)).toEqual([departmentId]);
+  expect(scoped.teams.every((team) => team.departmentId === departmentId)).toBe(true);
+  expect(scoped.technicians.every((technician) => scoped.teams.some((team) => team.id === technician.teamId))).toBe(true);
+  expect(scopeAssignmentOptions(options, null)).toEqual({ departments: [], teams: [], technicians: [] });
 });

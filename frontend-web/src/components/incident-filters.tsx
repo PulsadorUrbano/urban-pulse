@@ -22,6 +22,7 @@ import type { IncidentPriority, IncidentSortOrder } from '../types/incident';
 interface IncidentFiltersProps {
   controls: ReturnType<typeof useIncidentFilters>;
   categories: ReturnType<typeof useIncidentCategories>;
+  showSort?: boolean;
 }
 
 const SORT_ORDERS: readonly IncidentSortOrder[] = ['newest', 'oldest'];
@@ -40,7 +41,7 @@ function formatDateRangeLabel(from: string | null, to: string | null): string {
   return 'Fechas';
 }
 
-export function IncidentFilters({ controls, categories }: IncidentFiltersProps) {
+export function IncidentFilters({ controls, categories, showSort = true }: IncidentFiltersProps) {
   const { filters, isActive, setStatus, setOrder, setFrom, setTo, setPriority, setCategory, reset } = controls;
   const [datesOpen, setDatesOpen] = useState(false);
   const datesRef = useRef<HTMLDivElement>(null);
@@ -144,7 +145,7 @@ export function IncidentFilters({ controls, categories }: IncidentFiltersProps) 
           </select>
         </div>
 
-        <div className="relative min-w-[144px] flex-1 sm:flex-initial">
+        {showSort && <div className="relative min-w-[144px] flex-1 sm:flex-initial">
           <ArrowUpDown
             className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400"
             aria-hidden="true"
@@ -159,7 +160,7 @@ export function IncidentFilters({ controls, categories }: IncidentFiltersProps) 
               <option key={order} value={order}>{SORT_ORDER_LABELS[order]}</option>
             ))}
           </select>
-        </div>
+        </div>}
 
         <div ref={datesRef} className="relative">
           <button

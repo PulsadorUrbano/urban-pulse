@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { fetchWithTimeout, RequestTimeoutError } from '../../services/http';
+import { fetchWithTimeout, readJson, RequestTimeoutError } from '../../services/http';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -60,4 +60,16 @@ it('conserva los fallos de red originales', async () => {
   const error = new TypeError('Failed to fetch');
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(error));
   await expect(fetchWithTimeout('/api/incidents/map')).rejects.toBe(error);
+});
+
+it('vence el presupuesto total si las cabeceras llegan pero el cuerpo se bloquea', async () => {
+  vi.useFakeTimers();
+  const response = new Response(new ReadableStream());
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+  const result = await fetchWithTimeout('/api/incidents', {}, 25);
+  const request = readJson(result, (value): value is string => typeof value === 'string', 'GET /incidents');
+  const rejected = expect(request).rejects.toBeInstanceOf(RequestTimeoutError);
+  await vi.advanceTimersByTimeAsync(25);
+  await rejected;
+  expect(vi.getTimerCount()).toBe(0);
 });

@@ -17,12 +17,15 @@
     "start:prod": "node dist/main.js",
     "prisma:generate": "prisma generate --config prisma7.config.ts",
     "prisma:validate": "prisma validate --config prisma7.config.ts",
+    "migrate:deploy": "prisma migrate deploy --config prisma7.config.ts",
+    "verify:registro": "pnpm build && node scripts/verificar-registro.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --type-aware src/ test/",
     "verify:correo": "pnpm build && node scripts/verificar-correo.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify:consumidor": "pnpm build && node scripts/verificar-consumidor.mjs"
+    "verify:consumidor": "pnpm build && node scripts/verificar-consumidor.mjs",
+    "verify:flujo": "pnpm --dir ../backend build && pnpm build && node scripts/verificar-flujo.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

@@ -11,6 +11,11 @@ COPY prisma ./prisma
 COPY src ./src
 RUN pnpm run build
 
+# La migración necesita la herramienta de Prisma, que no se incluye en la imagen final.
+FROM builder AS migrator
+USER node
+ENTRYPOINT ["pnpm", "run", "migrate:deploy"]
+
 FROM base AS runtime
 ENV NODE_ENV=production
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./

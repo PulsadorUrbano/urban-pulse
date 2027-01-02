@@ -1,15 +1,14 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 
 import { AppHeader } from './components/app-header';
 import { IncidentAssignmentDemo } from './components/incident-assignment-demo';
-import { IncidentListView } from './components/incident-list-view';
 import { IncidentValidationView } from './components/incident-validation-view';
 import { LoginView } from './components/login-view';
-import { DashboardAuditoria } from './components/dashboard-auditoria';
+import { DashboardAuditoria, IncidentListView } from './components/lazy-views';
 import { PANEL_CLASS } from './constants/incident-styles';
 import { useAuth } from './hooks/use-auth';
 import { useTheme } from './hooks/use-theme';
-import { isAdministrativeRole, puedeConsultarAuditoria } from './types/user';
+import { canReadIncidentDetail, isAdministrativeRole, puedeConsultarAuditoria } from './types/user';
 
 function readIncidentIdFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get('incidencia')?.trim() || null;
@@ -28,30 +27,32 @@ function App() {
     const leerVista = () => {
       setVistaAuditoria(new URLSearchParams(window.location.search).get('vista') === 'auditoria');
       setIncidentId(readIncidentIdFromUrl());
+      setShowAssignmentDemo(false);
     };
     window.addEventListener('popstate', leerVista);
     return () => window.removeEventListener('popstate', leerVista);
   }, []);
-  const navegarAuditoria = (abrir: boolean) => {
+  const navigate = (id: string | null, audit: boolean, replace = false) => {
     const parametros = new URLSearchParams(window.location.search);
-    if (abrir) parametros.set('vista', 'auditoria');
+    if (audit) parametros.set('vista', 'auditoria');
     else parametros.delete('vista');
-    parametros.delete('incidencia');
-    window.history.pushState(null, '', `${window.location.pathname}${parametros.size ? `?${parametros}` : ''}`);
-    setVistaAuditoria(abrir);
-    setIncidentId(null);
-  };
-
-  const handleBack = () => {
-    setIncidentId(null);
+    if (id && !audit) parametros.set('incidencia', id);
+    else parametros.delete('incidencia');
+    const url = `${window.location.pathname}${parametros.size ? `?${parametros}` : ''}${window.location.hash}`;
+    if (replace) window.history.replaceState(null, '', url);
+    else window.history.pushState(null, '', url);
+    setVistaAuditoria(audit);
+    setIncidentId(audit ? null : id);
     setShowAssignmentDemo(false);
   };
+  const navegarAuditoria = (abrir: boolean) => navigate(null, abrir);
+
+  const handleBack = () => navigate(null, false);
 
   const handleLogout = () => {
     auth.logout();
-    handleBack();
+    navigate(null, false, true);
     setHasEnteredDemo(false);
-    setVistaAuditoria(new URLSearchParams(window.location.search).get('vista') === 'auditoria');
     setLogoutNotification('Sesión cerrada y token eliminado del navegador.');
   };
 
@@ -70,12 +71,23 @@ function App() {
     );
   }
 
+  if (auth.restoreBlocked && auth.user?.source === 'backend') {
+    return <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-3 p-5 text-zinc-900 dark:text-zinc-100">
+      <h1 className="text-xl font-semibold">No se pudo comprobar tu sesión</h1>
+      <p role="status">El servidor no responde. Tu sesión guardada no se ha eliminado; vuelve a comprobarla antes de acceder al panel.</p>
+      <div className="flex gap-3"><button type="button" className="underline" onClick={auth.retryRestore}>Reintentar</button>
+        <button type="button" className="underline" onClick={handleLogout}>Cerrar sesión</button></div>
+    </main>;
+  }
   const user = auth.user;
   const token = user?.source === 'backend' ? auth.token?.accessToken ?? null : null;
+  const selectedIncidentId = user && canReadIncidentDetail(user.role) ? incidentId : null;
+  const assignmentDemoOpen = import.meta.env.DEV && showAssignmentDemo && user?.source === 'mock' && isAdministrativeRole(user.role);
   const viewProps = { isDarkMode, onToggleTheme: toggleTheme, onLogout: handleLogout };
 
   return (
     <div className="min-h-screen bg-zinc-50 font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+      <Suspense fallback={<p role="status" className="p-5 text-sm text-zinc-600 dark:text-zinc-400">Cargando panel.</p>}>
       {!user || (user.source === 'mock' && !hasEnteredDemo) ? (
         <LoginView
           auth={auth}
@@ -106,19 +118,19 @@ function App() {
       ) : (
         <>
           <IncidentListView
-            key={`${user.source}:${user.id}`}
-            active={!incidentId && !showAssignmentDemo}
+            key={`${user.source}:${user.id}:${user.role}:${token}`}
+            active={!selectedIncidentId && !assignmentDemoOpen}
             user={user}
             token={token}
-            onOpenIncident={setIncidentId}
+            onOpenIncident={(id) => { if (canReadIncidentDetail(user.role)) navigate(id, false); }}
             onOpenAudit={user.source === 'backend' && puedeConsultarAuditoria(user.role) ? () => navegarAuditoria(true) : undefined}
             onOpenAssignmentDemo={
-              import.meta.env.DEV && isAdministrativeRole(user.role) ? () => setShowAssignmentDemo(true) : undefined
+              import.meta.env.DEV && user.source === 'mock' && isAdministrativeRole(user.role) ? () => setShowAssignmentDemo(true) : undefined
             }
             {...viewProps}
           />
-          {(incidentId || showAssignmentDemo) && (
-            import.meta.env.DEV && showAssignmentDemo ? (
+          {(selectedIncidentId || assignmentDemoOpen) && (
+            assignmentDemoOpen ? (
               <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
                 <AppHeader
                   user={user}
@@ -130,8 +142,8 @@ function App() {
               </div>
             ) : (
               <IncidentValidationView
-                key={incidentId}
-                incidentId={incidentId}
+                key={`${user.source}:${user.id}:${user.role}:${token}:${selectedIncidentId}`}
+                incidentId={selectedIncidentId}
                 user={user}
                 token={token}
                 onBack={handleBack}
@@ -141,6 +153,7 @@ function App() {
           )}
         </>
       )}
+      </Suspense>
     </div>
   );
 }

@@ -25,7 +25,7 @@ interface IncidentMapPanelProps {
   loading: boolean;
   error: string | null;
   onRetry: () => void;
-  onOpenIncident: (id: string) => void;
+  onOpenIncident?: (id: string) => void;
   categories?: readonly IncidentCategory[];
   onViewportChange?: (viewport: IncidentMapViewport, view: IncidentMapViewState) => void;
   initialView?: IncidentMapViewState;

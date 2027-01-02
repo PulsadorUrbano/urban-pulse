@@ -1,6 +1,6 @@
 # DELETE /internal/push-tokens
 
-- Estado: implementado en #327; sin consumidores todavía.
+- Estado: implementado en #327; lo utiliza `notification-service`.
 - Revisión: 2026-12-28.
 - Finalidad: eliminar un móvil cuando Expo indica que su token ya no es válido, por ejemplo porque se desinstaló la app.
 - Acceso: solo entre servicios, con `Authorization: Bearer <NOTIFICATIONS_INTERNAL_TOKEN>`. No admite el JWT de usuario. Sin token configurado, siempre responde 401.

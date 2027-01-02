@@ -1,19 +1,20 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, AlertTriangle, ChevronRight, List } from 'lucide-react';
 
-import { STATUS_LABELS } from '../constants/incident-labels';
+import { PRIORITY_LABELS, STATUS_LABELS } from '../constants/incident-labels';
 import {
   ALERT_CLASSES,
   BTN_SECONDARY_CLASS,
   NEUTRAL_BADGE_CLASS,
   PANEL_CLASS,
+  PRIORITY_BADGE_CLASSES,
   STATUS_DOT_CLASSES,
 } from '../constants/incident-styles';
 import { useIncidentCategories } from '../hooks/use-incident-categories';
 import { useIncidentFilters } from '../hooks/use-incident-filters';
 import { useMapIncidents } from '../hooks/use-map-incidents';
 import type { IncidentMapViewport, IncidentMapViewState } from '../types/incident-map';
-import { isAdministrativeRole, type SessionUser } from '../types/user';
+import { canReadIncidentDetail, canViewIncidentList, canViewIncidentMap, type SessionUser } from '../types/user';
 import { toPageFilters } from '../utils/incident-filters';
 import { AppHeader } from './app-header';
 import { IncidentFilters } from './incident-filters';
@@ -39,26 +40,32 @@ export function IncidentListView({
 }: IncidentListViewProps) {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
-  const canViewGlobalList = isAdministrativeRole(user.role);
-  const accessToken = user.source === 'backend' && canViewGlobalList ? sessionToken : null;
+  const canViewGlobalList = canViewIncidentList(user.role);
+  const canViewMap = canViewIncidentMap(user.role);
+  const accessToken = user.source === 'backend' && canViewMap ? sessionToken : null;
   // El panel conserva su estado al abrir el detalle, pero suspende las consultas de incidencias.
   const token = active ? accessToken : null;
-  const filterControls = useIncidentFilters(token);
+  const canViewWorklist = ['department', 'team', 'technician'].includes(user.role);
+  const listToken = canViewGlobalList || canViewWorklist ? token : null;
+  const filterControls = useIncidentFilters(listToken, canViewWorklist);
   const { items, hasMore, loading, error, loadMore, retry, isActive } = filterControls;
   const categories = useIncidentCategories(Boolean(accessToken));
   const [viewport, setViewport] = useState<IncidentMapViewport | null>(null);
   const [mapView, setMapView] = useState<IncidentMapViewState | undefined>(undefined);
   const map = useMapIncidents(user, token, viewport, toPageFilters(filterControls.filters));
+  useEffect(() => { if (filterControls.accessStatus === 401 || map.accessStatus === 401) onLogout(); }, [filterControls.accessStatus, map.accessStatus, onLogout]);
   const handleViewportChange = useCallback((nextViewport: IncidentMapViewport, nextView: IncidentMapViewState) => {
     setViewport(nextViewport);
     setMapView(nextView);
   }, []);
 
+  useEffect(() => { if (active && typeof document !== 'undefined') document.getElementById('incident-list-title')?.focus(); }, [active]);
   const pendingCount = items.filter((item) => item.status === 'reported').length;
   const activeCount = items.filter(
-    (item) => item.status === 'validated' || item.status === 'assigned' || item.status === 'in_progress',
+    (item) => item.status === 'validated' || item.status === 'assigned' || item.status === 'in_progress' || item.status === 'reopened',
   ).length;
-  const resolvedCount = items.filter((item) => item.status === 'resolved').length;
+  const resolvedCount = items.filter((item) => item.status === 'resolved' || item.status === 'closed').length;
+  const rejectedCount = items.filter((item) => item.status === 'rejected').length;
 
   return (
     <div hidden={!active}>
@@ -72,12 +79,12 @@ export function IncidentListView({
       <main className="mx-auto w-full max-w-[1440px] px-3 py-2.5 sm:px-5" aria-labelledby="incident-list-title">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <h1
-            id="incident-list-title"
+            id="incident-list-title" tabIndex={-1}
             className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100"
           >
             Incidencias
           </h1>
-          {token && (
+          {listToken && (
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
               <span>
                 <strong className="font-semibold text-zinc-900 dark:text-zinc-100">{items.length}</strong>{' '}
@@ -85,19 +92,24 @@ export function IncidentListView({
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                <strong className="font-semibold text-zinc-900 dark:text-zinc-100">{pendingCount}</strong>{' '}
-                {pendingCount === 1 ? 'pendiente' : 'pendientes'}
+                <strong className="font-semibold text-zinc-900 dark:text-zinc-100">{canViewWorklist ? pendingCount + activeCount : pendingCount}</strong>{' '}
+                {(canViewWorklist ? pendingCount + activeCount : pendingCount) === 1 ? 'pendiente' : 'pendientes'}
               </span>
+              {!canViewWorklist && <>
               <span aria-hidden="true">·</span>
               <span>
                 <strong className="font-semibold text-zinc-900 dark:text-zinc-100">{activeCount}</strong>{' '}
                 en gestión
               </span>
+              </>}
               <span aria-hidden="true">·</span>
               <span>
                 <strong className="font-semibold text-zinc-900 dark:text-zinc-100">{resolvedCount}</strong>{' '}
-                {resolvedCount === 1 ? 'resuelta' : 'resueltas'}
+                resueltas/cerradas
               </span>
+              <span aria-hidden="true"> / </span>
+              <span>{rejectedCount} descartadas</span>
+              {hasMore && <span>(resultados parciales)</span>}
             </p>
           )}
         </div>
@@ -107,11 +119,11 @@ export function IncidentListView({
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="font-medium">
-                {canViewGlobalList
+                {canViewMap
                   ? 'Inicia sesión con el backend para consultar las incidencias.'
-                  : 'El listado de incidencias está disponible para administración.'}
+                  : 'Tu perfil no tiene acceso a estas incidencias.'}
               </p>
-              {canViewGlobalList && onOpenAssignmentDemo && (
+              {import.meta.env.DEV && canViewGlobalList && onOpenAssignmentDemo && (
                 <button type="button" onClick={onOpenAssignmentDemo} className="mt-1.5 font-semibold underline">
                   Abrir demostración de asignaciones
                 </button>
@@ -120,7 +132,12 @@ export function IncidentListView({
           </div>
         )}
 
-        {token && <IncidentFilters controls={filterControls} categories={categories} />}
+        {token && <IncidentFilters controls={filterControls} categories={categories} showSort={canViewGlobalList} />}
+        {token && !canViewGlobalList && !canViewWorklist && (
+          <p role="status" className="mb-2 text-xs text-zinc-600 dark:text-zinc-400">
+            El listado completo todavía no está disponible para tu perfil. Consulta las incidencias de tu ámbito en el mapa y acerca el zoom para ver los puntos.
+          </p>
+        )}
 
         {token && (
           <div className="grid gap-3 lg:h-[calc(100vh-9.5rem)] lg:min-h-[480px] lg:grid-cols-[minmax(0,1.45fr)_minmax(340px,1fr)]">
@@ -133,14 +150,14 @@ export function IncidentListView({
                 categories={categories.items}
                 onViewportChange={handleViewportChange}
                 initialView={mapView}
-                onOpenIncident={onOpenIncident}
+                onOpenIncident={canReadIncidentDetail(user.role) ? onOpenIncident : undefined}
                 isDarkMode={isDarkMode}
                 highlightedId={highlightedId}
                 onHoverIncident={setHighlightedId}
               />
             </section>
 
-            <section
+            {listToken ? <section
               aria-labelledby="incident-results-title"
               className={`${PANEL_CLASS} flex min-w-0 flex-col overflow-hidden lg:h-full`}
             >
@@ -151,7 +168,7 @@ export function IncidentListView({
                     id="incident-results-title"
                     className="text-xs font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-300"
                   >
-                    Listado
+                    {canViewWorklist ? 'Listado de trabajo' : 'Listado'}
                   </h2>
                 </div>
                 <span className="text-xs font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
@@ -217,6 +234,7 @@ export function IncidentListView({
                                   month: 'short',
                                 })}
                               </time>
+                              {incident.priority && <span className={PRIORITY_BADGE_CLASSES[incident.priority]}>Prioridad {PRIORITY_LABELS[incident.priority]}</span>}
                               <span className={NEUTRAL_BADGE_CLASS}>
                                 {STATUS_LABELS[incident.status]}
                               </span>
@@ -272,7 +290,23 @@ export function IncidentListView({
                   )}
                 </div>
               )}
-            </section>
+            </section> : (
+              <section aria-label="Incidencias visibles en el mapa" className={`${PANEL_CLASS} flex min-w-0 flex-col overflow-hidden lg:h-full`}>
+                <h2 className="border-b border-zinc-200/80 px-3 py-2 text-xs font-semibold dark:border-zinc-800/80">Incidencias visibles en el mapa</h2>
+                {map.data?.mode === 'points' && !map.loading && !map.error && map.data.items.length > 0 ? (
+                  <ul className="up-scroll-pane flex-1 divide-y divide-zinc-200/70 overflow-y-auto dark:divide-zinc-800/70">
+                    {map.data.items.map((point) => (
+                      <li key={point.id} className="px-3 py-2 text-sm">
+                        {canReadIncidentDetail(user.role) ? (
+                          <button type="button" onClick={() => onOpenIncident(point.id)} className="w-full text-left font-medium underline">{point.title}</button>
+                        ) : <span className="font-medium">{point.title}</span>}
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">{STATUS_LABELS[point.status]}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="p-3 text-xs text-zinc-600 dark:text-zinc-400">{map.loading ? 'Cargando mapa.' : map.error ? 'No se pudo consultar el mapa.' : 'Acerca el mapa para consultar las incidencias visibles.'}</p>}
+              </section>
+            )}
           </div>
         )}
       </main>

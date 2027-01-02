@@ -443,7 +443,7 @@
     0 3px 10px rgb(0 0 0 / 0.55);
 }
 
-.up-point-group--high {
+.up-point-group--high, .up-cluster--high {
   border-color: #b91c1c;
   color: #991b1b;
   box-shadow:
@@ -451,7 +451,7 @@
     0 3px 8px rgb(9 9 11 / 0.18);
 }
 
-.dark .up-point-group--high {
+.dark .up-point-group--high, .dark .up-cluster--high {
   border-color: #dc2626;
   color: #fca5a5;
   box-shadow:
@@ -459,7 +459,7 @@
     0 3px 10px rgb(0 0 0 / 0.55);
 }
 
-.up-point-group--medium {
+.up-point-group--medium, .up-cluster--medium {
   border-color: #b45309;
   color: #92400e;
   box-shadow:
@@ -467,7 +467,7 @@
     0 3px 8px rgb(9 9 11 / 0.18);
 }
 
-.dark .up-point-group--medium {
+.dark .up-point-group--medium, .dark .up-cluster--medium {
   border-color: #d97706;
   color: #fcd34d;
   box-shadow:
