@@ -64,7 +64,10 @@ export class MapaIncidenciasService {
       (cursor && cursor.ordenTrabajo === undefined)
     )
       throw new BadRequestException('Consulta de trabajo no válida');
-    const condiciones = [ambitoMapa(usuario)];
+    const condiciones = [
+      ambitoMapa(usuario),
+      Prisma.sql`i."principalId" IS NULL`,
+    ];
     if (filtros.status)
       condiciones.push(
         Prisma.sql`i.status = ${filtros.status}::"IncidentStatus"`,

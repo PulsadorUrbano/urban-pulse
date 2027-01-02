@@ -277,6 +277,10 @@ await conBaseDesechable(
         technicianId: tecnico.id,
       });
       await exigir(200, 'GET', `/${principal}/children`, jefatura);
+      for (const usuario of [jefatura, tecnico])
+        assert.deepEqual(ids(await exigir(200, 'GET', '/worklist', usuario)), [
+          principal,
+        ]);
       await exigir(200, 'GET', `/${hija}`, tecnico);
       await exigir(404, 'GET', `/${principal}/children`, ajena);
       const destinatarios = new DestinatariosService(prisma);
