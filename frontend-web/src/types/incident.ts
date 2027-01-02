@@ -34,6 +34,15 @@ export interface IncidentLocation {
   createdAt: string;
 }
 
+// Contexto urbano guardado al registrar la incidencia.
+export interface UrbanContextSummary {
+  weather: string | null;
+  traffic: string | null;
+  mobility: string | null;
+  environment: string | null;
+  demography: number | null;
+}
+
 // Detalle completo de una incidencia (GET /incidents/:id y respuestas de PATCH).
 export interface IncidentDetail {
   id: string;
@@ -51,6 +60,11 @@ export interface IncidentDetail {
   status: IncidentStatus;
   priority: IncidentPriority;
   createdAt: string;
+  urbanContext?: UrbanContextSummary | null;
+  // Solo en GET /incidents/:id para personal municipal; las respuestas de PATCH no los incluyen.
+  principalId?: string | null;
+  childrenCount?: number;
+  version?: number;
 }
 
 // Resumen del listado GET /incidents?civicId=...

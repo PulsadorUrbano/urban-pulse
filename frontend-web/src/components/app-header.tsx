@@ -14,6 +14,7 @@ interface AppHeaderProps {
   extraActions?: ReactNode;
   maxWidthClass?: string;
   onOpenAudit?: () => void;
+  onOpenDuplicates?: () => void;
 }
 
 function initialsOf(name: string): string {
@@ -33,6 +34,7 @@ export function AppHeader({
   extraActions,
   maxWidthClass = 'max-w-[1440px]',
   onOpenAudit,
+  onOpenDuplicates,
 }: AppHeaderProps) {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -91,6 +93,12 @@ export function AppHeader({
 
         <div className="flex items-center gap-2">
           {extraActions}
+          {onOpenDuplicates && (
+            <button type="button" onClick={onOpenDuplicates}
+              className="rounded-md px-2 py-1 text-xs font-medium text-blue-700 hover:bg-zinc-100 dark:text-blue-400 dark:hover:bg-zinc-800">
+              Duplicadas
+            </button>
+          )}
           {onOpenAudit && (
             <button type="button" onClick={onOpenAudit}
               className="rounded-md px-2 py-1 text-xs font-medium text-blue-700 hover:bg-zinc-100 dark:text-blue-400 dark:hover:bg-zinc-800">

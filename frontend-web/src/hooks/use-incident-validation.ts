@@ -78,10 +78,16 @@ export function useIncidentValidation(incidentId: string | null, token: string |
     : isCurrent ? loaded.error : null;
   const loading = Boolean(token && requestKey && !isCurrent);
 
-  // Sustituye la incidencia cargada por la respuesta de un PATCH.
+  // Aplica la respuesta de un PATCH. Conserva el grupo y el contexto, que solo llegan con el detalle.
   const setIncident = useCallback(
     (updated: IncidentDetail) => {
-      if (requestKey) setLoaded({ key: requestKey, incident: updated, error: null });
+      if (!requestKey) return;
+      setLoaded((previous) => ({
+        key: requestKey,
+        incident: previous?.key === requestKey && previous.incident?.id === updated.id
+          ? { ...previous.incident, ...updated } : updated,
+        error: null,
+      }));
     },
     [requestKey],
   );

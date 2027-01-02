@@ -101,12 +101,21 @@ Comprobado el 2027-01-02 con `verify:avisos-agrupacion`, que ejecuta el backend 
 
 ## 7. Fase 5 — Web municipal (#343)
 
-- [ ] Panel de sugerencias con razones, elección de principal, motivo y confirmación sin doble envío.
-- [ ] Hijas dentro del detalle de la principal, con opción de separar y recarga tras un conflicto.
-- [ ] Vista del contexto guardado (AEMET y otras fuentes) de la principal y de sus hijas.
-- [ ] Recuentos de listado, mapa y métricas por grupo.
-- [ ] Pruebas de permisos, errores, ausencia de candidatos y accesibilidad básica.
+- [x] Panel de sugerencias con razones, elección de principal, motivo y confirmación sin doble envío.
+- [x] Hijas dentro del detalle de la principal, con opción de separar y recarga tras un conflicto.
+- [x] Vista del contexto guardado (AEMET y otras fuentes) de la principal y de sus hijas.
+- [x] Recuentos de listado, mapa y métricas por grupo.
+- [x] Pruebas de permisos, errores, ausencia de candidatos y accesibilidad básica.
 - Salida: AC01 y AC10.
+
+Comprobado el 2027-01-02 en el navegador, con el backend real, una base temporal, datos ficticios y las cuentas de administración y de un técnico:
+
+- Con un cambio ajeno mientras el diálogo estaba abierto, unir da un conflicto; se recargan los datos y se une sin volver a escribir el motivo.
+- Al unir, el listado y el mapa pasan de cuatro incidencias a tres.
+- Validar la principal cambia también la hija. Separarla la devuelve a su gestión propia.
+- El técnico ve el grupo, pero no puede separar ni abrir las sugerencias.
+
+La lista de hijas incluye ahora su contexto guardado, sin consultar el servicio externo. El detalle y los límites están en el [plan web](../../../../frontend-web/docs/spec/features/02-01-27-unificacion-reportes-web/plan.md). Falta recorrerlo con fotos: queda para la fase 7.
 
 ## 8. Fase 6 — Móvil (#344)
 
@@ -118,6 +127,8 @@ Comprobado el 2027-01-02 con `verify:avisos-agrupacion`, que ejecuta el backend 
 ## 9. Fase 7 — Verificación integral (#345)
 
 - [ ] Recorrer AC01-AC11 en un entorno aislado, con datos ficticios, roles reales y sin DEV_MODE.
+- [ ] Recorrer la web con fotos en la unión y en el detalle.
+- [ ] Probar el envío real de correo y push a destinatarios de prueba, acordado para el final.
 - [ ] Registrar comandos, versión, resultados y defectos, también lo no ejecutado.
 - [ ] Actualizar el [diseño](../../../disenyo/disenyo.md) y el ADR con lo implementado, y abrir la PR a `dev`.
 

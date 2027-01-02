@@ -8,10 +8,10 @@ import { IncidentValidationView } from '../../components/incident-validation-vie
 import type { BackendUser } from '../../types/user';
 import { createHookHarness } from '../hooks/hook-harness';
 
-const mocks = vi.hoisted(() => ({ useState: vi.fn(), useEffect: vi.fn(), auth: vi.fn(), list: vi.fn(), detail: vi.fn(), login: vi.fn(), audit: vi.fn() }));
+const mocks = vi.hoisted(() => ({ useState: vi.fn(), useEffect: vi.fn(), auth: vi.fn(), list: vi.fn(), detail: vi.fn(), login: vi.fn(), audit: vi.fn(), duplicates: vi.fn() }));
 vi.mock('react', async (original) => ({ ...await original<typeof import('react')>(), useState: mocks.useState, useEffect: mocks.useEffect }));
 vi.mock('../../components/dashboard-auditoria', () => ({ DashboardAuditoria: mocks.audit }));
-vi.mock('../../components/lazy-views', () => ({ IncidentListView: mocks.list, DashboardAuditoria: mocks.audit }));
+vi.mock('../../components/lazy-views', () => ({ IncidentListView: mocks.list, DashboardAuditoria: mocks.audit, DuplicatesView: mocks.duplicates }));
 vi.mock('../../components/app-header', () => ({ AppHeader: () => null }));
 vi.mock('../../hooks/use-auth', () => ({ useAuth: mocks.auth }));
 vi.mock('../../hooks/use-theme', () => ({ useTheme: () => ({ isDarkMode: false, toggleTheme: vi.fn() }) }));
@@ -58,6 +58,7 @@ beforeEach(() => {
   mocks.list.mockReturnValue(null);
   mocks.detail.mockReturnValue(null);
   mocks.login.mockReturnValue(null);
+  mocks.duplicates.mockReturnValue(null);
   mocks.auth.mockReturnValue({ user, token: { accessToken: 'token' }, isRestoringSession: false, logout: vi.fn() });
   const location = { search: '', pathname: '/', hash: '' };
   const navigate = (_state: unknown, _title: string, url: string) => { location.search = new URL(url, 'http://localhost').search; };
@@ -166,4 +167,24 @@ it('no monta ninguna vista privada si la revalidacion de una sesion real no pudo
   const html = renderToStaticMarkup(harness.render(() => App()));
   expect(html).toContain('No se pudo comprobar');
   expect(mocks.list).not.toHaveBeenCalled(); expect(mocks.detail).not.toHaveBeenCalled(); expect(mocks.audit).not.toHaveBeenCalled();
+});
+
+it.each(['admin', 'administrative'])('el rol %s abre las duplicadas y pasa de ellas al detalle', (role) => {
+  mocks.auth.mockReturnValue({ user: { ...user, role }, token: { accessToken: 'jwt' } });
+  render();
+  mocks.list.mock.calls.at(-1)?.[0].onOpenDuplicates();
+  expect(window.location.search).toBe('?vista=duplicadas');
+  render();
+  mocks.duplicates.mock.calls.at(-1)?.[0].onOpenIncident('principal');
+  expect(window.location.search).toBe('?incidencia=principal');
+  render();
+  expect(mocks.detail.mock.calls.at(-1)?.[0].incidentId).toBe('principal');
+});
+
+it.each(['analyst', 'department', 'team', 'technician'])('el rol %s no accede a las duplicadas ni por enlace directo', (role) => {
+  mocks.auth.mockReturnValue({ user: { ...user, role }, token: { accessToken: 'jwt' } });
+  Object.assign(window.location, { search: '?vista=duplicadas' });
+  render();
+  expect(mocks.duplicates).not.toHaveBeenCalled();
+  expect(mocks.list.mock.calls.at(-1)?.[0].onOpenDuplicates).toBeUndefined();
 });

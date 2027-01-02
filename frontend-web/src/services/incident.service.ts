@@ -11,7 +11,9 @@ import {
   type IncidentLocation,
   type IncidentPageFilters,
   type IncidentPriority,
+  type IncidentStatus,
   type IncidentSummary,
+  type UrbanContextSummary,
 } from '../types/incident';
 import {
   bearerHeader,
@@ -90,6 +92,23 @@ function isIncidentImage(value: unknown): value is CreatedIncidentImage {
   );
 }
 
+export function isIncidentStatus(value: unknown): value is IncidentStatus {
+  return INCIDENT_STATUSES.some((status) => status === value);
+}
+
+export function isIncidentPriority(value: unknown): value is IncidentPriority {
+  return INCIDENT_PRIORITIES.some((priority) => priority === value);
+}
+
+export function isUrbanContext(value: unknown): value is UrbanContextSummary {
+  return isRecord(value)
+    && isNullableString(value.weather)
+    && isNullableString(value.traffic)
+    && isNullableString(value.mobility)
+    && isNullableString(value.environment)
+    && isNullableNumber(value.demography);
+}
+
 export function isIncidentDetail(value: unknown): value is IncidentDetail {
   return (
     isRecord(value) &&
@@ -106,10 +125,13 @@ export function isIncidentDetail(value: unknown): value is IncidentDetail {
     isIncidentLocation(value.location) &&
     Array.isArray(value.images) &&
     value.images.every(isIncidentImage) &&
-    INCIDENT_STATUSES.some((status) => status === value.status) &&
-    typeof value.priority === 'string' &&
-    (INCIDENT_PRIORITIES as readonly string[]).includes(value.priority) &&
-    typeof value.createdAt === 'string'
+    isIncidentStatus(value.status) &&
+    isIncidentPriority(value.priority) &&
+    typeof value.createdAt === 'string' &&
+    (value.urbanContext === undefined || value.urbanContext === null || isUrbanContext(value.urbanContext)) &&
+    (value.principalId === undefined || isNullableString(value.principalId)) &&
+    (value.childrenCount === undefined || typeof value.childrenCount === 'number') &&
+    (value.version === undefined || typeof value.version === 'number')
   );
 }
 
