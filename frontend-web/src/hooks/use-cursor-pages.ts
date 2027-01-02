@@ -46,13 +46,15 @@ export function useCursorPages<T>(load: LoadPage<T> | null, keyOf: (item: T) => 
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setResult((previous) => {
-          const keep = requested.cursor && previous?.request.load === requested.load ? previous : null;
+          const accessStatus = error instanceof IncidentAccessError ? error.status : null;
+          // Sin acceso no se conserva nada de lo que ya se había cargado.
+          const keep = !accessStatus && requested.cursor && previous?.request.load === requested.load ? previous : null;
           return {
             request: requested,
             items: keep?.items ?? [],
             nextCursor: keep?.nextCursor ?? null,
             error: error instanceof Error ? error.message : 'No se pudieron cargar los datos.',
-            accessStatus: error instanceof IncidentAccessError ? error.status : null,
+            accessStatus,
           };
         });
       });
@@ -70,7 +72,7 @@ export function useCursorPages<T>(load: LoadPage<T> | null, keyOf: (item: T) => 
     loadMore: () => {
       if (!loading && current?.nextCursor) setRequested({ load, cursor: current.nextCursor });
     },
-    retry: () => { if (!loading) setRequested({ ...requested }); },
+    retry: () => { if (!loading) setRequested(current?.accessStatus ? { load } : { ...requested }); },
     reload: () => setRequested({ load }),
   };
 }

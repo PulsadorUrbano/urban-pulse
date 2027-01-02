@@ -65,6 +65,30 @@ it('informa de un rechazo de acceso', async () => {
   expect(render().accessStatus).toBe(401);
 });
 
+it.each([401, 403] as const)('retira lo cargado y el cursor si otra página responde %i', async (status) => {
+  load.mockResolvedValueOnce({ items: [{ id: '1' }], nextCursor: 'c' });
+  render();
+  await flushPromises();
+  load.mockRejectedValueOnce(new IncidentAccessError(status, 'Acceso denegado'));
+  render().loadMore();
+  render();
+  await flushPromises();
+  await flushPromises();
+  expect(render()).toMatchObject({ items: [], hasMore: false, accessStatus: status, error: 'Acceso denegado' });
+
+  render().loadMore();
+  render();
+  expect(load).toHaveBeenCalledTimes(2);
+
+  // Reintentar empieza de nuevo, sin el cursor anterior.
+  load.mockResolvedValueOnce({ items: [{ id: '1' }], nextCursor: null });
+  render().retry();
+  render();
+  await flushPromises();
+  expect(load.mock.calls[2][0]).toBeUndefined();
+  expect(render()).toMatchObject({ items: [{ id: '1' }], accessStatus: null });
+});
+
 it('al recargar descarta una respuesta anterior que llega tarde', async () => {
   const late = deferred<CursorPage<Row>>();
   load.mockReturnValueOnce(late.promise);

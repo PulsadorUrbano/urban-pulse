@@ -74,6 +74,7 @@ No hay mock: unir y separar cambia datos compartidos y simularlo daría una conf
 5. Un grupo cuenta una vez en el listado y el mapa.
 6. Los demás roles no acceden a las sugerencias ni a separar, tampoco por enlace directo.
 7. Sin candidatas o con un error, la vista lo distingue y permite reintentar.
+8. Ante un 401 o 403 desaparecen los datos cargados y el cursor; ante un fallo de red se conservan.
 
 ## Estrategia de verificación
 

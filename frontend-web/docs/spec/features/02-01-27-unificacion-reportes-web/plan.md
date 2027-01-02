@@ -67,6 +67,7 @@ El recorrido se hizo con el backend compilado, una base PostGIS temporal y cuent
 | 5 | Navegador: de 4 a 3 en listado y mapa al unir | Cumplido |
 | 6 | Navegador con el técnico; `app-navigation.test.tsx` para los demás roles | Cumplido |
 | 7 | `duplicates-view.test.tsx` | Cumplido |
+| 8 | `use-cursor-pages.test.ts`; añadido tras la revisión de la PR | Cumplido |
 
 - Decisiones: las hijas se vuelven a leer tras cambiar la principal, porque el backend les aplica el mismo cambio.
 - Limitaciones: no se probó en el navegador con fotos ni con un lector de pantalla, y los datos de contexto del recorrido eran ficticios. Una pareja separada puede volver a sugerirse. Abrir un detalle sigue consultando el servicio de contexto para esa incidencia, como antes.
