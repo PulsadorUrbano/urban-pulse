@@ -11,7 +11,7 @@ Son obligatorios `expectedChildVersion` (la `version` de la hija) y `reason` (de
 
 ## Efecto
 
-La hija conserva el estado, la prioridad y la asignación que tenga, y vuelve a gestionarse por separado. La separación queda en `grouping_changes` y no genera avisos.
+La hija conserva el estado, la prioridad y la asignación que tenga, y vuelve a gestionarse por separado. La separación queda en `grouping_changes` y no genera avisos. Una petición anterior a otra unión o separación de la hija responde 409.
 
 ## Respuesta 200
 

@@ -137,18 +137,20 @@ await conBaseDesechable(
         return id;
       }
       const leer = (id) => prisma.incident.findUniqueOrThrow({ where: { id } });
+      // La misma versión que recibe la web al abrir el detalle.
+      const version = async (id) =>
+        (await exigir(200, 'GET', `/${id}`, admin)).version;
       async function unir(principal, hija, usuario = admin) {
-        const [p, h] = [await leer(principal), await leer(hija)];
         return pedir('POST', `/${principal}/merge`, usuario, {
           childId: hija,
-          expectedVersion: Number(p.versionAuditoria),
-          expectedChildVersion: Number(h.versionAuditoria),
+          expectedVersion: await version(principal),
+          expectedChildVersion: await version(hija),
           reason: 'Mismo problema',
         });
       }
       async function separar(principal, hija, usuario = admin) {
         return pedir('POST', `/${principal}/children/${hija}/split`, usuario, {
-          expectedChildVersion: Number((await leer(hija)).versionAuditoria),
+          expectedChildVersion: await version(hija),
           reason: 'Eran distintas',
         });
       }
@@ -453,6 +455,41 @@ await conBaseDesechable(
         expectedVersion: 9,
       });
       console.log('Correcto: las uniones no permitidas no modifican nada.');
+
+      // Peticiones antiguas, sin eventos que cambien la versión de auditoría.
+      const [pr, hr] = [await crear(ana), await crear(luis)];
+      const union = {
+        childId: hr,
+        expectedVersion: await version(pr),
+        expectedChildVersion: await version(hr),
+        reason: 'Mismo problema',
+      };
+      const primera = await exigir(200, 'POST', `/${pr}/merge`, admin, union);
+      const trasUnir = await contar();
+      assert.deepEqual(
+        await exigir(200, 'POST', `/${pr}/merge`, admin, union),
+        primera,
+      );
+      assert.deepEqual(await contar(), trasUnir);
+      const separacion = {
+        expectedChildVersion: primera.child.version,
+        reason: 'Eran distintas',
+      };
+      const rutaSeparar = `/${pr}/children/${hr}/split`;
+      await exigir(200, 'POST', rutaSeparar, admin, separacion);
+      await exigir(409, 'POST', `/${pr}/merge`, admin, union);
+      assert.equal((await leer(hr)).principalId, null);
+      assert.equal((await unir(pr, hr)).estado, 200);
+      await exigir(409, 'POST', rutaSeparar, admin, separacion);
+      assert.equal((await leer(hr)).principalId, pr);
+      assert.equal(
+        (await contar()).eventos,
+        trasUnir.eventos,
+        'Unir y separar sin cambios de estado no generan eventos',
+      );
+      console.log(
+        'Correcto: una petición antigua no deshace una unión o separación posterior.',
+      );
 
       // 7. Un fallo a mitad de la cascada lo revierte todo.
       const p7 = await crear(ana);

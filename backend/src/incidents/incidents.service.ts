@@ -27,6 +27,7 @@ import {
   aplicarEstado,
   aplicarPrioridad,
   buscarHijas,
+  calcularVersion,
   exigirSinPrincipal,
 } from './cambios-incidencia.js';
 import { normalizeCategoryName } from './category.js';
@@ -392,7 +393,10 @@ export class IncidentsService {
     try {
       incident = await this.prisma.incident.findUnique({
         where: { id: id.toLowerCase() },
-        include: { ...incluirAgregado, _count: { select: { hijas: true } } },
+        include: {
+          ...incluirAgregado,
+          _count: { select: { hijas: true, cambiosAgrupacion: true } },
+        },
       });
     } catch {
       throw this.errorPersistencia('consultar la incidencia');
@@ -403,7 +407,7 @@ export class IncidentsService {
         ...this.serializar(incident),
         principalId: incident.principalId,
         childrenCount: incident._count.hijas,
-        version: Number(incident.versionAuditoria),
+        version: calcularVersion(incident),
       };
     if (incident.civicId !== usuario.ciudadanoId?.toLowerCase())
       throw new NotFoundException('La incidencia no existe');

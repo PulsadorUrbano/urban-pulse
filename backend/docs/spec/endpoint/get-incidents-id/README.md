@@ -19,4 +19,4 @@ Errores: 400 UUID inválido; 401 JWT inválido; 403 rol o perfil no permitido; 4
 
 ## Agrupación (#340)
 
-El personal municipal que accede por su ámbito recibe además `principalId` (UUID o null), `childrenCount` y `version`, que se envía al unir o separar. La ciudadanía no recibe estos campos. [Especificación](../../../../../docs/spec/features/27-01-01-unificacion-reportes/spec.md).
+El personal municipal que accede por su ámbito recibe además `principalId` (UUID o null), `childrenCount` y `version`, que se envía al unir o separar y cambia con cada evento, unión o separación de la incidencia. La ciudadanía no recibe estos campos. [Especificación](../../../../../docs/spec/features/27-01-01-unificacion-reportes/spec.md).

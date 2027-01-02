@@ -17,6 +17,7 @@ import {
   aplicarAsignacion,
   aplicarEstado,
   aplicarPrioridad,
+  calcularVersion,
   exigirSinPrincipal,
   type ContextoCambio,
 } from '../cambios-incidencia.js';
@@ -34,6 +35,14 @@ import type { UsuarioIncidencias } from '../types/usuario-incidencias.js';
 const ESTADOS_PRINCIPAL = ['reported', 'validated', 'assigned', 'in_progress'];
 const PRIORIDADES = ['low', 'medium', 'high'];
 
+const CONTAR_CAMBIOS = {
+  _count: { select: { cambiosAgrupacion: true } },
+} as const;
+
+type IncidenciaVersionada = IncidentModel & {
+  _count: { cambiosAgrupacion: number };
+};
+
 const CAMPOS_RESUMEN = {
   id: true,
   title: true,
@@ -43,6 +52,7 @@ const CAMPOS_RESUMEN = {
   principalId: true,
   createdAt: true,
   versionAuditoria: true,
+  ...CONTAR_CAMBIOS,
 } as const;
 
 const CAMPOS_CONTEXTO = {
@@ -233,9 +243,12 @@ export class AgrupacionService {
   private async bloquear(
     tx: Prisma.TransactionClient,
     id: string,
-  ): Promise<IncidentModel> {
+  ): Promise<IncidenciaVersionada> {
     await this.auditoria.bloquear(tx, id);
-    return tx.incident.findUniqueOrThrow({ where: { id } });
+    return tx.incident.findUniqueOrThrow({
+      where: { id },
+      include: CONTAR_CAMBIOS,
+    });
   }
 
   private async resumir(
@@ -303,8 +316,11 @@ async function ponerAlDia(
     await aplicarEstado(contexto, actual, 'in_progress', motivo);
 }
 
-function exigirVersion(incidencia: IncidentModel, esperada: number): void {
-  if (Number(incidencia.versionAuditoria) !== esperada)
+function exigirVersion(
+  incidencia: IncidenciaVersionada,
+  esperada: number,
+): void {
+  if (calcularVersion(incidencia) !== esperada)
     throw new ConflictException(
       'Alguna incidencia ha cambiado; recarga los datos',
     );
@@ -312,12 +328,16 @@ function exigirVersion(incidencia: IncidentModel, esperada: number): void {
 
 function serializar({
   versionAuditoria,
+  _count,
   createdAt,
   ...incidencia
-}: Pick<IncidentModel, keyof typeof CAMPOS_RESUMEN>): IncidenciaAgrupada {
+}: Pick<
+  IncidenciaVersionada,
+  keyof typeof CAMPOS_RESUMEN
+>): IncidenciaAgrupada {
   return {
     ...incidencia,
     createdAt: createdAt.toISOString(),
-    version: Number(versionAuditoria),
+    version: calcularVersion({ versionAuditoria, _count }),
   };
 }

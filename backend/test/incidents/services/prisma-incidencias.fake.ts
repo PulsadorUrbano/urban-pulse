@@ -40,6 +40,7 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
   const ubicaciones: Registro[] = [];
   const cambiosEstado: Registro[] = [];
   const cambiosPrioridad: Registro[] = [];
+  const cambiosAgrupacion: Registro[] = [];
   const eventos: Registro[] = [];
   const consultasIncidencias: Registro[] = [];
   let direccionActual: Registro | null = null;
@@ -163,8 +164,22 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
       const id = String(objeto(objeto(argumentos).where).id);
       const fila = incidencias.find((row) => row.id === id);
       if (!fila) throw new Error('Incidencia ausente');
-      fila.versionAuditoria = BigInt(String(fila.versionAuditoria)) + 1n;
+      const { versionAuditoria, ...data } = objeto(objeto(argumentos).data);
+      if (versionAuditoria)
+        fila.versionAuditoria = BigInt(String(fila.versionAuditoria)) + 1n;
+      Object.assign(fila, data);
       return { versionAuditoria: fila.versionAuditoria };
+    },
+    findUniqueOrThrow: async (argumentos: unknown) => {
+      const id = String(objeto(objeto(argumentos).where).id);
+      const fila = obtenerAgregado(id);
+      if (!fila) throw new Error('Incidencia ausente');
+      return fila;
+    },
+    count: async (argumentos: unknown) => {
+      const { principalId } = objeto(objeto(argumentos).where);
+      return incidencias.filter((row) => row.principalId === principalId)
+        .length;
     },
     updateMany: async (argumentos: unknown) => {
       const args = objeto(argumentos);
@@ -221,6 +236,9 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
       ...clonar(incident),
       _count: {
         hijas: incidencias.filter((row) => row.principalId === id).length,
+        cambiosAgrupacion: cambiosAgrupacion.filter(
+          (row) => row.incidenciaId === id,
+        ).length,
       },
       categoria: incident.categoryId ? { name: 'Iluminación' } : null,
       location: clonar(
@@ -230,6 +248,7 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
   }
 
   const fake = {
+    $executeRaw: async () => 0,
     $queryRaw: async (_consulta: unknown, id: string) =>
       incidencias.filter((row) => row.id === id).map((row) => ({ id: row.id })),
     eventoOutboxAuditoria: {
@@ -271,6 +290,13 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
     },
     cambioEstado,
     cambioPrioridad,
+    cambioAgrupacion: {
+      create: async (argumentos: unknown) => {
+        const fila = clonar(objeto(objeto(argumentos).data));
+        cambiosAgrupacion.push(fila);
+        return fila;
+      },
+    },
     $transaction: async <T>(callback: (tx: PrismaService) => Promise<T>) => {
       const anterior = colaTransacciones;
       let liberar = () => {};
@@ -283,6 +309,7 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
         ubicaciones,
         cambiosEstado,
         cambiosPrioridad,
+        cambiosAgrupacion,
         eventos,
       });
       try {
@@ -297,6 +324,7 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
           reemplazar(ubicaciones, snapshot.ubicaciones);
           reemplazar(cambiosEstado, snapshot.cambiosEstado);
           reemplazar(cambiosPrioridad, snapshot.cambiosPrioridad);
+          reemplazar(cambiosAgrupacion, snapshot.cambiosAgrupacion);
           reemplazar(eventos, snapshot.eventos);
         } else {
           leyendoConciliacion = true;
@@ -318,6 +346,7 @@ export function crearPrismaIncidenciasFake(opciones: OpcionesFalsoPrisma = {}) {
     ubicaciones,
     cambiosEstado,
     cambiosPrioridad,
+    cambiosAgrupacion,
     eventos,
     consultasIncidencias,
   };

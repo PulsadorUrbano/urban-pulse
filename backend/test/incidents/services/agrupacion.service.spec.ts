@@ -64,6 +64,114 @@ describe('AgrupacionService', () => {
   });
 });
 
+describe('Peticiones repetidas o antiguas', () => {
+  // Mismo estado y prioridad: ni unir ni separar generan eventos.
+  async function preparar() {
+    const fake = crearPrismaIncidenciasFake();
+    const auditoria = new OutboxAuditoriaService();
+    const incidencias = new IncidentsService(
+      fake.prisma,
+      crearGeocodificadorInversoFalso(),
+      auditoria,
+    );
+    const agrupacion = new AgrupacionService(
+      fake.prisma,
+      auditoria,
+      new ConfigService({ INCIDENT_GROUPING_ENABLED: 'true' }),
+    );
+    const crear = async () => {
+      const { id } = await incidencias.create(
+        {
+          title: 'Farola apagada',
+          civicId: ciudadano,
+          latitude: 36.72,
+          longitude: -4.42,
+        },
+        { id: ciudadano, role: 'civic', ciudadanoId: ciudadano },
+      );
+      return id;
+    };
+    const version = async (id: string) =>
+      (await incidencias.findOne(id, operador)).version!;
+    const principal = await crear();
+    const hija = await crear();
+    const prepararUnion = async (a = principal, b = hija) => {
+      const peticion = {
+        childId: b,
+        expectedVersion: await version(a),
+        expectedChildVersion: await version(b),
+        reason: 'Mismo problema',
+      };
+      return () => agrupacion.unir(a, peticion, operador);
+    };
+    const prepararSeparacion = async () => {
+      const peticion = {
+        expectedChildVersion: await version(hija),
+        reason: 'Problemas distintos',
+      };
+      return () => agrupacion.separar(principal, hija, peticion, operador);
+    };
+    const tipos = () => fake.cambiosAgrupacion.map(({ tipo }) => tipo);
+    return {
+      fake,
+      principal,
+      hija,
+      version,
+      prepararUnion,
+      prepararSeparacion,
+      tipos,
+    };
+  }
+
+  it('rechaza una unión antigua después de separar', async () => {
+    const { fake, principal, hija, tipos, ...preparada } = await preparar();
+    const unir = await preparada.prepararUnion();
+    const invertida = await preparada.prepararUnion(hija, principal);
+    await unir();
+    await (
+      await preparada.prepararSeparacion()
+    )();
+
+    await expect(unir()).rejects.toBeInstanceOf(ConflictException);
+    await expect(invertida()).rejects.toBeInstanceOf(ConflictException);
+    expect(fake.incidencias[1].principalId).toBeNull();
+    expect(tipos()).toEqual(['union', 'separacion']);
+    // Con los datos recargados sí se puede volver a unir.
+    await (
+      await preparada.prepararUnion()
+    )();
+    expect(fake.incidencias[1].principalId).toBe(principal);
+  });
+
+  it('rechaza una separación antigua después de volver a unir', async () => {
+    const { fake, principal, tipos, ...preparada } = await preparar();
+    await (
+      await preparada.prepararUnion()
+    )();
+    const separar = await preparada.prepararSeparacion();
+    await separar();
+    await (
+      await preparada.prepararUnion()
+    )();
+
+    await expect(separar()).rejects.toBeInstanceOf(ConflictException);
+    expect(fake.incidencias[1].principalId).toBe(principal);
+    expect(tipos()).toEqual(['union', 'separacion', 'union']);
+  });
+
+  it('repetir una unión vigente no añade historial ni eventos', async () => {
+    const { fake, hija, version, tipos, ...preparada } = await preparar();
+    const unir = await preparada.prepararUnion();
+    const primera = await unir();
+    const eventos = fake.eventos.length;
+
+    await expect(unir()).resolves.toEqual(primera);
+    expect(primera.child.version).toBe(await version(hija));
+    expect(tipos()).toEqual(['union']);
+    expect(fake.eventos).toHaveLength(eventos);
+  });
+});
+
 describe('Cascada a las hijas', () => {
   async function preparar(opciones = {}) {
     const fake = crearPrismaIncidenciasFake(opciones);

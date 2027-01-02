@@ -42,6 +42,19 @@ export function buscarHijas(
   });
 }
 
+/**
+ * La versión que ve el personal municipal. Suma las uniones y separaciones de la incidencia
+ * porque no generan evento, y subir `versionAuditoria` sin él dejaría huecos en la auditoría.
+ */
+export function calcularVersion({
+  versionAuditoria,
+  _count,
+}: Pick<IncidentModel, 'versionAuditoria'> & {
+  _count: { cambiosAgrupacion: number };
+}): number {
+  return Number(versionAuditoria) + _count.cambiosAgrupacion;
+}
+
 export function exigirSinPrincipal(incidencia: {
   principalId: string | null;
 }): void {

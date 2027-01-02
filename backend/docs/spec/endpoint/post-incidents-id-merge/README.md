@@ -20,7 +20,7 @@ Todos son obligatorios y no se admiten otros. Las versiones se obtienen con `GET
 
 La hija se pone al día con la principal (estado, prioridad y asignación), pasando por los estados intermedios. Cada paso queda en su historial y emite su evento. La unión queda en `grouping_changes`.
 
-Repetir una unión ya hecha responde 200 sin cambiar nada, aunque las versiones sean antiguas.
+Repetir una unión ya hecha responde 200 sin cambiar nada, aunque las versiones sean antiguas. Si la hija se separó después, la petición antigua responde 409.
 
 ## Respuesta 200
 
