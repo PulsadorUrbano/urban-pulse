@@ -166,9 +166,20 @@ Listado y mapa con 50.000 incidencias, 5.000 de ellas hijas. Son 40 repeticiones
 
 - El filtro no tiene un coste apreciable. El mapa mantiene su índice espacial (`IncidentLocation_mapa_gist_idx`). El listado recorre la tabla y ordena, igual que antes, porque nueve de cada diez incidencias no son hijas.
 - Las sugerencias son la consulta más lenta: p95 de 0,7 s en la primera página y 0,4 s al filtrar por incidencia, con la misma precisión que en la fase 2.
-- No se han encontrado defectos.
+- En este recorrido no se encontraron defectos; la revisión posterior encontró los dos del apartado siguiente.
 
 Límites: datos ficticios, un solo equipo y sin carga simultánea. No acredita el rendimiento en producción.
+
+### Correcciones tras la revisión de la PR
+
+Revisión de Artina (artina09), corregida el 2027-01-02. Las pruebas nuevas fallaban antes del cambio.
+
+| Problema | Corrección | Evidencia |
+| --- | --- | --- |
+| Unir y separar sin cambiar estado ni prioridad no alteraba la versión: repetir una unión antigua rehacía un grupo ya separado. | La versión suma las uniones y separaciones de la incidencia. Sin migración ni cambios en los campos de la API. | `agrupacion.service.spec.ts` y `verify:agrupacion` con PostgreSQL: unión y separación antiguas responden 409, y repetir una unión vigente no añade historial ni eventos. |
+| Un 403 al pedir otra página dejaba visibles las filas y el cursor. | `use-cursor-pages` los retira ante 401 o 403, y reintentar empieza desde la primera página. Un fallo de red los conserva. | `use-cursor-pages.test.ts` |
+
+Repetido después: 892 pruebas del backend y 401 de la web, compilación, tipos y lint, `verify:agrupacion`, `verify:avisos-agrupacion` y `verify:candidatos`. El 403 no se ha probado en el navegador.
 
 ## 10. Activación y recuperación
 

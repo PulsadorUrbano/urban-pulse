@@ -73,6 +73,7 @@ Invariantes garantizadas por la base de datos, también con operaciones concurre
 
 - Unir, separar y los cambios de una principal bloquean primero la principal, y las uniones se hacen de una en una. Así una hija no cambia de grupo a mitad de una operación ni hay esperas cruzadas. Relación, historiales y outbox se guardan en una única transacción, sin llamadas a RabbitMQ, S3 ni HTTP.
 - La petición incluye la versión esperada de las incidencias. Si alguna ha cambiado, se responde `409` e indica que hay que recargar.
+- Esa versión suma la de auditoría y el número de uniones y separaciones que tiene la incidencia como hija. Así cambia siempre al unir o separar, aunque no haya eventos, y una petición antigua no deshace lo que otra persona hizo después. `versionAuditoria` no se toca, para no dejar huecos en la auditoría.
 - Repetir una unión ya hecha con la misma principal devuelve el estado actual sin cambios ni eventos nuevos. Por eso no se necesita una tabla de operaciones ni una clave de idempotencia.
 
 ## 5. Detección de similares (#339)
