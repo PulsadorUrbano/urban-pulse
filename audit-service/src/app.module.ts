@@ -1,35 +1,35 @@
 import { Module } from '@nestjs/common';
 import type { DynamicModule } from '@nestjs/common';
-import { SaludModule } from './salud/salud.module.js';
-import { PersistenciaModule } from './persistencia/persistencia.module.js';
-import { ConsumoModule } from './consumo/consumo.module.js';
-import type { ConfiguracionConsumo } from './configuracion/entorno.js';
-import { ConsultasModule } from './consultas/consultas.module.js';
-import type { ConfiguracionConsultas } from './consultas/configuracion.js';
-import type { ConfiguracionMetricas } from './observabilidad/configuracion.js';
-import { ObservabilidadModule } from './observabilidad/observabilidad.module.js';
+import { HealthModule } from './health/health.module.js';
+import { PersistenceModule } from './persistence/persistence.module.js';
+import { ConsumerModule } from './consumer/consumer.module.js';
+import type { ConsumerConfig } from './config/environment.js';
+import { QueriesModule } from './queries/queries.module.js';
+import type { QueryConfig } from './queries/config.js';
+import type { MetricsConfig } from './observability/config.js';
+import { ObservabilityModule } from './observability/observability.module.js';
 
 @Module({})
 export class AppModule {
-  static configurar(
+  static configure(
     databaseUrl: string,
-    consumo: ConfiguracionConsumo = { habilitado: false, url: '' },
-    consultas: ConfiguracionConsultas = {
-      habilitado: false,
+    consumer: ConsumerConfig = { enabled: false, url: '' },
+    queries: QueryConfig = {
+      enabled: false,
       token: '',
-      claveCursor: Buffer.alloc(0),
+      cursorKey: Buffer.alloc(0),
     },
-    metricas: ConfiguracionMetricas = { habilitado: false, token: '' },
-    urlMetricas = consumo.url,
+    metricsValue: MetricsConfig = { enabled: false, token: '' },
+    metricsUrl = consumer.url,
   ): DynamicModule {
     return {
       module: AppModule,
       imports: [
-        ObservabilidadModule.configurar(metricas, urlMetricas),
-        PersistenciaModule.configurar(databaseUrl),
-        SaludModule,
-        ConsumoModule.configurar(consumo),
-        ConsultasModule.configurar(consultas),
+        ObservabilityModule.configure(metricsValue, metricsUrl),
+        PersistenceModule.configure(databaseUrl),
+        HealthModule,
+        ConsumerModule.configure(consumer),
+        QueriesModule.configure(queries),
       ],
     };
   }

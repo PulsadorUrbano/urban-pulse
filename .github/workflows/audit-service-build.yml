@@ -1,0 +1,54 @@
+name: Audit Service - compilación y pruebas
+
+on:
+  pull_request:
+    paths:
+      - 'audit-service/**'
+      - '.github/workflows/audit-service-build.yml'
+  push:
+    branches: [dev, main]
+    paths:
+      - 'audit-service/**'
+      - '.github/workflows/audit-service-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-service:
+    name: Compilar, analizar y probar auditoría
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: audit-service
+    env:
+      AUDIT_DATABASE_URL: postgresql://audit:audit@localhost:5432/urbanpulse_audit_ci
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@v6
+      - name: Preparar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: audit-service/package.json
+          run_install: false
+      - name: Preparar Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: audit-service/pnpm-lock.yaml
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+      - name: Generar Prisma y compilar
+        run: pnpm run build
+      - name: Comprobar tipos
+        run: pnpm run typecheck
+      - name: Analizar código
+        run: pnpm run lint
+      - name: Ejecutar pruebas unitarias
+        run: pnpm test
+      - name: Comprobar sintaxis de verificadores
+        run: |
+          for script in scripts/*.mjs; do node --check "$script"; done

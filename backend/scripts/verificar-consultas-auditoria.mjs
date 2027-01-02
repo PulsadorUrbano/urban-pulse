@@ -135,10 +135,10 @@ async function cerrar(app) {
 async function iniciarAudit(token = tokenInterno, habilitado = true) {
   await cerrar(aplicacionAudit);
   aplicacionAudit = await fabricaAudit.create(
-    ClaseAudit.configurar(
+    ClaseAudit.configure(
       urlAuditoria,
-      { habilitado: false, url: '' },
-      { habilitado, token, claveCursor },
+      { enabled: false, url: '' },
+      { enabled: habilitado, token, cursorKey: claveCursor },
     ),
     { logger: false, abortOnError: false },
   );
@@ -377,7 +377,7 @@ async function guardar(e) {
     correlationId: e.correlationId,
     type: e.action,
   });
-  const resultado = await new Persistir(persistencia).procesar(validado);
+  const resultado = await new Persistir(persistencia).process(validado);
   originales.set(e.eventId, structuredClone(e));
   return resultado;
 }
@@ -505,11 +505,11 @@ async function verificar() {
     ({ AppModule: ClaseAudit } =
       await import('../../audit-service/dist/app.module.js'));
     ({ PrismaService: PrismaAudit } =
-      await import('../../audit-service/dist/persistencia/prisma.service.js'));
-    ({ PersistirEventoService: Persistir } =
-      await import('../../audit-service/dist/consumo/services/persistir-evento.service.js'));
-    ({ validarEvento } =
-      await import('../../audit-service/dist/consumo/validacion/validar-evento.js'));
+      await import('../../audit-service/dist/persistence/prisma.service.js'));
+    ({ EventStoreService: Persistir } =
+      await import('../../audit-service/dist/consumer/services/event-store.service.js'));
+    ({ validateEvent: validarEvento } =
+      await import('../../audit-service/dist/consumer/validation/validate-event.js'));
     fabricaAudit = createRequire(join(auditoria, 'package.json'))(
       '@nestjs/core',
     ).NestFactory;

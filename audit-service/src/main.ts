@@ -1,13 +1,13 @@
 import 'dotenv/config';
 import { Logger } from '@nestjs/common';
-import { arrancar } from './arranque.js';
-import { ErrorConfiguracion } from './configuracion/entorno.js';
+import { bootstrap } from './bootstrap.js';
+import { ConfigurationError } from './config/environment.js';
 
 try {
-  await arrancar(process.env);
+  await bootstrap(process.env);
 } catch (error) {
   Logger.error(
-    error instanceof ErrorConfiguracion
+    error instanceof ConfigurationError
       ? error.message
       : 'No se pudo iniciar el servicio de auditoría.',
     'Arranque',

@@ -419,8 +419,8 @@ async function reconciliar() {
     await pausa(250);
   } while (performance.now() - inicio < 60000);
   const filas = await entorno.principal.eventoOutboxAuditoria.findMany();
-  const { reconstruirEvento } =
-    await import('../../audit-service/dist/consumo/services/persistir-evento.service.js');
+  const { reconstructEvent: reconstruirEvento } =
+    await import('../../audit-service/dist/consumer/services/event-store.service.js');
   let integridad = true;
   let ausentes = 0;
   for (const original of filas) {
@@ -433,8 +433,8 @@ async function reconciliar() {
   }
   const recibidos = await entorno.persistencia.eventoAuditoria.count();
   integridad &&= recibidos === 10000 + filas.length && ausentes === 0;
-  const { COLA, COLA_REINTENTOS, COLA_FALLIDOS } =
-    await import('../../audit-service/dist/consumo/configuracion/metadatos.js');
+  const { EVENTS_QUEUE: COLA, RETRY_QUEUE: COLA_REINTENTOS, FAILED_QUEUE: COLA_FALLIDOS } =
+    await import('../../audit-service/dist/consumer/config/metadata.js');
   const nombresColas = {
     events: COLA,
     retry: COLA_REINTENTOS,
