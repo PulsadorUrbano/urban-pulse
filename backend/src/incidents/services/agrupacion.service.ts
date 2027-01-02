@@ -45,6 +45,14 @@ const CAMPOS_RESUMEN = {
   versionAuditoria: true,
 } as const;
 
+const CAMPOS_CONTEXTO = {
+  weather: true,
+  traffic: true,
+  mobility: true,
+  environment: true,
+  demography: true,
+} as const;
+
 @Injectable()
 export class AgrupacionService {
   private readonly logger = new Logger(AgrupacionService.name);
@@ -160,9 +168,15 @@ export class AgrupacionService {
         where: { principalId, ...(cursor ? { id: { gt: cursor } } : {}) },
         orderBy: { id: 'asc' },
         take: limit + 1,
-        select: CAMPOS_RESUMEN,
+        select: {
+          ...CAMPOS_RESUMEN,
+          location: { select: { urbanContext: { select: CAMPOS_CONTEXTO } } },
+        },
       });
-      const items = filas.slice(0, limit).map(serializar);
+      const items = filas.slice(0, limit).map(({ location, ...fila }) => ({
+        ...serializar(fila),
+        urbanContext: location?.urbanContext ?? null,
+      }));
       return {
         items,
         limit,

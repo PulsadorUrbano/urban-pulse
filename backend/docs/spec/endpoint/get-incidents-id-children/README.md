@@ -22,12 +22,15 @@
     "categoryId": null,
     "principalId": "00000000-0000-4000-8000-000000000001",
     "createdAt": "2026-12-30T10:00:00.000Z",
-    "version": 3
+    "version": 3,
+    "urbanContext": null
   }],
   "limit": 20,
   "nextCursor": null
 }
 ```
+
+`urbanContext` es el contexto guardado al crear la incidencia (`weather`, `traffic`, `mobility`, `environment` y `demography`, cada uno anulable) o null. No se consulta ningún servicio externo.
 
 Orden por `id`. Sin hijas, `items` es una lista vacía. No incluye autor, descripción ni fotos: cada hija se abre con `GET /incidents/:id`.
 

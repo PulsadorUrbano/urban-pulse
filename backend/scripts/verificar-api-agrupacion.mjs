@@ -237,6 +237,29 @@ await conBaseDesechable(
         [hija, segunda].sort(),
       );
       assert.equal(siguiente.nextCursor, null);
+      await prisma.urbanContext.create({
+        data: { locationId: hija, weather: 'Lluvia', demography: 1200 },
+      });
+      const conContexto = await exigir(
+        200,
+        'GET',
+        `/${principal}/children`,
+        admin,
+      );
+      assert.deepEqual(
+        conContexto.items.find(({ id }) => id === hija).urbanContext,
+        {
+          weather: 'Lluvia',
+          traffic: null,
+          mobility: null,
+          environment: null,
+          demography: 1200,
+        },
+      );
+      assert.equal(
+        conContexto.items.find(({ id }) => id === segunda).urbanContext,
+        null,
+      );
       const detalle = await exigir(200, 'GET', `/${principal}`, admin);
       assert.equal(detalle.childrenCount, 2);
       const propia = await exigir(200, 'GET', `/${hija}`, luis);

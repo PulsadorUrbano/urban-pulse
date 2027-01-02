@@ -2,6 +2,7 @@ import type {
   IncidentPriority,
   IncidentStatus,
 } from '../../generated/prisma/enums.js';
+import type { ResumenContextoUrbano } from './contexto-urbano.js';
 
 export interface UnirIncidenciasInput {
   childId: string;
@@ -32,13 +33,18 @@ export interface IncidenciaAgrupada {
   version: number;
 }
 
+/** El contexto es el guardado al crear la incidencia; no se consulta ningún servicio. */
+export interface IncidenciaHija extends IncidenciaAgrupada {
+  urbanContext: ResumenContextoUrbano | null;
+}
+
 export interface ResultadoAgrupacion {
   principal: IncidenciaAgrupada;
   child: IncidenciaAgrupada;
 }
 
 export interface PaginaHijas {
-  items: IncidenciaAgrupada[];
+  items: IncidenciaHija[];
   limit: number;
   nextCursor: string | null;
 }
