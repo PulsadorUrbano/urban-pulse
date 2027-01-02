@@ -1,5 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { profile_role } from '../../generated/prisma/enums.js';
+import type {
+  IncidentStatus,
+  profile_role,
+} from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type {
   ConsultaDestinatarios,
@@ -13,6 +16,8 @@ const ROLES_PERSONAL: profile_role[] = [
   'team',
   'technician',
 ];
+
+const ESTADOS_RESUELTA: IncidentStatus[] = ['resolved', 'closed'];
 
 const CAMPOS_USUARIO = { id: true, email: true, isActive: true } as const;
 
@@ -35,6 +40,7 @@ export class DestinatariosService {
       where: { id: incidenciaId },
       select: {
         title: true,
+        status: true,
         civic: {
           select: {
             user: { select: CAMPOS_USUARIO },
@@ -53,10 +59,11 @@ export class DestinatariosService {
       usuarios = tecnico?.id === consulta.technicianId ? [tecnico] : [];
     } else if (consulta.notice === 'resolved') {
       const { user, dispositivosPush } = incidencia.civic;
+      // Si se ha reabierto, el aviso de que está resuelta ya no es cierto.
       // Solo la ciudadanía recibe push, y solo cuando se resuelve su incidencia.
-      usuarios = [
-        { ...user, pushTokens: dispositivosPush.map(({ token }) => token) },
-      ];
+      usuarios = ESTADOS_RESUELTA.includes(incidencia.status)
+        ? [{ ...user, pushTokens: dispositivosPush.map(({ token }) => token) }]
+        : [];
     } else {
       usuarios = await this.prisma.user.findMany({
         where: { role: { in: ROLES_PERSONAL }, isActive: true },

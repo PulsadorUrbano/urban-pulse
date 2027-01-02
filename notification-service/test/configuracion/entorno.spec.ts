@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { ErrorConfiguracion, validarEntorno } from '../../src/configuracion/entorno.js';
 
 const databaseUrl = 'postgresql://notifications:prueba@localhost:5435/notifications_test';
+const backend = {
+  NOTIFICATIONS_BACKEND_URL: 'http://backend:3000',
+  NOTIFICATIONS_INTERNAL_TOKEN: 'a'.repeat(43),
+};
 
 describe('Configuración del entorno', () => {
   it('usa el puerto 3003 por defecto', () => {
@@ -10,6 +14,8 @@ describe('Configuración del entorno', () => {
       databaseUrl,
       consumo: { habilitado: false, url: '' },
       correo: { habilitado: false, url: '', remitente: '' },
+      push: { habilitado: false },
+      backend: { url: '', token: '' },
     });
   });
 
@@ -37,6 +43,8 @@ describe('Configuración del entorno', () => {
     const validar = (NOTIFICATIONS_CONSUMER_ENABLED: string, NOTIFICATIONS_RABBITMQ_URL?: string) =>
       validarEntorno({
         NOTIFICATIONS_DATABASE_URL: databaseUrl,
+        NOTIFICATIONS_PUSH_ENABLED: 'true',
+        ...backend,
         NOTIFICATIONS_CONSUMER_ENABLED,
         NOTIFICATIONS_RABBITMQ_URL,
       }).consumo;
@@ -63,6 +71,16 @@ describe('Configuración del entorno', () => {
       expect(() => validar('true', url)).toThrow(ErrorConfiguracion);
     });
 
+    it('no se puede activar sin ningún canal', () => {
+      expect(() =>
+        validarEntorno({
+          NOTIFICATIONS_DATABASE_URL: databaseUrl,
+          NOTIFICATIONS_CONSUMER_ENABLED: 'true',
+          NOTIFICATIONS_RABBITMQ_URL: rabbitUrl,
+        }),
+      ).toThrow('NOTIFICATIONS_EMAIL_ENABLED o NOTIFICATIONS_PUSH_ENABLED');
+    });
+
     it('no muestra la URL recibida en el error', () => {
       expect(() => validar('true', 'http://usuario:secreto@localhost/audit')).toThrow(
         /^(?!.*secreto)/,
@@ -80,6 +98,7 @@ describe('Configuración del entorno', () => {
 describe('Configuración del correo', () => {
   const entornoCorreo = {
     NOTIFICATIONS_DATABASE_URL: databaseUrl,
+    ...backend,
     NOTIFICATIONS_EMAIL_ENABLED: 'true',
     NOTIFICATIONS_SMTP_URL: 'smtp://localhost:1025',
     NOTIFICATIONS_EMAIL_FROM: 'Urban Pulse <avisos@urbanpulse.example>',
@@ -134,5 +153,38 @@ describe('Configuración del correo', () => {
   it('no muestra las credenciales en el error', () => {
     const entorno = { ...entornoCorreo, NOTIFICATIONS_SMTP_URL: 'http://usuario:secreto@localhost' };
     expect(() => validarEntorno(entorno)).toThrow(/^(?!.*secreto)/);
+  });
+});
+
+describe('Configuración del push y del backend', () => {
+  const entornoPush = {
+    NOTIFICATIONS_DATABASE_URL: databaseUrl,
+    NOTIFICATIONS_PUSH_ENABLED: 'true',
+    ...backend,
+  };
+
+  it('acepta el push con el backend configurado', () => {
+    expect(validarEntorno(entornoPush)).toMatchObject({
+      push: { habilitado: true },
+      backend: { url: 'http://backend:3000', token: 'a'.repeat(43) },
+    });
+  });
+
+  it('rechaza un interruptor que no sea true o false', () => {
+    expect(() => validarEntorno({ ...entornoPush, NOTIFICATIONS_PUSH_ENABLED: 'si' })).toThrow(
+      'NOTIFICATIONS_PUSH_ENABLED',
+    );
+  });
+
+  it.each([undefined, '', 'backend:3000', 'ftp://backend'])('rechaza el backend "%s"', (url) => {
+    expect(() => validarEntorno({ ...entornoPush, NOTIFICATIONS_BACKEND_URL: url })).toThrow(
+      'NOTIFICATIONS_BACKEND_URL',
+    );
+  });
+
+  it.each([undefined, '', 'demasiado-corto'])('rechaza el token "%s" sin mostrarlo', (token) => {
+    expect(() => validarEntorno({ ...entornoPush, NOTIFICATIONS_INTERNAL_TOKEN: token })).toThrow(
+      /^NOTIFICATIONS_INTERNAL_TOKEN(?!.*demasiado-corto)/,
+    );
   });
 });

@@ -177,7 +177,7 @@ docker compose --profile notifications up -d --build --wait notification-service
 docker compose --profile notifications ps
 ```
 
-Inicia solo `notifications-db` y `notification-service`, que espera a que la base acepte conexiones. El servicio recibe únicamente su puerto y la configuración de su base y de RabbitMQ.
+Inicia `notifications-db`, aplica las migraciones con `notification-migrate` y arranca `notification-service` solo si terminan bien. El servicio recibe únicamente su propia configuración: base, RabbitMQ, backend y canales.
 
 | Acceso | Dirección |
 | --- | --- |
@@ -186,15 +186,45 @@ Inicia solo `notifications-db` y `notification-service`, que espera a que la bas
 | PostgreSQL de notificaciones local | `127.0.0.1:5435` |
 | Mailpit: web y SMTP | `http://127.0.0.1:8025` y `127.0.0.1:1025` |
 
-Mailpit captura los correos de desarrollo sin enviarlos y no los conserva al recrear el contenedor. No se inicia con el comando anterior: añade `mailpit` al final. El correo está apagado por defecto; para activarlo, define `NOTIFICATIONS_EMAIL_ENABLED=true`, `NOTIFICATIONS_SMTP_URL` y `NOTIFICATIONS_EMAIL_FROM` en tu `.env`. Aún no se envía ningún aviso de forma automática.
+Mailpit captura los correos de desarrollo sin enviarlos y no los conserva al recrear el contenedor. Ni Mailpit ni RabbitMQ se inician con el comando anterior, porque el consumidor y los canales están apagados.
 
-RabbitMQ también pertenece a este perfil, compartido con `audit`, pero no se inicia con el comando anterior porque el consumidor está apagado. Para probarlo, define `NOTIFICATIONS_CONSUMER_ENABLED=true`, `NOTIFICATIONS_RABBITMQ_URL` y las variables `RABBITMQ_*` en tu `.env`, y añade `rabbitmq` al comando:
+### Activar los avisos
+
+1. Define en tu `.env` las variables `RABBITMQ_*`, `AUDIT_RABBITMQ_URL`, `NOTIFICATIONS_RABBITMQ_URL`, `NOTIFICATIONS_SMTP_URL` y `NOTIFICATIONS_EMAIL_FROM` a partir de `.env.example`.
+2. Genera un secreto propio para `NOTIFICATIONS_INTERNAL_TOKEN`; lo usan el backend y notificaciones:
+
+   ```bash
+   node -p "crypto.randomBytes(32).toString('base64url')"
+   ```
+
+3. Activa los interruptores:
+
+   ```dotenv
+   AUDIT_PUBLISHER_ENABLED=true
+   NOTIFICATIONS_EMAIL_ENABLED=true
+   NOTIFICATIONS_PUSH_ENABLED=true
+   NOTIFICATIONS_CONSUMER_ENABLED=true
+   ```
+
+   `AUDIT_PUBLISHER_ENABLED` hace que el backend publique los eventos. El push es opcional.
+
+4. Arranca primero notificaciones, para que cree su cola, y después el backend. Los eventos publicados antes de crear la cola no generan avisos:
+
+   ```bash
+   docker compose --profile notifications up -d --build --wait notification-service rabbitmq mailpit
+   docker compose up -d --build --wait database backend
+   ```
+
+Si la outbox del backend tiene eventos antiguos sin publicar, se publicarán todos al activar el publicador y pueden generar avisos de cambios pasados. Compruébalo antes en un entorno con datos.
+
+### Revisar los fallos
+
+- **Eventos que no se pudieron procesar:** tras cinco reintentos de un minuto pasan a la cola `urbanpulse.notifications.failed`. Se consulta en la web de RabbitMQ (`http://127.0.0.1:15672`); la cabecera `x-notifications-codigo` indica el motivo. Una vez resuelta la causa, copia el contenido del mensaje y publícalo en `urbanpulse.notifications.events`, desde la página de esa cola. Repetirlo no duplica avisos.
+- **Avisos que no se pudieron enviar:** están en la tabla `notifications` con estado `failed` y su código en `last_error`. El [README del servicio](../notification-service/README.md#envíos-y-reintentos) explica los códigos.
 
 ```bash
-docker compose --profile notifications up -d --build --wait notification-service rabbitmq
+docker compose --profile notifications exec notifications-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT type, channel, status, attempts, last_error, created_at FROM notifications ORDER BY created_at DESC LIMIT 20"'
 ```
-
-No actives el consumidor en un entorno con datos hasta #312: todavía no guarda los eventos y acabarían en la cola de fallidos.
 
 ## Parada y persistencia
 

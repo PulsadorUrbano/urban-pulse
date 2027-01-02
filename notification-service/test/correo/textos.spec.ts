@@ -10,6 +10,8 @@ describe('Textos de los correos', () => {
     const correo = prepararTexto(tipo, 'Farola rota');
     expect(correo.asunto).toBe(asunto);
     expect(correo.texto).toContain(mensaje);
+    expect(correo.mensaje).toBe(mensaje);
+    expect(asunto.startsWith(`${correo.tema}: `)).toBe(true);
     expect(correo.html).toContain('«<strong>Farola rota</strong>»');
   });
 

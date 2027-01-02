@@ -35,6 +35,7 @@ describe('Módulo de notificaciones', () => {
     vi.stubEnv('NOTIFICATIONS_INTERNAL_TOKEN', '');
     findUnique.mockResolvedValue({
       title: 'Farola rota',
+      status: 'resolved',
       civic: {
         user: { id: 'ciudadano', email: 'a@example.com', isActive: true },
         dispositivosPush: [{ token: 'ExponentPushToken[movil]' }],

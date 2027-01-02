@@ -40,7 +40,7 @@ Ejecutadas en local el 2026-12-30 con Node.js 22.20.0 y Docker.
 | 4 | Arranque con una URL no válida | Código de salida 1 y mensaje sin credenciales |
 | 7 | `docker compose config --services` sin perfil | Los cinco servicios anteriores |
 
-No se ha probado con un proveedor SMTP real ni un envío cifrado completo; sí que las credenciales se rechazan si el servidor no ofrece cifrado.
+Las credenciales se rechazan si el servidor no ofrece cifrado. El 1 de enero de 2027 se enviaron los tres correos por Gmail, con conexión cifrada, y llegaron bien a una cuenta real.
 
 ## Decisiones y pendientes
 
